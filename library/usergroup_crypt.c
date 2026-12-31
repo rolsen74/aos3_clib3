@@ -60,9 +60,6 @@ crypt(const char *key,const char *salt)
 
 	ENTER();
 
-	SHOWSTRING(key);
-	SHOWSTRING(salt);
-
 	assert(key != NULL && salt != NULL);
 	assert(__UserGroupBase != NULL);
 
@@ -81,8 +78,6 @@ crypt(const char *key,const char *salt)
 	PROFILE_OFF();
 	result = (char *)__crypt((UBYTE *)key,(UBYTE *)salt);
 	PROFILE_ON();
-
-	SHOWSTRING(result);
 
  out:
 
