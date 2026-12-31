@@ -40,6 +40,19 @@
 size_t
 mbstowcs(wchar_t *pwcs, const char *s, size_t n)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	size_t i;
+
+	if(pwcs == NULL)
+		return(strlen(s));
+
+	for(i = 0 ; i < n ; i++)
+	{
+		unsigned char byte = (unsigned char)s[i];
+
+		pwcs[i] = byte;
+		if(byte == '\0')
+			break;
+	}
+
+	return(i);
 }

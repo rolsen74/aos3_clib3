@@ -40,6 +40,15 @@
 int
 wctomb(char *s, wchar_t wchar)
 {
-	/* ZZZ unimplemented */
-	return(-1);
+	if(s == NULL)
+		return(0);
+
+	if((unsigned long)wchar > UCHAR_MAX)
+	{
+		__set_errno(EILSEQ);
+		return(-1);
+	}
+
+	*(unsigned char *)s = (unsigned char)wchar;
+	return(1);
 }

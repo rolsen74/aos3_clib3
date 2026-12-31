@@ -37,13 +37,24 @@
 
 /****************************************************************************/
 
-#if defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 199901L)
-
 int
-mbtowc(wchar_t *restrict pwc, const char *restrict s, size_t n)
+mbtowc(wchar_t *pwc, const char *s, size_t n)
 {
-	errno = EILSEQ;
-	return -1;
-}
+	unsigned char byte;
 
-#endif
+	/* Classic Amiga text uses a single byte with no shift state. */
+	if(s == NULL)
+		return(0);
+
+	if(n == 0)
+	{
+		__set_errno(EILSEQ);
+		return(-1);
+	}
+
+	byte = (unsigned char)*s;
+	if(pwc != NULL)
+		*pwc = byte;
+
+	return(byte != '\0');
+}

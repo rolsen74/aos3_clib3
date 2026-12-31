@@ -40,6 +40,24 @@
 size_t
 wcstombs(char *s, const wchar_t *pwcs, size_t n)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	size_t i;
+
+	for(i = 0; s == NULL || i < n; i++)
+	{
+		unsigned long wide_character = (unsigned long)pwcs[i];
+
+		if(wide_character > UCHAR_MAX)
+		{
+			__set_errno(EILSEQ);
+			return((size_t)-1);
+		}
+
+		if(s != NULL)
+			((unsigned char *)s)[i] = (unsigned char)wide_character;
+
+		if(wide_character == 0)
+			break;
+	}
+
+	return(i);
 }
