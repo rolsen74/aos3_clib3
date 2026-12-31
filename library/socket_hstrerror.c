@@ -55,14 +55,14 @@ hstrerror(int error_number)
 		unsigned int n;
 		int i,len,c;
 
-		/* We convert the error number into in an unsigned
+		/* We convert the error number into an unsigned
 		   integer, so that numbers such as 0x80000000
 		   can come out of the conversion. */
 		if(error_number < 0)
 		{
 			is_negative = 1;
 
-			n = (-error_number);
+			n = 0U - (unsigned int)error_number;
 		}
 		else
 		{
