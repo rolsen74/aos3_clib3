@@ -1,5 +1,7 @@
 
-#if defined(USE_64_BIT_INTS)
+#include <stdint.h>
+
+#if defined(INT64_MIN)
 
 #if defined(__PPC__) && defined(__GNUC__)
 
@@ -20,25 +22,16 @@ bswap64:\n\
 
 #else
 
-#include <stdint.h>
-
 uint64_t bswap64(uint64_t u64)
 {
-union {
-	uint64_t ll;
-	uint32_t l[2];
-} v={.ll=u64};
-uint32_t tmp;
-tmp=v.l[0];
-v.l[0]=((v.l[1]&0xff)<<24)|
-		((v.l[1]&0xff00)<<8)|
-		((v.l[1]&0xff0000)>>8)|
-		((v.l[1]&0xff000000)>>24);
-v.l[1]=((tmp&0xff)<<24)|
-		((tmp&0xff00)<<8)|
-		((tmp&0xff0000)>>8)|
-		((tmp&0xff000000)>>24);
-return(v.ll);
+	return(((u64 & UINT64_C(0x00000000000000ff)) << 56) |
+	       ((u64 & UINT64_C(0x000000000000ff00)) << 40) |
+	       ((u64 & UINT64_C(0x0000000000ff0000)) << 24) |
+	       ((u64 & UINT64_C(0x00000000ff000000)) <<  8) |
+	       ((u64 & UINT64_C(0x000000ff00000000)) >>  8) |
+	       ((u64 & UINT64_C(0x0000ff0000000000)) >> 24) |
+	       ((u64 & UINT64_C(0x00ff000000000000)) >> 40) |
+	       ((u64 & UINT64_C(0xff00000000000000)) >> 56));
 }
 
 #endif
