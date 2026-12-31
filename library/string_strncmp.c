@@ -49,7 +49,6 @@ strncmp(const char *s1, const char *s2, size_t n)
 	int result = 0;
 
 	assert( s1 != NULL && s2 != NULL );
-	assert( (int)n >= 0 );
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
@@ -61,10 +60,7 @@ strncmp(const char *s1, const char *s2, size_t n)
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
-	/* If the number of characters is 0 or negative, then this
-	 * function is supposed to have no effect.
-	 */
-	if(s1 != s2 && (int)n > 0)
+	if(s1 != s2 && n > 0)
 	{
 		while(n-- > 0)
 		{
