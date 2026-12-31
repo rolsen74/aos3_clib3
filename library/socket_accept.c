@@ -31,12 +31,6 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#ifndef _STDLIB_NULL_POINTER_CHECK_H
-#include "stdlib_null_pointer_check.h"
-#endif /* _STDLIB_NULL_POINTER_CHECK_H */
-
-/****************************************************************************/
-
 #if defined(SOCKET_SUPPORT)
 
 /****************************************************************************/
@@ -55,6 +49,8 @@ accept(int sockfd,struct sockaddr *cliaddr,socklen_t *addrlen)
 	struct fd * new_fd;
 	int new_fd_slot_number;
 	int result = ERROR;
+	struct sockaddr ignored_address;
+	socklen_t ignored_length = sizeof(ignored_address);
 	LONG socket_fd;
 	LONG new_socket_fd = -1;
 	BOOL stdio_locked = FALSE;
@@ -65,25 +61,22 @@ accept(int sockfd,struct sockaddr *cliaddr,socklen_t *addrlen)
 	SHOWPOINTER(cliaddr);
 	SHOWPOINTER(addrlen);
 
-	assert( cliaddr != NULL && addrlen != NULL );
 	assert(__SocketBase != NULL);
 
-	#if defined(CHECK_FOR_NULL_POINTERS)
+	/* Some classic stacks expect both address arguments, even when
+	   the caller does not want the peer address. */
+	if(cliaddr == NULL)
 	{
-		if(cliaddr == NULL || addrlen == NULL)
-		{
-			SHOWMSG("invalid parameters");
-
-			__set_errno(EFAULT);
-			goto out;
-		}
+		cliaddr = &ignored_address;
+		addrlen = &ignored_length;
 	}
-	#endif /* CHECK_FOR_NULL_POINTERS */
+	else if(addrlen == NULL)
+	{
+		SHOWMSG("missing address length");
 
-	assert( sockfd >= 0 && sockfd < __num_fd );
-	assert( __fd[sockfd] != NULL );
-	assert( FLAG_IS_SET(__fd[sockfd]->fd_Flags,FDF_IN_USE) );
-	assert( FLAG_IS_SET(__fd[sockfd]->fd_Flags,FDF_IS_SOCKET) );
+		__set_errno(EFAULT);
+		goto out;
+	}
 
 	/* We need to know which parameter to submit to the accept()
 	   call first. */
