@@ -50,157 +50,6 @@
 
 /****************************************************************************/
 
-#if defined(IEEE_FLOATING_POINT_SUPPORT)
-
-/****************************************************************************/
-
-#if defined(__GNUC__)
-extern double __atan(double x);
-#else
-#define __atan(x) IEEEDPAtan(x)
-#endif /* __GNUC__ */
-
-/****************************************************************************/
-
-INLINE STATIC const double
-__atan2(double y,double x)
-{
-	const double pi = 3.14159265358979323846;
-	const double pi_over_2 = pi / 2.0;
-	double result;
-
-	if(x > 0.0)
-	{
-		if(y > 0.0)
-		{
-			if(x > y)
-				result = __atan(y / x);
-			else
-				result = pi_over_2 - __atan(x / y);
-		}
-		else
-		{
-			if(x > -y)
-				result = __atan(y / x);
-			else
-				result = -(pi_over_2 + __atan(x / y));
-		}
-	}
-	else
-	{
-		if(y > 0.0)
-		{
-			if((-x) > y)
-				result = pi + __atan (y / x);
-			else
-				result = pi_over_2 - __atan(x / y);
-        }
-		else
-		{
-			if((-x) > (-y))
-			{
-				result = -(pi - __atan(y / x));
-			}
-			else if (y < 0.0)
-			{
-				result = -(pi_over_2 + __atan(x / y));
-			}
-			else
-			{
-				result = 0;
-				__set_errno(EDOM);
-			}
-		}
-	}
-
-	return(result);
-}
-
-#endif /* IEEE_FLOATING_POINT_SUPPORT */
-
-/****************************************************************************/
-
-#if defined(M68881_FLOATING_POINT_SUPPORT)
-
-INLINE STATIC const double
-__atan(double x)
-{
-	double result;
-
-	__asm ("fatan%.x %1,%0"
-	       : "=f" (result)
-	       : "f" (x));
-
-	return(result);
-}
-
-INLINE STATIC const double
-__atan2(double y,double x)
-{
-	double pi,pi_over_2;
-	double result;
-
-	__asm ("fmovecr%.x %#0,%0"	/* extended precision pi */
-	       : "=f" (pi)
-	       : /* no inputs */ );
-
-	__asm ("fscale%.b %#-1,%0"	/* no loss of accuracy */
-	       : "=f" (pi_over_2)
-	       : "0" (pi));
-
-	if(x > 0.0)
-	{
-		if(y > 0.0)
-		{
-			if(x > y)
-				result = __atan(y / x);
-			else
-				result = pi_over_2 - __atan(x / y);
-		}
-		else
-		{
-			if(x > -y)
-				result = __atan(y / x);
-			else
-				result = -(pi_over_2 + __atan(x / y));
-		}
-	}
-	else
-	{
-		if(y > 0.0)
-		{
-			if((-x) > y)
-				result = pi + __atan (y / x);
-			else
-				result = pi_over_2 - __atan(x / y);
-        }
-		else
-		{
-			if((-x) > (-y))
-			{
-				result = -(pi - __atan(y / x));
-			}
-			else if (y < 0.0)
-			{
-				result = -(pi_over_2 + __atan(x / y));
-			}
-			else
-			{
-				result = 0;
-				__set_errno(EDOM);
-			}
-		}
-	}
-
-	return(result);
-}
-
-#endif /* M68881_FLOATING_POINT_SUPPORT */
-
-/****************************************************************************/
-
-#if defined(PPC_FLOATING_POINT_SUPPORT)
-
 static const double 
 tiny  = 1.0e-300,
 zero  = 0.0,
@@ -222,10 +71,12 @@ __atan2(double y,double x)
 	EXTRACT_WORDS(hy,ly,y);
 	iy = hy&0x7fffffff;
 
-	if( ((ix|((lx|-lx)>>31))>0x7ff00000) || ((iy|((ly|-ly)>>31))>0x7ff00000) )	/* x or y is NaN */
-	   return x+y;
+	if(ix > 0x7ff00000 || (ix == 0x7ff00000 && lx != 0))
+		return x;
+	if(iy > 0x7ff00000 || (iy == 0x7ff00000 && ly != 0))
+		return y;
 
-	if(((hx-0x3ff00000)|lx)==0) 
+	if(hx == 0x3ff00000 && lx == 0)
 		return atan(y);                                                         /* x=1.0 */
 
 	m = ((hy>>31)&1)|((hx>>30)&2);	                                            /* 2*sign(x)+sign(y) */
@@ -273,7 +124,7 @@ __atan2(double y,double x)
 		    case 0: 
 				return  zero  ;	                                                /* atan(+...,+INF) */
 		    case 1: 
-				return -zero  ;	                                                /* atan(-...,+INF) */
+				return copysign(zero, -1.0);	                                                /* atan(-...,+INF) */
 		    case 2: 
 				return  pi+tiny  ;	                                            /* atan(+...,-INF) */
 		    case 3: 
@@ -313,8 +164,6 @@ __atan2(double y,double x)
 		return  (z-pi_lo)-pi;                                                   /* atan(-,-) */
 	}
 }
-
-#endif /* PPC_FLOATING_POINT_SUPPORT */
 
 /****************************************************************************/
 
