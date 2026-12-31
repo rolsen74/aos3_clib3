@@ -48,7 +48,11 @@
 #define tv_secs		Seconds
 #define tv_micro	Microseconds
 
-#endif /* __NEW_TIMEVAL_DEFINITION_USED__ */
+#elif defined(__TIME_TYPES_DEFINED__) && defined(__USE_NEW_TIMEVAL__)
+
+#define timeval		TimeVal
+
+#endif
 
 /****************************************************************************/
 
