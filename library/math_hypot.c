@@ -50,66 +50,32 @@
 
 /****************************************************************************/
 
-#if defined(IEEE_FLOATING_POINT_SUPPORT) || defined(M68881_FLOATING_POINT_SUPPORT)
-
-INLINE STATIC const double
-__hypot(double x,double y)
-{
-	double yx;
-
-	x = fabs(x);
-	y = fabs(y);
-	if ( x < y )
-	{
-		double temp = x;
-		x = y;
-		y = temp;
-	}
-
-	if (x == 0.)
-	{
-		return 0.;
-	}
-	else
-	{
-		yx = y/x;
-		return x*sqrt(1. + yx*yx);
-	}
-}
-
-#endif /* IEEE_FLOATING_POINT_SUPPORT || M68881_FLOATING_POINT_SUPPORT */
-
-/****************************************************************************/
-
-#if defined(PPC_FLOATING_POINT_SUPPORT)
-
-static const double one = 1.0;
-
 INLINE STATIC double
 __hypot(double x,double y)
 {
 	double a=x,b=y,t1,t2,y1,y2,w;
 	int j,k,ha,hb;
+	ULONG la,lb;
 
 	GET_HIGH_WORD(ha,x);
 	ha &= 0x7fffffff;
 	GET_HIGH_WORD(hb,y);
 	hb &= 0x7fffffff;
-	if(hb > ha) {a=y;b=x;j=ha; ha=hb;hb=j;} else {a=x;b=y;}
+	GET_LOW_WORD(la,x);
+	GET_LOW_WORD(lb,y);
+	if(hb > ha || (hb == ha && lb > la))
+	{
+		a=y;
+		b=x;
+		j=ha;
+		ha=hb;
+		hb=j;
+	}
 	SET_HIGH_WORD(a,ha);	/* a <- |a| */
 	SET_HIGH_WORD(b,hb);	/* b <- |b| */
 	if((ha-hb)>0x3c00000) {return a+b;} /* x/y > 2**60 */
 	k=0;
 	if(ha > 0x5f300000) {	/* a>2**500 */
-	   if(ha >= 0x7ff00000) {	/* Inf or NaN */
-	       unsigned int low;
-	       w = a+b;			/* for sNaN */
-	       GET_LOW_WORD(low,a);
-	       if(((ha&0xfffff)|low)==0) w = a;
-	       GET_LOW_WORD(low,b);
-	       if(((hb^0x7ff00000)|low)==0) w = b;
-	       return w;
-	   }
 	   /* scale a and b by 2**-600 */
 	   ha -= 0x25800000; hb -= 0x25800000;	k += 600;
 	   SET_HIGH_WORD(a,ha);
@@ -154,22 +120,30 @@ __hypot(double x,double y)
 	    unsigned int high;
 	    t1 = 1.0;
 	    GET_HIGH_WORD(high,t1);
-	    SET_HIGH_WORD(t1,high+(k<<20));
+	    SET_HIGH_WORD(t1,high+((ULONG)k<<20));
 	    return t1*w;
 	} else return w;
 }
-
-#endif /* PPC_FLOATING_POINT_SUPPORT */
 
 /****************************************************************************/
 
 double
 hypot(double x,double y)
 {
+	int x_class = __fpclassify_double(x);
+	int y_class = __fpclassify_double(y);
 	double result;
 
-	result = __hypot(x,y);
+	if(x_class == FP_INFINITE || y_class == FP_INFINITE)
+		return(__inf());
+	if(x_class == FP_NAN)
+		return(x);
+	if(y_class == FP_NAN)
+		return(y);
 
+	result = __hypot(x,y);
+	if(__fpclassify_double(result) == FP_INFINITE)
+		__set_errno(ERANGE);
 	return(result);
 }
 
