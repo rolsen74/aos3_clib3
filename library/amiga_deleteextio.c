@@ -31,16 +31,8 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#include <string.h>
-
-/****************************************************************************/
-
 #include <proto/exec.h>
 #include <clib/alib_protos.h>
-
-/****************************************************************************/
-
-#include "debug.h"
 
 /****************************************************************************/
 
@@ -57,8 +49,6 @@ VOID DeleteExtIO(struct IORequest * io);
 VOID
 DeleteExtIO(struct IORequest * io)
 {
-	assert(io != NULL);
-
 	if(io != NULL)
-		DeleteIORequest((struct IORequest *)io);
+		DeleteIORequest(io);
 }
