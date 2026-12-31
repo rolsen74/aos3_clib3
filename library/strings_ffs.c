@@ -55,9 +55,10 @@ ffs(int i)
 
 	if(i != 0)
 	{
-		int x;
+		unsigned int bits = (unsigned int)i;
+		unsigned int x;
 
-		x = (i & (-i)) - 1;
+		x = (bits & (0U - bits)) - 1;
 		x -= ((x >> 1) & 0x55555555);
 		x = ((x >> 2) & 0x33333333) + (x & 0x33333333);
 		x = ((x >> 4) + x) & 0x0f0f0f0f;
