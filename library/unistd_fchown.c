@@ -58,10 +58,6 @@ fchown(int file_descriptor, uid_t owner, gid_t group)
 	SHOWVALUE(owner);
 	SHOWVALUE(group);
 
-	assert( file_descriptor >= 0 && file_descriptor < __num_fd );
-	assert( __fd[file_descriptor] != NULL );
-	assert( FLAG_IS_SET(__fd[file_descriptor]->fd_Flags,FDF_IN_USE) );
-
 	if(__check_abort_enabled)
 		__check_abort();
 
@@ -127,7 +123,7 @@ fchown(int file_descriptor, uid_t owner, gid_t group)
 	}
 
 	/* Did anything change at all? */
-	if(group != fib->fib_OwnerUID || owner != fib->fib_OwnerUID)
+	if(group != fib->fib_OwnerGID || owner != fib->fib_OwnerUID)
 	{
 		PROFILE_OFF();
 
@@ -193,10 +189,10 @@ fchown(int file_descriptor, uid_t owner, gid_t group)
 
 	PROFILE_OFF();
 
-	UnLock(parent_dir);
-
 	if(current_dir_changed)
 		CurrentDir(old_current_dir);
+
+	UnLock(parent_dir);
 
 	PROFILE_ON();
 
