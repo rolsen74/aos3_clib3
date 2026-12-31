@@ -54,13 +54,32 @@ double
 tgamma(double x)
 {
 	int gamma_sign;
-    double y;
+	double y;
 
-	y = __lgamma(x,&gamma_sign);
-	if (gamma_sign < 0)
-		y = -y;
+	if(isnan(x))
+		return x;
+	if(isinf(x))
+	{
+		if(!signbit(x))
+			return x;
+		__set_errno(EDOM);
+		return nan(NULL);
+	}
+	if(fpclassify(x) == FP_ZERO)
+	{
+		__set_errno(ERANGE);
+		return copysign(__inf(),x);
+	}
+	if(x < 0.0 && x == trunc(x))
+	{
+		__set_errno(EDOM);
+		return nan(NULL);
+	}
 
-	return y;
+	y = exp(__lgamma(x,&gamma_sign));
+	if(isinf(y) || fpclassify(y) == FP_ZERO)
+		__set_errno(ERANGE);
+	return gamma_sign < 0 ? -y : y;
 }
 
 /****************************************************************************/
