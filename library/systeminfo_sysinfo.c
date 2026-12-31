@@ -58,8 +58,9 @@ static const struct { UWORD flags; char *name; } isanames[] =
 {
 	/* Apparently there is a 060 card sans FPU, but how to detect it without a LineF exception?
 	   Perhaps I should see if I can find my old MC68060 manual. */
-	{AFF_68060|AFF_68060,	"68060+fpu060 "},
-	{AFF_68060|AFF_68060,	"68060+fpu "},
+	{AFF_68060|AFF_68882,	"68060+fpu "},
+	{AFF_68060|AFF_68881,	"68060+fpu "},
+	{AFF_68060,				"68060 "},
 	{AFF_68040|AFF_FPU40,	"68040+fpu040 "},
 	{AFF_68040|AFF_68882,	"68040+fpu "},
 	{AFF_68040|AFF_68881,	"68040+fpu "},
@@ -90,6 +91,12 @@ sysinfo(int cmd,char *buf,long buflen)
 		goto out;
 	}
 	
+	if(buflen < 0)
+	{
+		__set_errno(EINVAL);
+		goto out;
+	}
+
 	uname(&info); /* Most of the keys use this. */
 
 	switch(cmd)
@@ -164,14 +171,16 @@ sysinfo(int cmd,char *buf,long buflen)
 					{
 						if(strcmp(last_added,isanames[i].name) != SAME)
 						{
-							ret += strlcat(buf,isanames[i].name,buflen);
+							strlcat(buf,isanames[i].name,buflen);
+							ret += strlen(isanames[i].name);
 
 							last_added = isanames[i].name;
 						}
 					}
 				}
 
-				ret += strlcat(buf,"68000",buflen);
+				strlcat(buf,"68000",buflen);
+				ret += sizeof("68000") - 1;
 			}
 			#endif
 
