@@ -41,10 +41,11 @@
 
 /****************************************************************************/
 
-/* ZZZ unimplemented */
+/* The runtime tracks no exception flags. This API has no error return. */
 int
 fetestexcept(int excepts)
 {
+	(void)excepts;
 	return(0);
 }
 
