@@ -61,6 +61,8 @@ __flush_iob_write_buffer(struct iob * file)
 	if(FLAG_IS_SET(file->iob_Flags,IOBF_IN_USE) && file->iob_BufferWriteBytes > 0)
 	{
 		struct file_action_message fam;
+		int num_bytes_written;
+		int total_bytes_written = 0;
 
 		assert( FLAG_IS_SET(file->iob_Flags,IOBF_WRITE) );
 		assert( file->iob_BufferSize > 0 );
@@ -75,23 +77,31 @@ __flush_iob_write_buffer(struct iob * file)
 
 		assert( file->iob_Action != NULL );
 
-		if((*file->iob_Action)(file,&fam) == EOF)
+		do
 		{
-			SHOWMSG("that didn't work");
+			fam.fam_Error = OK;
+			num_bytes_written = (*file->iob_Action)(file,&fam);
+			if(num_bytes_written <= 0 || num_bytes_written > fam.fam_Size)
+			{
+				SHOWMSG("that didn't work");
 
-			result = ERROR;
+				SET_FLAG(file->iob_Flags,IOBF_ERROR);
+				__set_errno(fam.fam_Error != OK ? fam.fam_Error : EIO);
+				result = ERROR;
+				break;
+			}
 
-			SET_FLAG(file->iob_Flags,IOBF_ERROR);
-
-			__set_errno(fam.fam_Error);
-
-			goto out;
+			total_bytes_written += num_bytes_written;
+			fam.fam_Data += num_bytes_written;
+			fam.fam_Size -= num_bytes_written;
 		}
+		while(fam.fam_Size > 0);
 
-		file->iob_BufferWriteBytes = 0;
+		/* A failed write leaves only the unwritten suffix for the next flush. */
+		file->iob_BufferWriteBytes -= total_bytes_written;
+		if(result == ERROR && total_bytes_written > 0)
+			memmove(file->iob_Buffer,file->iob_Buffer + total_bytes_written,file->iob_BufferWriteBytes);
 	}
-
- out:
 
 	RETURN(result);
 	return(result);
