@@ -70,15 +70,22 @@ __sync_fd(struct fd * fd,int mode)
 
 	/* The mode tells us what to flush. 0 means "flush just the data", and
 	   everything else means "flush everything. */
-	Flush(fd->fd_File);
+	if(Flush(fd->fd_File) == DOSFALSE)
+	{
+		__set_errno(__translate_io_error_to_errno(IoErr()));
+		goto out;
+	}
 
 	if(mode != 0)
 	{
 		struct FileHandle * fh = BADDR(fd->fd_File);
 
 		/* Verify that this file is not bound to "NIL:". */
-		if(fh->fh_Type != NULL)
-			DoPkt(fh->fh_Type,ACTION_FLUSH,	0,0,0,0,0);
+		if(fh->fh_Type != NULL && DoPkt(fh->fh_Type,ACTION_FLUSH,0,0,0,0,0) == DOSFALSE)
+		{
+			__set_errno(__translate_io_error_to_errno(IoErr()));
+			goto out;
+		}
 	}
 
 	result = OK;
