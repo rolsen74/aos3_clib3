@@ -53,23 +53,42 @@ extern "C" {
 
 /****************************************************************************/
 
-typedef char * va_list;
+#if defined(__GNUC__) && (__GNUC__ >= 3)
 
-/****************************************************************************/
+typedef __builtin_va_list va_list;
+
+#define va_start(ap, last)	__builtin_va_start(ap, last)
+#if defined(__clang__) && defined(__m68k__)
+/* Clang locates the first unnamed argument correctly but its m68k
+   va_arg can align a double more strictly than the caller did. */
+static __inline__ void *
+__clib_va_advance(va_list *ap, unsigned int size)
+{
+	char *argument = (char *)*ap;
+
+	*ap = argument + ((size + 1U) & ~1U);
+	return(argument);
+}
+
+#define va_arg(ap, type) \
+	(((struct __attribute__((__packed__, __may_alias__)) { __typeof__(type) value; } *) \
+	  __clib_va_advance(&(ap), sizeof(type)))->value)
+#else
+#define va_arg(ap, type)	__builtin_va_arg(ap, type)
+#endif
+#define va_end(ap)		__builtin_va_end(ap)
+#define va_copy(dst, src)	__builtin_va_copy(dst, src)
+
+#else
+
+typedef char * va_list;
 
 #define va_start(ap, last)	((void)(ap = (va_list)&(last) + sizeof(last)))
 #define va_arg(ap, type)	((type *)(ap += sizeof(type)))[-1]
-#define va_end(ap)			((void)0)
+#define va_end(ap)		((void)0)
+#define va_copy(dst,src)		((void)((dst) = (src)))
 
-/****************************************************************************/
-
-/* The following macro is not part of the ISO 'C' (1994) standard, but it should
-   be part of ISO/IEC 9899:1999, also known as "C99". */
-
-/****************************************************************************/
-
-#define va_copy(dst,src) ((void)((dst) = (src)))
-
+#endif /* __GNUC__ */
 /****************************************************************************/
 
 #else
