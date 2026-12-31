@@ -87,6 +87,8 @@ getopt(int argc, char * const argv[], const char *opts)
 
 	SHOWVALUE(optind);
 
+	optarg = NULL;
+
 	if(sp == 1)
 	{
 		if(optind >= argc || argv[optind][0] != '-' || argv[optind][1] == '\0')
@@ -105,7 +107,7 @@ getopt(int argc, char * const argv[], const char *opts)
 
 	if(c == ':' || (cp = strchr(opts, c)) == NULL)
 	{
-		if(opterr != 0)
+		if(opterr != 0 && opts[0] != ':')
 			fprintf(stderr, "%s%s%c\n", argv[0], ": illegal option -- ", c);
 
 		if(argv[optind][++sp] == '\0')
@@ -127,12 +129,12 @@ getopt(int argc, char * const argv[], const char *opts)
 		}
 		else if (++optind >= argc)
 		{
-			if(opterr != 0)
+			if(opterr != 0 && opts[0] != ':')
 				fprintf(stderr, "%s%s%c\n", argv[0], ": option requires an argument -- ", c);
 
 			sp = 1;
 
-			result = '?';
+			result = (opts[0] == ':') ? ':' : '?';
 			goto out;
 		}
 		else
@@ -151,7 +153,6 @@ getopt(int argc, char * const argv[], const char *opts)
 			optind++;
 		}
 
-		optarg = NULL;
 	}
 
 	result = c;
