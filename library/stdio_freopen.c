@@ -68,7 +68,8 @@ freopen(const char *filename, const char *mode, FILE *stream)
 			SHOWMSG("invalid parameters");
 
 			__set_errno(EFAULT);
-			goto out;
+			RETURN(result);
+			return(result);
 		}
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
@@ -77,6 +78,8 @@ freopen(const char *filename, const char *mode, FILE *stream)
 	assert( FLAG_IS_SET(file->iob_Flags,IOBF_IN_USE) );
 	assert( file->iob_BufferSize > 0 );
 
+	__stdio_lock();
+
 	/* We need to remember this; it'll go away when we close
 	   the file. */
 	slot_number = file->iob_SlotNumber;
@@ -84,14 +87,11 @@ freopen(const char *filename, const char *mode, FILE *stream)
 	fclose(stream);
 
 	if(__open_iob(filename, mode, -1, slot_number) < 0)
-	{
 		SHOWMSG("couldn't reopen the file");
-		goto out;
-	}
+	else
+		result = (FILE *)file;
 
-	result = (FILE *)file;
-
- out:
+	__stdio_unlock();
 
 	RETURN(result);
 	return(result);
