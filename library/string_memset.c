@@ -68,7 +68,7 @@ __memset(unsigned char * to,unsigned char value,size_t len)
 
 		if(len >= sizeof(long) && IS_LONG_ALIGNED(to))
 		{
-			unsigned long *	_to		= (unsigned long *)to;
+			string_longword *	_to		= (string_longword *)to;
 			unsigned long	_value	= value;
 
 			_value |= (_value <<  8);
@@ -140,7 +140,7 @@ memset(void *ptr, int val, size_t len)
 	void * result = ptr;
 	unsigned char * m = ptr;
 
-	assert( (len == 0) || (ptr != NULL && (int)len > 0) );
+	assert( (len == 0) || ptr != NULL );
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
