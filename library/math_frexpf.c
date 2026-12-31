@@ -53,26 +53,32 @@
 
 /****************************************************************************/
 
-static const float two25 =  3.3554432000e+07; /* 0x4c000000 */
-
 float
-frexpf(float x, int *eptr)
+frexpf(float x,int *eptr)
 {
-	LONG hx, ix;
-	GET_FLOAT_WORD(hx,x);
-	ix = 0x7fffffff&hx;
+	ULONG word,magnitude;
+	int exponent;
+
+	GET_FLOAT_WORD(word,x);
+	magnitude = word & 0x7fffffffU;
+	exponent = (int)(magnitude >> 23);
 	*eptr = 0;
-	if(ix>=0x7f800000||(ix==0)) return x;	/* 0,inf,nan */
-	if (ix<0x00800000) {		/* subnormal */
-	    x *= two25;
-	    GET_FLOAT_WORD(hx,x);
-	    ix = hx&0x7fffffff;
-	    *eptr = -25;
+	if(exponent == 0xff || magnitude == 0)
+		return(x);
+
+	if(exponent == 0)
+	{
+		exponent = 1;
+		while((magnitude & 0x00800000U) == 0)
+		{
+			magnitude <<= 1;
+			exponent--;
+		}
 	}
-	*eptr += (ix>>23)-126;
-	hx = (hx&0x807fffffU)|0x3f000000;
-	SET_FLOAT_WORD(x,hx);
-	return x;
+
+	*eptr = exponent - 126;
+	SET_FLOAT_WORD(x,(word & 0x80000000U) | 0x3f000000U | (magnitude & 0x007fffffU));
+	return(x);
 }
 
 /****************************************************************************/
