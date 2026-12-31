@@ -66,7 +66,8 @@ fputs(const char *s, FILE *stream)
 		if(s == NULL || stream == NULL)
 		{
 			__set_errno(EFAULT);
-			goto out;
+			RETURN(result);
+			return(result);
 		}
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
