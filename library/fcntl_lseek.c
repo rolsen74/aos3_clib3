@@ -55,10 +55,6 @@ lseek(int file_descriptor, off_t offset, int mode)
 	SHOWVALUE(offset);
 	SHOWVALUE(mode);
 
-	assert( file_descriptor >= 0 && file_descriptor < __num_fd );
-	assert( __fd[file_descriptor] != NULL );
-	assert( FLAG_IS_SET(__fd[file_descriptor]->fd_Flags,FDF_IN_USE) );
-
 	if(__check_abort_enabled)
 		__check_abort();
 
@@ -84,6 +80,7 @@ lseek(int file_descriptor, off_t offset, int mode)
 	fam.fam_Action	= file_action_seek;
 	fam.fam_Offset	= offset;
 	fam.fam_Mode	= mode;
+	fam.fam_Error	= OK;
 
 	assert( fd->fd_Action != NULL );
 
