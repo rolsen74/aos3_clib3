@@ -61,7 +61,35 @@
 float
 rintf(float x)
 {
-	return (float) floor ( x + 0.5f );
+#if defined(M68881_FLOATING_POINT_SUPPORT)
+	float result;
+	ULONG word;
+
+	GET_FLOAT_WORD(word,x);
+	if((word & 0x7fffffffU) >= 0x4b000000U &&
+	   (word & 0x7fffffffU) < 0x7f800000U)
+		return x;	/* Already integral. */
+
+	__asm __volatile ("fint%.x %1,%0" : "=f" (result) : "f" (x));
+	if(result == 0.0f)
+		SET_FLOAT_WORD(result,word & 0x80000000U);
+	return result;
+#else
+	ULONG hi;
+	float magnitude,integral,fraction;
+
+	GET_FLOAT_WORD(hi,x);
+	if((hi & 0x7fffffffU) >= 0x7f800000U || (hi & 0x7fffffffU) == 0)
+		return x;
+
+	magnitude = fabsf(x);
+	integral = truncf(magnitude);
+	fraction = magnitude - integral;
+	if(fraction > 0.5f || (fraction == 0.5f && fmodf(integral,2.0f) != 0.0f))
+		integral += 1.0f;
+
+	return copysignf(integral,x);
+#endif
 }
 
 /****************************************************************************/
