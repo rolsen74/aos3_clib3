@@ -65,7 +65,8 @@ nextafterf(float x, float y)
 	if((ix>0x7f800000) ||   /* x is nan */
 	   (iy>0x7f800000))     /* y is nan */
 	   return (float)(x+y);
-	if(x==y) return x;		/* x=y, return x */
+	if(hx == hy || ((ix | iy) == 0))
+	    return y;			/* Equal values can have different zero signs. */
 	if(ix==0) {				/* x == 0 */
 	    SET_FLOAT_WORD(x,(hy&0x80000000U)|1);/* return +-minsubnormal */
 	    y = x*x;
