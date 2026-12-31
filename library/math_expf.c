@@ -58,7 +58,6 @@ one	= 1.0,
 halF[2]	= {0.5,-0.5,},
 huge	= 1.0e+30,
 twom100 = 7.8886090522e-31,      /* 2**-100=0x0d800000 */
-o_threshold=  8.872283911e+01,   /* 0x42b17218 */
 u_threshold= -1.0397208405e+02,  /* 0xc2cff1b5 */
 ln2HI[2]   ={ 6.9313812256e-01,		/* 0x3f317180 */
 	     -6.9313812256e-01,},	/* 0xbf317180 */
@@ -84,15 +83,11 @@ expf(float x)
 
     /* filter out non-finite argument */
 	if(hx >= 0x42b17218) {			/* if |x|>=88.721... */
- 	    if(hx == 0x42b17218) {		/* if |x| == 88.7228... */
- 		if (xsb == 0)
- 		    return FLT_MAX;
- 	    }
 	    if(hx>0x7f800000)
 		 return x+x;	 		/* NaN */
             if(hx==0x7f800000)
 		return (xsb==0)? x:0.0;		/* exp(+-inf)={inf,0} */
-	    if(x > o_threshold) return huge*huge; /* overflow */
+	    if(xsb == 0) return huge*huge; /* overflow */
 	    if(x < u_threshold) return twom100*twom100; /* underflow */
 	}
 
@@ -121,12 +116,12 @@ expf(float x)
 	if(k >= -125) {
 	    ULONG hy;
 	    GET_FLOAT_WORD(hy,y);
-	    SET_FLOAT_WORD(y,hy+(k<<23));	/* add k to y's exponent */
+	    SET_FLOAT_WORD(y,hy+((ULONG)k<<23));	/* add k to y's exponent */
 	    return y;
 	} else {
 	    ULONG hy;
 	    GET_FLOAT_WORD(hy,y);
-	    SET_FLOAT_WORD(y,hy+((k+100)<<23));	/* add k to y's exponent */
+	    SET_FLOAT_WORD(y,hy+((ULONG)(k+100)<<23));	/* add k to y's exponent */
 	    return y*twom100;
 	}
 }
