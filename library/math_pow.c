@@ -119,59 +119,7 @@ __pow(double x,double y)
 
 /****************************************************************************/
 
-#if defined(M68881_FLOATING_POINT_SUPPORT)
-
-INLINE STATIC const double
-__exp(double x)
-{
-	double result;
-
-	__asm ("fetox%.x %1,%0"
-	       : "=f" (result)
-	       : "f" (x));
-
-	return(result);
-}
-
-INLINE STATIC const double
-__log(double x)
-{
-	double result;
-
-	__asm ("flogn%.x %1,%0"
-	       : "=f" (result)
-	       : "f" (x));
-
-	return(result);
-}
-
-INLINE STATIC const double
-__pow(double x,double y)
-{
-	double result;
-
-	if(x > 0)
-	{
-		result = __exp(y * __log(x));
-	}
-	else
-	{
-		int i = (int)y;
-          
-		if((i & 1) == 0) /* even */
-			result = __exp(y) * __log(-x);
-		else
-            result = -(__exp(y) * __log(-x));
-	}
-
-	return(result);
-}
-
-#endif /* M68881_FLOATING_POINT_SUPPORT */
-
-/****************************************************************************/
-
-#if defined(__PPC__)
+#if defined(M68881_FLOATING_POINT_SUPPORT) || defined(PPC_FLOATING_POINT_SUPPORT)
 
 /****************************************************************************/
 
@@ -378,7 +326,7 @@ __pow(double x,double y)
 		if(p_l+ovt>z-p_h) return s*huge*huge;	/* overflow */
 	    }
 	} else if((j&0x7fffffff)>=0x4090cc00 ) {	/* z <= -1075 */
-	    if(((j-0xc090cc00)|i)!=0) 		/* z < -1075 */
+	    if((((ULONG)j-0xc090cc00U)|i)!=0) 		/* z < -1075 */
 		return s*tiny*tiny;		/* underflow */
 	    else {
 		if(p_l<=z-p_h) return s*tiny*tiny;	/* underflow */
@@ -410,19 +358,98 @@ __pow(double x,double y)
 	r  = (z*t1)/(t1-two)-(w+z*w);
 	z  = one-(r-z);
 	GET_HIGH_WORD(j,z);
-	j += (n<<20);
+	j = (LONG)((ULONG)j + ((ULONG)n << 20));
 	if((j>>20)<=0) z = scalbn(z,(int)n);	/* subnormal output */
 	else SET_HIGH_WORD(z,j);
 	return s*z;
 }
 
-#endif /* PPC_FLOATING_POINT_SUPPORT */
+#endif /* M68881_FLOATING_POINT_SUPPORT || PPC_FLOATING_POINT_SUPPORT */
 
 /****************************************************************************/
 
 double
 pow(double x,double y)
 {
+#if defined(IEEE_FLOATING_POINT_SUPPORT) || defined(M68881_FLOATING_POINT_SUPPORT)
+	ULONG hx, lx, hy, ly, ax, ay;
+	int odd = 0;
+	double result;
+
+	EXTRACT_WORDS(hx,lx,x);
+	EXTRACT_WORDS(hy,ly,y);
+	ax = hx & 0x7fffffffU;
+	ay = hy & 0x7fffffffU;
+
+	if((ay | ly) == 0 || (hx == 0x3ff00000U && lx == 0))
+		return 1.0;
+	if(ax > 0x7ff00000U || (ax == 0x7ff00000U && lx != 0))
+	{
+		SET_HIGH_WORD(x,hx | 0x00080000U);
+		return x;
+	}
+	if(ay > 0x7ff00000U || (ay == 0x7ff00000U && ly != 0))
+	{
+		SET_HIGH_WORD(y,hy | 0x00080000U);
+		return y;
+	}
+	if(ay == 0x7ff00000U)
+	{
+		if(ax == 0x3ff00000U && lx == 0)
+			return 1.0;
+		return ((ax < 0x3ff00000U) != ((hy & 0x80000000U) != 0)) ? 0.0 : __inf();
+	}
+
+	if(hx & 0x80000000U)
+	{
+		int exponent = (int)(ay >> 20) - 1023;
+		int integral = exponent >= 52;
+
+		if(exponent >= 0 && exponent <= 52)
+		{
+			if(exponent > 20)
+			{
+				ULONG unit = 1U << (52 - exponent);
+				integral = (ly & (unit - 1)) == 0;
+				odd = (ly & unit) != 0;
+			}
+			else
+			{
+				ULONG unit = 1U << (20 - exponent);
+				integral = ly == 0 && (ay & (unit - 1)) == 0;
+				odd = exponent == 0 || (ay & unit) != 0;
+			}
+			odd = integral && odd;
+		}
+		if((ax | lx) != 0 && ax != 0x7ff00000U && !integral)
+		{
+			__set_errno(EDOM);
+			return nan("");
+		}
+		SET_HIGH_WORD(x,ax);
+	}
+
+	if((ax | lx) == 0)
+	{
+		if(hy & 0x80000000U)
+		{
+			__set_errno(ERANGE);
+			result = __inf();
+		}
+		else
+			result = 0.0;
+	}
+	else if(ax == 0x7ff00000U)
+		result = (hy & 0x80000000U) ? 0.0 : __inf();
+	else
+	{
+		result = __pow(x,y);
+		if(isinf(result) || fpclassify(result) == FP_ZERO)
+			__set_errno(ERANGE);
+	}
+
+	return odd ? copysign(result,-1.0) : result;
+#else
 	double result;
 
 	if(x == 0 && y < 0)
@@ -452,6 +479,7 @@ pow(double x,double y)
  out:
 
 	return(result);
+#endif
 }
 
 /****************************************************************************/
