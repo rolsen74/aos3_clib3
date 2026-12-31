@@ -340,3 +340,15 @@ _RETURN(
 		KPrintF("%s:%ld: Leaving %s (result 0x%08lx, %ld)\n",file,line,function,result,result);
 	}
 }
+
+/****************************************************************************/
+
+void
+_DEBUG_ENFORCER_HIT(void)
+{
+	/* A volatile pointer preserves the deliberate address-zero write and
+	   lets the assertion continue after Enforcer reports it. */
+	static char * volatile enforcer_address = (char *)0;
+
+	*enforcer_address = 0;
+}
