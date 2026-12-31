@@ -103,7 +103,10 @@ gets(char *s)
 			/* Make sure that we return NULL if we really
 			   didn't read anything at all */
 			if(s == result)
+			{
 				result = NULL;
+				goto out;
+			}
 
 			break;
 		}
