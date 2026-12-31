@@ -107,6 +107,7 @@ __fputc(int c,FILE *stream,int buffer_mode)
 {
 	struct iob * file = (struct iob *)stream;
 	int result = EOF;
+	unsigned char byte = (unsigned char)c;
 
 	assert( stream != NULL );
 
@@ -116,9 +117,9 @@ __fputc(int c,FILE *stream,int buffer_mode)
 	if(__iob_write_buffer_is_full(file) && __flush_iob_write_buffer(file) < 0)
 		goto out;
 
-	file->iob_Buffer[file->iob_BufferWriteBytes++] = c;
+	file->iob_Buffer[file->iob_BufferWriteBytes++] = byte;
 
-	if((buffer_mode == IOBF_BUFFER_MODE_NONE || (buffer_mode == IOBF_BUFFER_MODE_LINE && c == '\n')) && __flush_iob_write_buffer(file) < 0)
+	if((buffer_mode == IOBF_BUFFER_MODE_NONE || (buffer_mode == IOBF_BUFFER_MODE_LINE && byte == '\n')) && __flush_iob_write_buffer(file) < 0)
 	{
 		/* Pretend that the last character was not written. */
 		file->iob_BufferWriteBytes--;
@@ -128,7 +129,7 @@ __fputc(int c,FILE *stream,int buffer_mode)
 	/* Clip everything but the least significant eight bits. This
 	   also takes care of the sign. Thus, a -1 (== EOF) always comes
 	   out as 255. */
-	result = (c & 255);
+	result = byte;
 
  out:
 
@@ -148,7 +149,15 @@ fputc(int c,FILE *stream)
 	if(__check_abort_enabled)
 		__check_abort();
 
-	assert( FLAG_IS_SET(file->iob_Flags,IOBF_IN_USE) );
+	#if defined(CHECK_FOR_NULL_POINTERS)
+	{
+		if(stream == NULL)
+		{
+			__set_errno(EFAULT);
+			return(EOF);
+		}
+	}
+	#endif /* CHECK_FOR_NULL_POINTERS */
 
 	flockfile(stream);
 
