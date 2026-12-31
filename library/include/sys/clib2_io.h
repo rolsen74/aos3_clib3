@@ -41,6 +41,9 @@
 #ifndef	_SYS_CLIB2_IO_H
 #define	_SYS_CLIB2_IO_H
 
+#include <exec/types.h>
+#include <dos/dos.h>	/* BPTR */
+
 /****************************************************************************/
 
 #ifdef __cplusplus
