@@ -54,7 +54,6 @@ inet_network(const char *cp)
 
 	ENTER();
 
-	assert(cp != NULL);
 	assert(__SocketBase != NULL);
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
@@ -68,6 +67,8 @@ inet_network(const char *cp)
 		}
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
+
+	assert(cp != NULL);
 
 	PROFILE_OFF();
 	result = __inet_network((char *)cp);
