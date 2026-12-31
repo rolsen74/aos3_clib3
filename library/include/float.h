@@ -55,6 +55,12 @@
 #define FLT_RADIX		2
 #define FLT_ROUNDS		1
 
+#ifdef __FLT_EVAL_METHOD__
+#define FLT_EVAL_METHOD	__FLT_EVAL_METHOD__
+#else
+#define FLT_EVAL_METHOD	0
+#endif
+
 /****************************************************************************/
 
 #define DBL_EPSILON		2.2204460492503131E-16
@@ -69,6 +75,17 @@
 
 /****************************************************************************/
 
+#if defined(__LDBL_MANT_DIG__)
+#define LDBL_EPSILON	__LDBL_EPSILON__
+#define LDBL_DIG		__LDBL_DIG__
+#define LDBL_MANT_DIG	__LDBL_MANT_DIG__
+#define LDBL_MAX		__LDBL_MAX__
+#define LDBL_MAX_EXP	__LDBL_MAX_EXP__
+#define LDBL_MAX_10_EXP	__LDBL_MAX_10_EXP__
+#define LDBL_MIN		__LDBL_MIN__
+#define LDBL_MIN_EXP	__LDBL_MIN_EXP__
+#define LDBL_MIN_10_EXP	__LDBL_MIN_10_EXP__
+#else
 #define LDBL_EPSILON	2.2204460492503131E-16L
 #define LDBL_DIG		15
 #define LDBL_MANT_DIG	53
@@ -78,6 +95,7 @@
 #define LDBL_MIN		2.2250738585072014E-308L
 #define LDBL_MIN_EXP	(-1021)
 #define LDBL_MIN_10_EXP	(-307)
+#endif /* __LDBL_MANT_DIG__ */
 
 /****************************************************************************/
 
