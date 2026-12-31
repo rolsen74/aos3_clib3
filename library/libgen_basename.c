@@ -113,7 +113,7 @@ basename(const char *path)
 	if(len >= sizeof(new_path))
 		len = sizeof(new_path)-1;
 
-	memcpy(new_path,str,len);
+	memmove(new_path,str,len);
 	new_path[len] = '\0';
 
 	result = new_path;
