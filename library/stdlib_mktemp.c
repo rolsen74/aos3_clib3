@@ -52,6 +52,20 @@
 
 /****************************************************************************/
 
+STATIC char
+next_temp_letter(ULONG *number,ULONG fallback_seed)
+{
+	char letter = 'A' + (*number % 26);
+
+	*number /= 26;
+	if(*number == 0)
+		*number = fallback_seed;
+
+	return(letter);
+}
+
+/****************************************************************************/
+
 char *
 mktemp(char * name_template)
 {
@@ -66,7 +80,8 @@ mktemp(char * name_template)
 	size_t template_len;
 	size_t name_len;
 	size_t offset;
-	time_t now;
+	ULONG fallback_seed;
+	ULONG initial_seed;
 	ULONG pseudo_random_number;
 	BPTR lock;
 	size_t i;
@@ -107,9 +122,7 @@ mktemp(char * name_template)
 	}
 
 	/* Find out how many trailing 'X' characters there are in
-	   the template. There should be at least 6. We also want
-	   to know where to find the first 'X' and how many of the
-	   'X' characters there are. */
+	   the template and where the suffix begins. */
 	template_offset	= 0;
 	template_len	= 0;
 
@@ -139,26 +152,14 @@ mktemp(char * name_template)
 
 	/* Generate a pseudo-random number from the current time and
 	   the address of the current process. */
-	time(&now);
-
-	pseudo_random_number = (ULONG)now + (ULONG)this_process;
+	fallback_seed = (ULONG)time(NULL);
+	initial_seed = fallback_seed + (ULONG)this_process;
+	pseudo_random_number = initial_seed;
 
 	/* Fill the template 'X' characters with letters made up by
 	   converting the pseudo-random number. */
 	for(i = 0 ; i < template_len ; i++)
-	{
-		name_template[template_offset + i] = 'A' + (pseudo_random_number % 26);
-
-		/* One more letter taken; if we run out of letters,
-		   cook up another pseudo-random number. */
-		pseudo_random_number = (pseudo_random_number / 26);
-		if(pseudo_random_number == 0)
-		{
-			time(&now);
-
-			pseudo_random_number = (ULONG)now;
-		}
-	}
+		name_template[template_offset + i] = next_temp_letter(&pseudo_random_number,fallback_seed);
 
 	SHOWSTRING(name_template);
 
@@ -232,6 +233,20 @@ mktemp(char * name_template)
 				break;
 
 			name_template[template_offset + i] = 'A';
+		}
+
+		/* Stop when the search returns to its first candidate. */
+		pseudo_random_number = initial_seed;
+		for(i = 0 ; i < template_len ; i++)
+		{
+			if(name_template[template_offset + i] != next_temp_letter(&pseudo_random_number,fallback_seed))
+				break;
+		}
+
+		if(i == template_len)
+		{
+			__set_errno(EEXIST);
+			goto out;
 		}
 	}
 
