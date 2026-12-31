@@ -40,6 +40,39 @@
 wint_t
 ungetwc(wint_t c,FILE *stream)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	wint_t result = WEOF;
+	int byte;
+	int orientation;
+
+	if(c == WEOF)
+		return(WEOF);
+
+	if(stream == NULL)
+	{
+		__set_errno(EFAULT);
+		return(WEOF);
+	}
+
+	byte = wctob(c);
+	if(byte == EOF)
+	{
+		__set_errno(EILSEQ);
+		return(WEOF);
+	}
+
+	flockfile(stream);
+
+	orientation = fwide(stream,1);
+	if(orientation > 0)
+	{
+		if(ungetc(byte,stream) != EOF)
+			result = c;
+	}
+	else if(orientation < 0)
+	{
+		__set_errno(EINVAL);
+	}
+
+	funlockfile(stream);
+	return(result);
 }
