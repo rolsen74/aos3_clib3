@@ -49,7 +49,6 @@ strncat(char *dest, const char *src, size_t n)
 	char * result = dest;
 
 	assert( dest != NULL && src != NULL );
-	assert( (int)n >= 0 );
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
@@ -61,10 +60,7 @@ strncat(char *dest, const char *src, size_t n)
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
-	/* If the number of characters is 0 or negative, then this
-	 * function is supposed to have no effect.
-	 */
-	if((int)n > 0)
+	if(n > 0)
 	{
 		while((*dest) != '\0')
 			dest++;
