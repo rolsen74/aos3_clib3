@@ -183,8 +183,8 @@ extern func_ptr __EXIT_LIST__[];
 
 /****************************************************************************/
 
-extern func_ptr __CTOR_LIST__[];
-extern func_ptr __DTOR_LIST__[];
+extern const func_ptr __CTOR_LIST__[];
+extern const func_ptr __DTOR_LIST__[];
 
 /****************************************************************************/
 
