@@ -158,7 +158,7 @@ typedef	unsigned long		 	uintmax_t;
 #define	UINTMAX_MAX				ULONG_MAX
 #endif /* __GNUC__ || (__STDC_VERSION__ && __STDC_VERSION__ >= 199901L) */
 
-#if	!defined(__cplusplus) || defined(__STDC_LIMIT_MACROS)
+#if	!defined(__cplusplus) || __cplusplus >= 201103L || defined(__STDC_LIMIT_MACROS)
 /* sigatomic_t is an int. */
 #define	SIG_ATOMIC_MIN			INT_MIN
 #define	SIG_ATOMIC_MAX			INT_MAX
@@ -167,14 +167,14 @@ typedef	unsigned long		 	uintmax_t;
 #define	SIZE_MAX				UINT_MAX
 #endif	/* not C++ or LIMIT_MACROS */
 
-#if	!defined(__cplusplus) || defined(__STDC_CONSTANT_MACROS)
+#if	!defined(__cplusplus) || __cplusplus >= 201103L || defined(__STDC_CONSTANT_MACROS)
 #define	INT8_C(x)		x
 #define	INT16_C(x)		x
 #define	INT32_C(x)		x
 #define	INT64_C(x)		x ## LL
 
-#define	UINT8_C(x)		x ## U
-#define	UINT16_C(x)		x ## U
+#define	UINT8_C(x)		x
+#define	UINT16_C(x)		x
 #define	UINT32_C(x)		x ## U
 #define	UINT64_C(x)		x ## ULL
 
