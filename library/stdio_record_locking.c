@@ -748,12 +748,12 @@ __handle_record_locking(int cmd,struct flock * l,struct fd * fd,int * error_ptr)
 	BOOL fib_is_valid = FALSE;
 	BPTR parent_dir = ZERO;
 	LONG seek_position;
-	off_t current_position;
+	off_t base = 0;
 	int result = ERROR;
 	off_t original_len;
 	LONG error = OK;
-	off_t start = 0;
-	off_t len = 0;
+	off_t start;
+	off_t len = l->l_len;
 	off_t stop;
 
 	ENTER();
@@ -813,16 +813,6 @@ __handle_record_locking(int cmd,struct flock * l,struct fd * fd,int * error_ptr)
 
 			SHOWMSG("SEEK_SET");
 
-			start = l->l_start;
-
-			if(l->l_len == 0)
-				len = LONG_MAX;
-			else
-				len = l->l_len;
-
-			SHOWVALUE(start);
-			SHOWVALUE(len);
-
 			break;
 
 		case SEEK_CUR:
@@ -841,17 +831,7 @@ __handle_record_locking(int cmd,struct flock * l,struct fd * fd,int * error_ptr)
 				goto out;
 			}
 
-			current_position = (off_t)seek_position;
-
-			start = current_position + l->l_start;
-
-			if(l->l_len == 0)
-				len = LONG_MAX;
-			else
-				len = l->l_len;
-
-			SHOWVALUE(start);
-			SHOWVALUE(len);
+			base = (off_t)seek_position;
 
 			break;
 
@@ -869,50 +849,37 @@ __handle_record_locking(int cmd,struct flock * l,struct fd * fd,int * error_ptr)
 
 			fib_is_valid = TRUE;
 
-			start = (off_t)fib->fib_Size + l->l_start;
-
-			if(l->l_len == 0)
-				len = LONG_MAX;
-			else
-				len = l->l_len;
-
-			SHOWVALUE(start);
-			SHOWVALUE(len);
+			base = (off_t)fib->fib_Size;
 
 			break;
 	}
 
-	SHOWVALUE(start);
-	SHOWVALUE(len);
-
-	if(start < 0)
+	if(base < 0 || l->l_start > LONG_MAX - base)
 	{
-		SHOWMSG("invalid start");
+		(*error_ptr) = EOVERFLOW;
+		goto out;
+	}
 
+	start = base + l->l_start;
+	if(start < 0 || (len < 0 && len < -start))
+	{
 		(*error_ptr) = EINVAL;
 		goto out;
 	}
 
 	if(len < 0)
 	{
+		stop = start - 1;
 		start += len;
-		if(start < 0)
-		{
-			SHOWMSG("invalid start");
-
-			(*error_ptr) = EINVAL;
-			goto out;
-		}
-
-		stop = start - len - 1;
-		if(stop < start)
-			stop = LONG_MAX;
+		original_len = -len;
+	}
+	else if (len == 0 || len - 1 > LONG_MAX - start)
+	{
+		stop = LONG_MAX;
 	}
 	else
 	{
-		stop = start - 1 + len;
-		if(stop < start - 1) /* Check for overflow */
-			stop = LONG_MAX;
+		stop = start + (len - 1);
 	}
 
 	if(l->l_type == F_UNLCK)
