@@ -79,7 +79,9 @@ get_console_termios(struct fd *fd)
 	if(FLAG_IS_SET(fd->fd_Flags,FDF_READ))
 		SET_FLAG(tios->c_cflag,CREAD);
 
-	tios->c_lflag = ISIG|ICANON|ECHO;
+	tios->c_lflag = ISIG|ECHO;
+	if(FLAG_IS_CLEAR(fd->fd_Flags,FDF_NON_BLOCKING))
+		SET_FLAG(tios->c_lflag,ICANON);
 
 	memcpy(tios->c_cc,def_console_cc,NCCS);
 
