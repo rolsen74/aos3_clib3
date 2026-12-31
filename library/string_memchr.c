@@ -107,7 +107,7 @@ __memchr(const unsigned char * m,unsigned char val,size_t len)
 		 */
 		if(len >= sizeof(long) && IS_LONG_ALIGNED(m))
 		{
-			const unsigned long * _m = (const unsigned long *)m;
+			const string_longword * _m = (const string_longword *)m;
 			unsigned long _val = val;
 			unsigned long x;
 
@@ -176,7 +176,6 @@ memchr(const void * ptr, int val, size_t len)
 	void * result = NULL;
 
 	assert( ptr != NULL );
-	assert( (int)len >= 0 );
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
