@@ -54,12 +54,11 @@ getservbyname(const char *name, const char *proto)
 
 	ENTER();
 
-	assert(name != NULL && proto != NULL);
 	assert(__SocketBase != NULL);
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
-		if(name == NULL || proto == NULL)
+		if(name == NULL)
 		{
 			SHOWMSG("invalid parameters");
 
@@ -68,6 +67,8 @@ getservbyname(const char *name, const char *proto)
 		}
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
+
+	assert(name != NULL);
 
 	PROFILE_OFF();
 	result = __getservbyname((char *)name,(char *)proto);
