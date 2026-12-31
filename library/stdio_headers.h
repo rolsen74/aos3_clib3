@@ -212,6 +212,9 @@ typedef int (*file_action_iob_t)(struct iob * iob,struct file_action_message * f
 									   file handle made up on the spot in
 									   vsprintf(), etc. */
 
+#define IOBF_PUSHBACK		(1<<10)	/* First buffer byte is synthetic
+										   pushback with no file position. */
+
 /****************************************************************************/
 
 /* Each file handle is represented by the following structure. Note that this
@@ -430,6 +433,14 @@ extern ULONG __cache_line_size;
 	 ((struct iob *)file)->iob_BufferPosition < ((struct iob *)file)->iob_BufferReadBytes) \
 	  ? (((struct iob *)file)->iob_BufferReadBytes - ((struct iob *)file)->iob_BufferPosition) \
 	  : 0)
+
+/****************************************************************************/
+
+/* The synthetic first byte does not account for a byte read from the file. */
+#define __iob_num_seekback_bytes(file) \
+	(__iob_num_unread_bytes(file) - \
+	 (FLAG_IS_SET(((struct iob *)(file))->iob_Flags,IOBF_PUSHBACK) && \
+	  ((struct iob *)(file))->iob_BufferPosition == 0))
 
 /****************************************************************************/
 
