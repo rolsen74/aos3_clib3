@@ -40,6 +40,38 @@
 size_t
 wcsrtombs(char *s, const wchar_t **src, size_t n, mbstate_t *ps)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	const wchar_t *wide = *src;
+	size_t count = 0;
+
+	while(s == NULL || count < n)
+	{
+		wchar_t c = wide[count];
+
+		if((unsigned long)c > UCHAR_MAX)
+		{
+			if(s != NULL)
+				*src = wide + count;
+			__set_errno(EILSEQ);
+			return((size_t)-1);
+		}
+
+		if(s != NULL)
+		{
+			((unsigned char *)s)[count] = (unsigned char)c;
+			if(ps != NULL)
+				*ps = 0;
+		}
+
+		if(c == L'\0')
+		{
+			if(s != NULL)
+				*src = NULL;
+			return(count);
+		}
+
+		count++;
+	}
+
+	*src = wide + count;
+	return(count);
 }
