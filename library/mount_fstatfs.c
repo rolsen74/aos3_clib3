@@ -51,7 +51,7 @@ int
 fstatfs(int file_descriptor, struct statfs *buf)
 {
 	D_S(struct InfoData,id);
-	BPTR parent_dir = ZERO;
+	BPTR file,parent_dir = ZERO;
 	int result = ERROR;
 	struct fd * fd = NULL;
 	LONG success;
@@ -80,10 +80,6 @@ fstatfs(int file_descriptor, struct statfs *buf)
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
-	assert( file_descriptor >= 0 && file_descriptor < __num_fd );
-	assert( __fd[file_descriptor] != NULL );
-	assert( FLAG_IS_SET(__fd[file_descriptor]->fd_Flags,FDF_IN_USE) );
-
 	fd = __get_file_descriptor(file_descriptor);
 	if(fd == NULL)
 	{
@@ -99,14 +95,15 @@ fstatfs(int file_descriptor, struct statfs *buf)
 		goto out;
 	}
 
-	if(FLAG_IS_SET(fd->fd_Flags,FDF_STDIO))
+	file = __resolve_fd_file(fd);
+	if(file == ZERO)
 	{
 		__set_errno(EBADF);
 		goto out;
 	}
 
 	PROFILE_OFF();
-	parent_dir = __safe_parent_of_file_handle(fd->fd_File);
+	parent_dir = __safe_parent_of_file_handle(file);
 	PROFILE_ON();
 
 	if(parent_dir == ZERO)
