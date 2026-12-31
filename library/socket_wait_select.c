@@ -53,13 +53,13 @@ waitselect(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *except_fds,str
 	   is zero. */
 	if(signal_mask != NULL && timeout != NULL && timeout->tv_secs == 0 && timeout->tv_micro == 0)
 	{
-		/* Substitute a ten microsecond timeout. */ 
+		/* Substitute a ten millisecond timeout. */
 		other_timeout.tv_secs	= 0;
 		other_timeout.tv_micro	= 10000;
-		
+
 		timeout = &other_timeout;
 	}
-	
+
 	result = __select(num_fds,read_fds,write_fds,except_fds,timeout,signal_mask);
 
 	return(result);
