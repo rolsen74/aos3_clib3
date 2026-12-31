@@ -59,25 +59,19 @@ __calloc(size_t num_elements,size_t element_size,const char * file,int line)
 	}
 	#endif /* __MEM_DEBUG */
 
-	/* This might overflow. */
+	if(element_size != 0 && num_elements > (size_t)-1 / element_size)
+	{
+		SHOWMSG("calloc size overflow");
+		__set_errno(ENOMEM);
+		return(NULL);
+	}
+
 	total_size = num_elements * element_size;
-	
-	/* No arithmetic overflow? */
-	if(total_size >= num_elements)
-	{
-		result = __malloc(total_size,file,line);
-		if(result != NULL)
-			memset(result,0,total_size);
-		else
-			SHOWMSG("memory allocation failure");
-	}
-	/* Multiplying the number and size of elements overflows
-	 * the size_t range.
-	 */
+	result = __malloc(total_size,file,line);
+	if(result != NULL)
+		memset(result,0,total_size);
 	else
-	{
-		D(("calloc(num_elements=%ld, element_size=%ld) overflow"));
-	}
+		SHOWMSG("memory allocation failure");
 
 	return(result);
 }
