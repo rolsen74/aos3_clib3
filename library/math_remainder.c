@@ -65,13 +65,9 @@ remainder(double x, double p)
 	hp &= 0x7fffffff;
 	hx &= 0x7fffffff;
 
-    /* purge off exception values */
-	if((hp|lp)==0) return (x*p)/(x*p); 	/* p = 0 */
-	if((hx>=0x7ff00000)||			/* x not finite */
-	  ((hp>=0x7ff00000)&&			/* p is NaN */
-	  (((hp-0x7ff00000)|lp)!=0)))
-	    return (x*p)/(x*p);
-
+    /* Share NaN propagation and domain handling with fmod. */
+	if(hx>=0x7ff00000 || hp>=0x7ff00000 || (hp|lp)==0)
+		return fmod(x,p);
 
 	if (hp<=0x7fdfffff) x = fmod(x,p+p);	/* now x < 2p */
 	if (((hx-hp)|(lx-lp))==0) return zero*x;
