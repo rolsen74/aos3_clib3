@@ -81,6 +81,7 @@
 /****************************************************************************/
 
 #include <ctype.h>
+#include <limits.h>
 
 /****************************************************************************/
 
@@ -94,17 +95,15 @@
 int
 inet_aton(const char *cp, struct in_addr *addr)
 {
-	ULONG val = 0;
+	ULONG val;
 	int base, n;
 	char c;
-	LONG parts[4];
-	LONG *pp = parts;
-
-	assert( cp != NULL && addr != NULL );
+	ULONG parts[4];
+	ULONG *pp = parts;
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
-		if(cp == NULL || addr == NULL)
+		if(cp == NULL)
 		{
 			SHOWMSG("invalid parameters");
 
@@ -114,33 +113,44 @@ inet_aton(const char *cp, struct in_addr *addr)
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
+	assert( cp != NULL );
+
 	for (;;) {
+		const char *digits;
+
 		/*
-		 * Collect number up to ``.''.
-		 * Values are specified as for C:
+		 * Collect number up to ``.'';
 		 * 0x=hex, 0=octal, other=decimal.
 		 */
-		val = 0; base = 10;
-		if (*cp == '0') {
-			if (*++cp == 'x' || *cp == 'X')
-				base = 16, cp++;
-			else
+		val = 0;
+		base = 10;
+		if (cp[0] == '0') {
+			if (cp[1] == 'x' || cp[1] == 'X') {
+				base = 16;
+				cp += 2;
+			} else
 				base = 8;
 		}
+
+		digits = cp;
 		while ((c = *cp) != '\0') {
-			if (isascii(c) && isdigit(c)) {
-				val = (val * base) + (c - '0');
-				cp++;
-				continue;
-			}
-			if (base == 16 && isascii(c) && isxdigit(c)) {
-				val = (val << 4) + 
-					(c + 10 - (islower(c) ? 'a' : 'A'));
-				cp++;
-				continue;
-			}
-			break;
+			int digit;
+
+			if (isascii(c) && isdigit(c))
+				digit = c - '0';
+			else if (base == 16 && isascii(c) && isxdigit(c))
+				digit = c + 10 - (islower(c) ? 'a' : 'A');
+			else
+				break;
+
+			if (digit >= base || val > (ULONG_MAX - digit) / base)
+				return (0);
+			val = val * base + digit;
+			cp++;
 		}
+		if (cp == digits)
+			return (0);
+
 		if (*cp == '.') {
 			/*
 			 * Internet format:
@@ -150,14 +160,17 @@ inet_aton(const char *cp, struct in_addr *addr)
 			 */
 			if (pp >= parts + 3 || val > 0xff)
 				return (0);
-			*pp++ = val, cp++;
+			*pp++ = val;
+			cp++;
 		} else
 			break;
 	}
 	/*
-	 * Check for trailing characters.
+	 * Accept trailing whitespace only.
 	 */
-	if (*cp && (!isascii(*cp) || !isspace(*cp)))
+	while (isascii(*cp) && isspace(*cp))
+		cp++;
+	if (*cp != '\0')
 		return (0);
 	/*
 	 * Concoct the address according to
