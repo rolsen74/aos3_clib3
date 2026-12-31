@@ -32,14 +32,45 @@
  */
 
 #ifndef _WCTYPE_HEADERS_H
-#include <wctype.h>
+#include "wctype_headers.h"
 #endif /* _WCTYPE_HEADERS_H */
+
+#include <string.h>
 
 /****************************************************************************/
 
 wctype_t
 wctype(const char *property)
 {
-	/* ZZZ unimplemented */
+	static const struct
+	{
+		const char *name;
+		wctype_t desc;
+	} properties[] =
+	{
+		{ "alnum", __WCTYPE_ALNUM },
+		{ "alpha", __WCTYPE_ALPHA },
+		{ "blank", __WCTYPE_BLANK },
+		{ "cntrl", __WCTYPE_CNTRL },
+		{ "digit", __WCTYPE_DIGIT },
+		{ "graph", __WCTYPE_GRAPH },
+		{ "lower", __WCTYPE_LOWER },
+		{ "print", __WCTYPE_PRINT },
+		{ "punct", __WCTYPE_PUNCT },
+		{ "space", __WCTYPE_SPACE },
+		{ "upper", __WCTYPE_UPPER },
+		{ "xdigit", __WCTYPE_XDIGIT }
+	};
+	size_t i;
+
+	if(property != NULL)
+	{
+		for(i = 0; i < sizeof(properties) / sizeof(properties[0]); i++)
+		{
+			if(strcmp(property, properties[i].name) == 0)
+				return(properties[i].desc);
+		}
+	}
+
 	return(0);
 }
