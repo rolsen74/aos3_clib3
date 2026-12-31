@@ -48,6 +48,8 @@
 extern int	(* __far __ctors[])(void);
 extern void	(* __far __dtors[])(void);
 
+static int next_sasc_destructor;
+
 /****************************************************************************/
 
 /* With SAS/C this function is placed in front of the first constructor
@@ -69,6 +71,8 @@ void
 _init(void)
 {
 	void * volatile p = &__ctors;
+
+	next_sasc_destructor = 0;
 
 	/* The address is NULL if no constructor functions are to be used. */
 	if(p != NULL)
@@ -100,8 +104,6 @@ _fini(void)
 	/* The address is NULL if no destructor functions are to be used. */
 	if(p != NULL)
 	{
-		static int i;
-
 		int num_destructors;
 
 		/* Count the number of destructors we have to deal with. */
@@ -110,14 +112,14 @@ _fini(void)
 		while(__dtors[num_destructors] != NULL)
 			num_destructors++;
 
-		while(i < num_destructors)
+		while(next_sasc_destructor < num_destructors)
 		{
 			/* Increment this before jumping in, so that the next
 			   invocation will always pick up the destructor following
-			   the one we will invoke rigt now. */
-			i++;
+			   the one we will invoke now. */
+			next_sasc_destructor++;
 
-			(*__dtors[num_destructors - i])();
+			(*__dtors[num_destructors - next_sasc_destructor])();
 		}
 	}
 }
@@ -138,6 +140,9 @@ _fini(void)
 /****************************************************************************/
 
 typedef void (*func_ptr)(void);
+
+static LONG next_exit_function;
+static ULONG next_destructor;
 
 /****************************************************************************/
 
@@ -282,20 +287,13 @@ call_exit_functions(void)
 
 	ENTER();
 
-	if(num_exit_functions > 0)
+	while(next_exit_function < num_exit_functions)
 	{
-		STATIC LONG j = 0;
+		LONG i = next_exit_function++;
 
-		LONG i;
+		D(("calling exit function #%ld, 0x%08lx",i,exit_functions[i].function));
 
-		while(j++ < num_exit_functions)
-		{
-			i = j - 1;
-
-			D(("calling exit function #%ld, 0x%08lx",i,exit_functions[i].function));
-
-			(*exit_functions[i].function)();
-		}
+		(*exit_functions[i].function)();
 	}
 
 	LEAVE();
@@ -320,7 +318,7 @@ call_constructors(void)
 	/* Call all constructors in reverse order */
 	for(i = 0 ; i < num_ctors ; i++)
 	{
-		D(("calling constructor #%ld, 0x%08lx",i,__CTOR_LIST__[1+i]));
+		D(("calling constructor #%ld, 0x%08lx",i,__CTOR_LIST__[num_ctors-i]));
 
 		__CTOR_LIST__[num_ctors - i]();
 	}
@@ -338,15 +336,15 @@ call_destructors(void)
 #else
 	ULONG num_dtors = (ULONG)__DTOR_LIST__[0];
 #endif
-	static ULONG i;
 
 	ENTER();
 
 	D(("there are %ld destructors to be called",num_dtors));
 
 	/* Call all destructors in forward order */
-	while(i++ < num_dtors)
+	while(next_destructor < num_dtors)
 	{
+		ULONG i = ++next_destructor;
 		D(("calling destructor #%ld, 0x%08lx",i,__DTOR_LIST__[i]));
 
 		__DTOR_LIST__[i]();
@@ -363,6 +361,10 @@ void
 _init(void)
 {
 	ENTER();
+
+	/* A loaded library can start a new initialization cycle. */
+	next_exit_function = 0;
+	next_destructor = 0;
 
 	call_init_functions();
 	call_constructors();
