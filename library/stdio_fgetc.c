@@ -55,6 +55,9 @@ __fgetc(FILE *stream)
 	assert( FLAG_IS_SET(file->iob_Flags,IOBF_IN_USE) );
 	assert( file->iob_BufferSize > 0 );
 
+	if(FLAG_IS_SET(file->iob_Flags,IOBF_EOF_REACHED))
+		goto out;
+
 	if(__iob_read_buffer_is_empty(file))
 	{
 		if(__check_abort_enabled)
