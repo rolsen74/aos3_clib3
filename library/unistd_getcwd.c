@@ -76,9 +76,6 @@ __getcwd(char * buffer,size_t buffer_size,const char *file,int line)
 	SHOWPOINTER(buffer);
 	SHOWVALUE(buffer_size);
 
-	assert( buffer != NULL );
-	assert( (int)buffer_size > 0 );
-
 	if(__check_abort_enabled)
 		__check_abort();
 
@@ -89,18 +86,6 @@ __getcwd(char * buffer,size_t buffer_size,const char *file,int line)
 		__set_errno(EINVAL);
 		goto out;
 	}
-
-	#if defined(CHECK_FOR_NULL_POINTERS)
-	{
-		if(buffer == NULL)
-		{
-			SHOWMSG("invalid buffer parameter");
-
-			__set_errno(EFAULT);
-			goto out;
-		}
-	}
-	#endif /* CHECK_FOR_NULL_POINTERS */
 
 	PROFILE_OFF();
 	dir_lock = Lock("",SHARED_LOCK);
@@ -157,7 +142,7 @@ __getcwd(char * buffer,size_t buffer_size,const char *file,int line)
 		LONG status;
 
 		PROFILE_OFF();
-		status = NameFromLock(dir_lock,buffer,(LONG)buffer_size);
+		status = NameFromLock(dir_lock,buffer,(buffer_size > LONG_MAX) ? LONG_MAX : (LONG)buffer_size);
 		PROFILE_ON();
 
 		if(status == DOSFALSE)
