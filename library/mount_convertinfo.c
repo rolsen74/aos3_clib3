@@ -44,7 +44,7 @@
 
 #ifndef ID_BUSY_DISK
 #define ID_BUSY_DISK (0x42555359L) /* 'BUSY' */
-#endif /* ID_LONGNAME_DOS_DISK */
+#endif /* ID_BUSY_DISK */
 
 #ifndef ID_LONGNAME_DOS_DISK
 #define ID_LONGNAME_DOS_DISK (0x444F5306L) /* 'DOS\6' */
@@ -149,6 +149,12 @@ __convert_info_to_statfs(struct InfoData * id,struct statfs * f)
 		case ID_LONGNAME_FFS_DISK:
 			strcpy(f->f_fstypename, "DOS\\7");
 			break;
+
+#ifdef ID_COMPLONG_FFS_DISK
+		case ID_COMPLONG_FFS_DISK:
+			strcpy(f->f_fstypename, "DOS\\8");
+			break;
+#endif
 
 		case 0x53465300:
 			strcpy(f->f_fstypename, "SFS\\0");
