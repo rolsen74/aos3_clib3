@@ -40,6 +40,8 @@
 int
 wctob(wint_t c)
 {
-	if (c < 128U) return c;
-	return EOF;
+	if(c < 0 || c > UCHAR_MAX)
+		return(EOF);
+
+	return((int)c);
 }
