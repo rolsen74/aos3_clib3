@@ -47,9 +47,9 @@ rewind(FILE *stream)
 
 	flockfile(stream);
 
-	clearerr(stream);
-
 	fseek(stream,0,SEEK_SET);
+
+	clearerr(stream);
 
 	funlockfile(stream);
 }
