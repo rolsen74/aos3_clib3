@@ -40,6 +40,5 @@
 int
 wscoll(const wchar_t *s1, const wchar_t *s2)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	return(wcscoll(s1,s2));
 }
