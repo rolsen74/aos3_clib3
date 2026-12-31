@@ -53,7 +53,7 @@ number_to_string(int number,char * string,size_t string_size)
 	{
 		is_negative = 1;
 
-		n = (-number);
+		n = 0U - (unsigned int)number;
 	}
 	else
 	{
