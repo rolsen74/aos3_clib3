@@ -41,11 +41,12 @@
 
 /****************************************************************************/
 
-/* ZZZ unimplemented */
+/* Floating-point environment access is not implemented. */
 int
 fegetenv(fenv_t * envp)
 {
-	return(0);
+	(void)envp;
+	return(-1);
 }
 
 /****************************************************************************/
