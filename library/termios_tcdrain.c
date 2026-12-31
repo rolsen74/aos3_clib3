@@ -89,7 +89,10 @@ tcdrain(int file_descriptor)
 				   not appear possible to drain the output buffer
 				   otherwise. (?) */
 				if(CANNOT Flush(file))
+				{
+					__set_errno(__translate_io_error_to_errno(IoErr()));
 					goto out;
+				}
 
 				break;
 
