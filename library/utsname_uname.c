@@ -84,14 +84,18 @@ uname(struct utsname *info)
 	strlcpy(info->sysname,OSNAME,sizeof(info->sysname));
 
 	#if defined(SOCKET_SUPPORT)
+	info->nodename[0] = '\0';
+	if(__SocketBase != NULL &&
+	   __gethostname((STRPTR)info->nodename,sizeof(info->nodename)) == 0 &&
+	   info->nodename[0] != '\0')
 	{
-		__gethostname((STRPTR)info->nodename,sizeof(info->nodename));
+		info->nodename[sizeof(info->nodename)-1] = '\0';
 	}
-	#else
+	else
+	#endif /* SOCKET_SUPPORT */
 	{
 		strlcpy(info->nodename,"localhost",sizeof(info->nodename));
 	}
-	#endif /* SOCKET_SUPPORT */
 
 	VersionBase = OpenLibrary("version.library",0L);
 	if(VersionBase != NULL)
@@ -135,10 +139,17 @@ uname(struct utsname *info)
 	 * 45.3		3.9-BB2
 	 */
 
+	#if defined(__amigaos4__)
 	if (Version == 53)
 		version_string = "4.1";
 	else if (46 <= Version && Version <= 52)
 		version_string = "4.0";
+	#else
+	if (Version == 47)
+		version_string = "3.2";
+	else if (Version == 46)
+		version_string = "3.1.4";
+	#endif /* __amigaos4__ */
 	else if (Version == 45)
 		version_string = "3.9";
 	else if (Version == 44)
