@@ -48,6 +48,10 @@ fread(void *ptr,size_t element_size,size_t count,FILE *stream)
 {
 	struct iob * file = (struct iob *)stream;
 	size_t result = 0;
+	size_t total_bytes_read = 0;
+	size_t total_size;
+	unsigned char * data = ptr;
+	int c;
 
 	ENTER();
 
@@ -56,11 +60,18 @@ fread(void *ptr,size_t element_size,size_t count,FILE *stream)
 	SHOWVALUE(count);
 	SHOWPOINTER(stream);
 
-	assert( ptr != NULL && stream != NULL );
-	assert( (int)element_size >= 0 && (int)count >= 0 );
+	assert( stream != NULL );
 
 	if(__check_abort_enabled)
 		__check_abort();
+
+	if(element_size == 0 || count == 0)
+	{
+		RETURN(result);
+		return(result);
+	}
+
+	assert( ptr != NULL );
 
 	flockfile(stream);
 
@@ -102,45 +113,34 @@ fread(void *ptr,size_t element_size,size_t count,FILE *stream)
 		goto out;
 	}
 
-	if(element_size > 0 && count > 0)
+	if(count > (size_t)-1 / element_size)
 	{
-		size_t total_bytes_read = 0;
-		size_t total_size;
-		unsigned char * data = ptr;
-		int c;
-
-		if(__fgetc_check((FILE *)file) < 0)
-			goto out;
-
-		total_size = element_size * count;
-
-		SHOWVALUE(total_size);
-
-		while(total_size-- > 0)
-		{
-			c = __getc(file);
-			if(c == EOF)
-				break;
-
-			(*data++) = c;
-
-			total_bytes_read++;
-		}
-
-		SHOWVALUE(total_bytes_read);
-
-		result = total_bytes_read / element_size;
+		SET_FLAG(file->iob_Flags,IOBF_ERROR);
+		__set_errno(EOVERFLOW);
+		goto out;
 	}
-	else
+
+	if(__fgetc_check((FILE *)file) < 0)
+		goto out;
+
+	total_size = element_size * count;
+
+	SHOWVALUE(total_size);
+
+	while(total_size-- > 0)
 	{
-		SHOWVALUE(element_size);
-		SHOWVALUE(count);
+		c = __getc(file);
+		if(c == EOF)
+			break;
 
-		SHOWMSG("either element size or count is zero");
+		(*data++) = c;
 
-		/* Don't let this appear like an EOF or error. */
-		clearerr((FILE *)file);
+		total_bytes_read++;
 	}
+
+	SHOWVALUE(total_bytes_read);
+
+	result = total_bytes_read / element_size;
 
 	D(("total number of elements read = %ld",result));
 
