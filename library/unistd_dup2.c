@@ -57,9 +57,11 @@ dup2(int file_descriptor1, int file_descriptor2)
 
 	__stdio_lock();
 
-	assert( file_descriptor1 >= 0 && file_descriptor1 < __num_fd );
-	assert( __fd[file_descriptor1] != NULL );
-	assert( FLAG_IS_SET(__fd[file_descriptor1]->fd_Flags,FDF_IN_USE) );
+	if(file_descriptor2 < -1 || file_descriptor2 == INT_MAX)
+	{
+		__set_errno(EBADF);
+		goto out;
+	}
 
 	fd1 = __get_file_descriptor(file_descriptor1);
 	if(fd1 == NULL)
