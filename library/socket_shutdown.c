@@ -54,11 +54,6 @@ shutdown(int sockfd, int how)
 
 	assert(__SocketBase != NULL);
 
-	assert( sockfd >= 0 && sockfd < __num_fd );
-	assert( __fd[sockfd] != NULL );
-	assert( FLAG_IS_SET(__fd[sockfd]->fd_Flags,FDF_IN_USE) );
-	assert( FLAG_IS_SET(__fd[sockfd]->fd_Flags,FDF_IS_SOCKET) );
-
 	fd = __get_file_descriptor_socket(sockfd);
 	if(fd == NULL)
 		goto out;
