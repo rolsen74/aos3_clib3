@@ -171,13 +171,19 @@ get_first_script_line(const char * path,char ** line_ptr)
 	}
 
 	/* Provide for NUL-termination. */
-	if(script_line_size > 0)
+	if(script_line == NULL)
 	{
-		/* Also strip all trailing blank spaces; that includes
-		   line feed and carriage return characters. */
-		while(script_line_length > 0 && isspace(script_line[script_line_length-1]))
-			script_line_length--;
+		script_line = malloc(1);
+		if(script_line == NULL)
+		{
+			__set_errno(ENOMEM);
+			goto out;
+		}
 	}
+
+	/* Strip trailing white space, including carriage returns. */
+	while(script_line_length > 0 && isspace((unsigned char)script_line[script_line_length-1]))
+		script_line_length--;
 
 	script_line[script_line_length] = '\0';
 
@@ -269,12 +275,10 @@ find_command(const char * path,struct program_info ** result_ptr)
 
 	memset(pi,0,sizeof(*pi));
 
-	error = __translate_unix_to_amiga_path_name(&path,&nti);
-	if(error != 0)
-	{
-		__set_errno(error);
+	if(__translate_unix_to_amiga_path_name(&path,&nti) != 0)
 		goto out;
-	}
+
+	error = 0;
 
 	/* Check if the path name uses separator characters, which
 	   indicate that the command should be located along a
@@ -680,7 +684,10 @@ execve(const char *path, char *const argv[], char *const envp[])
 {
 	char old_program_name[256];
 	int result = -1;
-	struct program_info * pi;
+	struct program_info * pi = NULL;
+	struct CommandLineInterface * cli;
+	ULONG stack_size;
+	LONG io_error;
 	char * arg_string = NULL;
 	size_t arg_string_len = 0;
 	size_t parameter_string_len;
@@ -688,13 +695,19 @@ execve(const char *path, char *const argv[], char *const envp[])
 	BOOL clean_up_env = FALSE;
 	BPTR old_dir;
 
+	if(path == NULL || path[0] == '\0')
+	{
+		__set_errno(ENOENT);
+		goto out;
+	}
+
 	/* We begin by trying to find the command to execute */
-	if(find_command((char *)path,&pi) != 0)
+	if(find_command(path,&pi) != 0)
 		goto out;
 
 	/* We'll need to know how much memory to reserve for the
 	   parameters anyway */
-	parameter_string_len = get_arg_string_length(argv);
+	parameter_string_len = (argv != NULL && argv[0] != NULL) ? get_arg_string_length(argv) : 0;
 
 	/* Do we have to use a script interpreter? */
 	if(pi->interpreter_name != NULL)
@@ -712,6 +725,7 @@ execve(const char *path, char *const argv[], char *const envp[])
 		if(pi_interpreter->interpreter_name != NULL)
 		{
 			free_program_info(pi_interpreter);
+			__set_errno(ENOEXEC);
 			goto out;
 		}
 
@@ -803,7 +817,14 @@ execve(const char *path, char *const argv[], char *const envp[])
 	SetSignal(0,SIGBREAKF_CTRL_C);
 
 	/* Now try to run the program with the accumulated parameters */
-	result = RunCommand((pi->resident_command != NULL) ? pi->resident_command->seg_Seg : pi->segment_list,Cli()->cli_DefaultStack * sizeof(LONG),arg_string,arg_string_len);
+	cli = Cli();
+	if(cli != NULL)
+		stack_size = cli->cli_DefaultStack * sizeof(LONG);
+	else
+		stack_size = ((struct Process *)FindTask(NULL))->pr_StackSize;
+
+	result = RunCommand((pi->resident_command != NULL) ? pi->resident_command->seg_Seg : pi->segment_list,stack_size,arg_string,arg_string_len);
+	io_error = IoErr();
 
 	/* Restore the home directory */
 	SetProgramDir(old_dir);
@@ -814,7 +835,7 @@ execve(const char *path, char *const argv[], char *const envp[])
 	/* Did we launch the program? */
 	if(result == -1)
 	{
-		__set_errno(__translate_io_error_to_errno(IoErr()));
+		__set_errno(__translate_io_error_to_errno(io_error));
 		goto out;
 	}
 
