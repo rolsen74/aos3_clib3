@@ -220,13 +220,16 @@ acos(double x)
 {
 	double result;
 
+	if(isnan(x))
+		return(x);
+
 	if(-1.0 <= x && x <= 1.0)
 	{
 		result = __acos(x);
 	}
 	else
 	{
-		result = 0;
+		result = nan(NULL);
 		__set_errno(EDOM);
 	}
 
