@@ -45,6 +45,7 @@ int
 kill(pid_t pid, int signal_number)
 {
 	int result = ERROR;
+	struct Task *target = NULL;
 
 	ENTER();
 
@@ -53,10 +54,13 @@ kill(pid_t pid, int signal_number)
 
 	Forbid();
 
-	if(pid > 0)
+	if(pid == (pid_t)FindTask(NULL))
+	{
+		target = (struct Task *)pid;
+	}
+	else if(pid > 0)
 	{
 		ULONG max_cli_number,i;
-		BOOL found = FALSE;
 
 		max_cli_number = MaxCli();
 
@@ -64,26 +68,27 @@ kill(pid_t pid, int signal_number)
 		{
 			if(FindCliProc(i) == (struct Process *)pid)
 			{
-				found = TRUE;
+				target = (struct Task *)pid;
 				break;
 			}
 		}
 
-		if(NOT found)
-		{
-			SHOWMSG("didn't find the process");
-
-			__set_errno(ESRCH);
-			goto out;
-		}
-
-		SHOWMSG("found the process");
-
-		if(signal_number == SIGTERM || signal_number == SIGINT)
-			Signal((struct Task *)pid,__break_signal_mask);
-		else
-			SHOWMSG("but won't shut it down");
 	}
+
+	if(target == NULL)
+	{
+		SHOWMSG("didn't find the process");
+
+		__set_errno(ESRCH);
+		goto out;
+	}
+
+	SHOWMSG("found the process");
+
+	if(signal_number == SIGTERM || signal_number == SIGINT)
+		Signal(target,__break_signal_mask);
+	else
+		SHOWMSG("but won't shut it down");
 
 	result = OK;
 
