@@ -64,7 +64,11 @@ typedef unsigned int size_t;
 
 /* wchar_t is a built-in type in C++ */
 #ifndef __cplusplus
+#ifdef __WCHAR_TYPE__
+typedef __WCHAR_TYPE__ wchar_t;
+#else
 typedef unsigned short wchar_t;
+#endif /* __WCHAR_TYPE__ */
 #endif
 
 /****************************************************************************/

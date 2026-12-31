@@ -193,8 +193,13 @@ typedef	unsigned long		 	uintmax_t;
 #define PTRDIFF_MIN	INT_MIN
 #define PTRDIFF_MAX	INT_MAX
 
+#if defined(__WCHAR_MIN__) && defined(__WCHAR_MAX__)
+#define WCHAR_MIN	__WCHAR_MIN__
+#define WCHAR_MAX	__WCHAR_MAX__
+#else
 #define WCHAR_MIN	0
 #define WCHAR_MAX	USHRT_MAX
+#endif
 
 #define WINT_MIN	INT_MIN
 #define WINT_MAX	INT_MAX
