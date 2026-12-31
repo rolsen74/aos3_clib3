@@ -44,8 +44,49 @@
 double
 nearbyint(double x)
 {
-	/* ZZZ is this such a good idea? */
-	return(rint(x));
+#if defined(__GNUC__) && (defined(IEEE_FLOATING_POINT_SUPPORT) || defined(M68881_FLOATING_POINT_SUPPORT))
+	unsigned long long bits, sign, magnitude, unit, fraction;
+	int exponent, round_up = 0, nearest = 1;
+	ULONG high, low;
+
+	EXTRACT_WORDS(high,low,x);
+	bits = ((unsigned long long)high << 32) | low;
+	sign = bits & 0x8000000000000000ULL;
+	magnitude = bits ^ sign;
+	exponent = (int)(magnitude >> 52) - 1023;
+	if(exponent >= 52 || magnitude == 0)
+		return x;
+
+#if defined(M68881_FLOATING_POINT_SUPPORT)
+	{
+		int mode;
+
+		__asm __volatile ("fmove%.l fpcr,%0" : "=d" (mode));
+		mode &= 0x30;
+		nearest = mode == 0;
+		round_up = mode == (sign != 0 ? 0x20 : 0x30);
+	}
+#endif
+
+	/* Use integer operations so rounding does not raise inexact. */
+	if(exponent < 0)
+		magnitude = (round_up || (nearest && magnitude > 0x3fe0000000000000ULL)) ? 0x3ff0000000000000ULL : 0;
+	else
+	{
+		unit = 1ULL << (52 - exponent);
+		fraction = magnitude & (unit - 1);
+		magnitude -= fraction;
+		if(fraction != 0 && (round_up ||
+		   (nearest && (fraction > (unit >> 1) ||
+		    (fraction == (unit >> 1) && (magnitude & unit) != 0)))))
+			magnitude += unit;
+	}
+	bits = sign | magnitude;
+	INSERT_WORDS(x,(ULONG)(bits >> 32),(ULONG)bits);
+	return x;
+#else
+	return rint(x);
+#endif
 }
 
 /****************************************************************************/
