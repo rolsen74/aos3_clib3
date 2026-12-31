@@ -43,7 +43,7 @@ perror(const char * s)
 	char * error_message;
 	int error = __get_errno();
 
-	if(s != NULL)
+	if(s != NULL && s[0] != '\0')
 		fprintf(stderr,"%s: ",s);
 
 	error_message = strerror(error);
