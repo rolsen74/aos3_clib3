@@ -301,7 +301,7 @@ __profile_init(void)
 	Permit();
 
 	while((spm = (struct SPROFMSG *)GetMsg(reply_port)) == NULL)
-		WaitPort(reply_port),
+		WaitPort(reply_port);
 
 	PutMsg(reply_port,(struct Message *)spm);
 
@@ -337,7 +337,7 @@ __profile_exit(void)
 		while(num_messages_allocated > 0)
 		{
 			while((spm = (struct SPROFMSG *)GetMsg(reply_port)) == NULL)
-				WaitPort(reply_port),
+				WaitPort(reply_port);
 
 			FreeMem(spm,sizeof(*spm));
 
