@@ -49,6 +49,8 @@ extern "C" {
 
 /****************************************************************************/
 
+#include <float.h>
+
 #ifndef _STDLIB_H
 #include <stdlib.h>
 #endif /* _STDLIB_H */
@@ -134,8 +136,12 @@ extern float __nan;
 
 /****************************************************************************/
 
+#ifndef INFINITY
 #define INFINITY	((const float)__infinity)
+#endif
+#ifndef NAN
 #define NAN			((const float)__nan)
+#endif
 
 /****************************************************************************/
 
@@ -198,10 +204,18 @@ extern int __isunordered_double(double x,double y);
 
 /****************************************************************************/
 
+#if defined(__GNUC__) && (__GNUC__ >= 3)
+#define isunordered(x,y)     __builtin_isunordered((x),(y))
+#define isgreater(x,y)       __builtin_isgreater((x),(y))
+#define isgreaterequal(x,y)  __builtin_isgreaterequal((x),(y))
+#define isless(x,y)          __builtin_isless((x),(y))
+#define islessequal(x,y)     __builtin_islessequal((x),(y))
+#define islessgreater(x,y)   __builtin_islessgreater((x),(y))
+#else
 #define isunordered(x,y) \
 	(sizeof(x) == sizeof(float) ?					\
 		(sizeof(y) == sizeof(float) ?				\
-			__isunordered_float((x),y) :			\
+			__isunordered_float((x),(y)) :			\
 			__isunordered_float_double((x),(y))) :	\
 		(sizeof(y) == sizeof(float) ?				\
 			__isunordered_float_double((y),(x)) :	\
@@ -221,6 +235,7 @@ extern int __isunordered_double(double x,double y);
 
 #define islessgreater(x,y) \
 	(isunordered(x,y) ? 0 : (x) < (y) || (x) > (y))	/* ZZZ don't evaluate twice! */
+#endif /* __GNUC__ >= 3 */
 
 /****************************************************************************/
 
@@ -322,12 +337,16 @@ extern float log2f(float x);
 
 /****************************************************************************/
 
-#define FLT_EVAL_METHOD 0
-
-/****************************************************************************/
-
+#if FLT_EVAL_METHOD == 2
+typedef long double	float_t;
+typedef long double	double_t;
+#elif FLT_EVAL_METHOD == 1
+typedef double	float_t;
+typedef double	double_t;
+#else
 typedef float	float_t;
 typedef double	double_t;
+#endif
 
 /****************************************************************************/
 
