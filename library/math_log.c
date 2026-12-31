@@ -242,20 +242,27 @@ __log(double x)
 double
 log(double x)
 {
-	double result;
+	ULONG high, low, magnitude;
 
-	if(x > 0)
+	EXTRACT_WORDS(high,low,x);
+	magnitude = high & 0x7fffffffU;
+	if(magnitude > 0x7ff00000U || (magnitude == 0x7ff00000U && low != 0))
 	{
-		result = __log(x);
+		SET_HIGH_WORD(x,high | 0x00080000U);
+		return x;
 	}
-	else
+	if((magnitude | low) == 0)
 	{
 		__set_errno(ERANGE);
-
-		result = -__inf();
+		return -__inf();
+	}
+	if(high & 0x80000000U)
+	{
+		__set_errno(EDOM);
+		return nan("");
 	}
 
-	return(result);
+	return __log(x);
 }
 
 /****************************************************************************/
