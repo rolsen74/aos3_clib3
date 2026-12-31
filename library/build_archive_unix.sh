@@ -1,27 +1,30 @@
 #!/bin/sh
 
-# Simple release archive build script for Unix systems.
-# I typically build the library with a cross compiler.
+# Package the 68k library built with an AmigaOS cross compiler.
+set -eu
 
-# Set the name of the archive and the directory the
-# files go into
-export dir_name=clib2-1.`cat c.lib_rev.rev`
+cd "$(dirname "$0")"
 
-# Start with a clean slate
-rm -rf $dir_name
+revision=$(cat c.lib_rev.rev)
+case $revision in
+    ''|*[!0-9]*) printf '%s\n' 'Invalid c.lib_rev.rev' >&2; exit 1 ;;
+esac
+dir_name=clib2-1.$revision
+archive=$dir_name-gcc-68k.lha
 
-# Create the directory, copy all the libraries, header files
-# and release note files inside.
-mkdir $dir_name
-cp -pR lib $dir_name
-cp -pR lib.threadsafe $dir_name
-cp -pR include $dir_name
-cp changes $dir_name
+# Keep staging private and leave any previous archive intact until LhA succeeds.
+staging=$(mktemp -d ./.clib2-release.XXXXXX)
+trap 'rm -rf "$staging"' 0
+trap 'exit 1' HUP INT TERM
 
-# Delete the CVS data from the include directory
-rm -rf ${dir_name}/include/CVS ${dir_name}/include/sys/CVS ${dir_name}/include/arpa/CVS ${dir_name}/include/netinet/CVS
+mkdir "$staging/$dir_name"
+cp -pR lib include changes "$staging/$dir_name"
+rm -rf "$staging/$dir_name/include/CVS" "$staging/$dir_name/include/sys/CVS" \
+    "$staging/$dir_name/include/arpa/CVS" "$staging/$dir_name/include/netinet/CVS"
 
-# Finally, create an lha type 5 archive; the Amiga LhA port
-# can unpack it.
-lha ao5q ${dir_name}-gcc-os4.lha ${dir_name}
-
+# Use LhA method 5, which the Amiga LhA port can unpack.
+(
+    cd "$staging"
+    lha ao5q "$archive" "$dir_name"
+)
+mv -f "$staging/$archive" "$archive"
