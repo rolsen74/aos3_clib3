@@ -105,7 +105,8 @@ extern int feclearexcept(int excepts);
 /****************************************************************************/
 
 extern int fegetround(void);
-extern int fetestround(int rounds);
+extern int fesetround(int rounds);
+extern int fetestround(int rounds); /* Historical spelling. */
 
 /****************************************************************************/
 

@@ -41,11 +41,19 @@
 
 /****************************************************************************/
 
-/* ZZZ unimplemented */
+/* Floating-point environment access is not implemented. */
+int
+fesetround(int rounds)
+{
+	(void)rounds;
+	return(-1);
+}
+
+/* Keep the original entry point available for existing callers. */
 int
 fetestround(int rounds)
 {
-	return(0);
+	return(fesetround(rounds));
 }
 
 /****************************************************************************/
