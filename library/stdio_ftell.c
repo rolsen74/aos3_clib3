@@ -49,7 +49,8 @@ ftell(FILE *stream)
 	struct iob * file = (struct iob *)stream;
 	struct file_action_message fam;
 	long int result = ERROR;
-	int position;
+	LONG position;
+	ULONG logical_position;
 
 	assert( stream != NULL );
 
@@ -90,6 +91,7 @@ ftell(FILE *stream)
 	fam.fam_Action	= file_action_seek;
 	fam.fam_Offset	= 0;
 	fam.fam_Mode	= SEEK_CUR;
+	fam.fam_Error	= OK;
 
 	SHOWVALUE(fam.fam_Offset);
 	SHOWVALUE(fam.fam_Mode);
@@ -111,27 +113,27 @@ ftell(FILE *stream)
 		goto out;
 	}
 
- 	/* If this is a valid file position, clear 'errno' so that
-	   it cannot be mistaken for an error. */
-	if(position < 0)
-		__set_errno(OK);
+	/* Preserve the 32-bit file offset even when it crosses LONG_MAX. */
+	logical_position = (ULONG)position;
 
 	if(__iob_read_buffer_is_valid(file))
 	{
 		/* Subtract the number of bytes still in the buffer which have
 		 * not been read before.
 		 */
-		position -= __iob_num_unread_bytes(file);
+		logical_position -= __iob_num_seekback_bytes(file);
 	}
 	else if (__iob_write_buffer_is_valid(file))
 	{
 		/* Add the number of bytes still stored in the buffer which have
 		 * not been written to disk yet.
 		 */
-		position += __iob_num_unwritten_bytes(file);
+		logical_position += __iob_num_unwritten_bytes(file);
 	}
 
-	result = position;
+	result = (long int)logical_position;
+	if(result < 0)
+		__set_errno(OK);
 
  out:
 
