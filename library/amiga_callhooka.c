@@ -35,57 +35,27 @@
 
 /****************************************************************************/
 
+/*
+ * Call the hook entry with the hook in A0, the message in A1, and
+ * the object in A2. Save A2 and A6 across the call.
+ * The entry pointer is at offset 8. BSR puts the register restore
+ * sequence on the stack as the hook's return address.
+ */
 asm(
-	"\n"
-	"h_Entry = 8\n"
-	"\n"
 	"\t.text\n"
-	"\t.even\n"
-	"\n"
-	"|---------------------------------------------------------------------------\n"
-	"| new hook standard\n"
-	"| use struct Hook (with minnode at the top)\n"
-	"|\n"
-	"| *** register calling convention: ***\n"
-	"|\tA0 - pointer to hook itself\n"
-	"|\tA1 - pointer to parameter packed ('message')\n"
-	"|\tA2 - Hook specific address data ('object,' e.g, gadget )\n"
-	"|\n"
-	"| ***  C conventions: ***\n"
-	"| Note that parameters are in unusual register order: a0, a2, a1.\n"
-	"| This is to provide a performance boost for assembly language\n"
-	"| programming (the object in a2 is most frequently untouched).\n"
-	"| It is also no problem in 'register direct' C function parameters.\n"
-	"|\n"
-	"| calling through a hook\n"
-	"|\tCallHook( hook, object, msgid, p1, p2, ... );\n"
-	"|\tCallHookA( hook, object, msgpkt );\n"
-	"|\n"
-	"| using a C function:\tCFunction( hook, object, message );\n"
-	"|\thook.h_Entry = HookEntry;\n"
-	"|\thook.h_SubEntry = CFunction;\n"
-	"|\n"
-	"|---------------------------------------------------------------------------\n"
-	"\n"
-	"| C calling hook interface for prepared message packet\n"
-	"\n"
-	"\t.globl\t_CallHookA\n"
-	"\n"
+	"\t.p2align 1\n"
+	"\t.globl _CallHookA\n"
 	"_CallHookA:\n"
-	"\n"
-	"\tmoveml\ta2/a6,sp@-\n"
-	"\tmoveal\tsp@(12),a0\n"
-	"\tmoveal\tsp@(16),a2\n"
-	"\tmoveal\tsp@(20),a1\n"
-	"\tpea\t\tcallhooka_return\n"
-	"\tmovel\ta0@(h_Entry),sp@-\n"
+	"\tmovem.l %a2/%a6,-(%sp)\n"
+	"\tmove.l (12,%sp),%a0\n"
+	"\tmove.l (16,%sp),%a2\n"
+	"\tmove.l (20,%sp),%a1\n"
+	"\tbsr.w .Lcallhooka_dispatch\n"
+	"\tmovem.l (%sp)+,%a2/%a6\n"
 	"\trts\n"
-	"\n"
-	"callhooka_return:\n"
-	"\n"
-	"\tmoveml\tsp@+,a2/a6\n"
+	".Lcallhooka_dispatch:\n"
+	"\tmove.l (8,%a0),-(%sp)\n"
 	"\trts\n"
-	"\n"
 );
 
 /****************************************************************************/
