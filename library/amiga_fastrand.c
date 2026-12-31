@@ -45,7 +45,7 @@ FastRand(ULONG seed)
 	ULONG value;
 
 	value = seed + seed;
-	if(value < seed)
+	if(value <= seed)
 		value ^= 0x1D872B41;
 
 	return(value);
