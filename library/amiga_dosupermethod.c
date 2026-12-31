@@ -57,9 +57,7 @@ DoSuperMethodA(Class * cl, Object * obj, Msg msg)
 	SHOWPOINTER(obj);
 	SHOWPOINTER(msg);
 
-	assert( cl != NULL && obj != NULL );
-
-	if(cl != NULL && obj != NULL)
+	if(cl != NULL && obj != NULL && cl->cl_Super != NULL)
 		result = CallHookA(&cl->cl_Super->cl_Dispatcher,obj,msg);
 
 	RETURN(result);
@@ -78,8 +76,6 @@ DoSuperMethod(Class *cl, Object *obj, ULONG method_id, ...)
 	SHOWPOINTER(cl);
 	SHOWPOINTER(obj);
 	SHOWVALUE(method_id);
-
-	assert( cl != NULL && obj != NULL );
 
 	if(cl != NULL && obj != NULL)
 		result = DoSuperMethodA(cl,obj,(Msg)&method_id);
