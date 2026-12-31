@@ -32,15 +32,13 @@
  */
 
 #ifndef _WCTYPE_HEADERS_H
-#include <wctype.h>
+#include "wctype_headers.h"
 #endif /* _WCTYPE_HEADERS_H */
 
 /****************************************************************************/
 
-/* Implementation based on musl */
-
 int
 iswalnum(wint_t c)
 {
-	return iswdigit(c) || iswalpha(c);
+	return(__WCTYPE_IS_BYTE(c) && (isalnum)((int)c));
 }
