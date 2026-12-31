@@ -32,21 +32,20 @@ extern void *swab24(void *from,void *to,ssize_t nbytes);	/* Same as swab(), but 
 extern void *swab32(void *from,void *to,ssize_t nbytes);	/* Same as swab(), but operates on 32-bit words instead. */
 extern void *swab64(void *from,void *to,ssize_t nbytes);	/* Same as swab(), but operates on 64-bit words instead. */
 
-#define	swab16(x)	swab(x)
+#define	swab16	swab
 
 /*
- * Optimized inline-versions for the single-value functions follow.
- * Only GCC+PPC and GCC+m68k support for now.
+ * Inline versions of the single-value functions for GNU-compatible compilers.
  */
 
 #if defined(__GNUC__)
 
 /* Select implementation. */
 
-#define	bswap16(x)	(__builtin_constant_p(x))?__const_swap16(x):__swap16(x)
-#define	bswap24(x)	(__builtin_constant_p(x))?__const_swap24(x):__swap24(x)
-#define	bswap32(x)	(__builtin_constant_p(x))?__const_swap32(x):__swap32(x)
-#define	bswap64(x)	(__builtin_constant_p(x))?__const_swap64(x):__swap64(x)
+#define	bswap16(x)	(__builtin_constant_p(x) ? __const_swap16(x) : __swap16(x))
+#define	bswap24(x)	(__builtin_constant_p(x) ? __const_swap24(x) : __swap24(x))
+#define	bswap32(x)	(__builtin_constant_p(x) ? __const_swap32(x) : __swap32(x))
+#define	bswap64(x)	(__builtin_constant_p(x) ? __const_swap64(x) : __swap64(x))
 
 /* Assembler implementations */
 
@@ -102,46 +101,12 @@ static __inline__ __CONST_FUNC uint64_t __swap64(uint64_t u64) {
 	return(result);
 }
 
-#elif defined(__mc68020__)
+#elif defined(__m68k__)
 
-static __inline__  __CONST_FUNC uint16_t __swap16(uint16_t u16) {
-	__asm__("\
-		rol.w	#8,%[u16]\n\
-	":[u16]"+d"(u16)::"cc");
-	return(u16);
-}
-
-static __inline__ __CONST_FUNC uint32_t __swap24(uint32_t u32) {
-	__asm__("\
-		rol.w	#8,%[u32]\n\
-		swap	%[u32]\n\
-		rol.w	#8,%[u32]\n\
-		ror.l	#8,%[u32]\n\
-	":[u32]"+d"(u32)::"cc");
-	return(u32);
-}
-
-static __inline__ __CONST_FUNC uint32_t __swap32(uint32_t u32) {
-	__asm__("\
-		rol.w	#8,%[u32]\n\
-		swap	%[u32]\n\
-		rol.w	#8,%[u32]\n\
-	":[u32]"+d"(u32)::"cc");
-	return(u32);
-}
-
-static __inline__ __CONST_FUNC uint64_t __swap64(uint64_t u64) {
-	__asm__("\
-		rol.w	#8,%[u64]\n\
-		rol.w	#8,%L[u64]\n\
-		swap	%[u64]\n\
-		swap	%L[u64]\n\
-		rol.w	#8,%[u64]\n\
-		rol.w	#8,%L[u64]\n\
-		exg	%[u64],L%[u64]\n\
-	":[u64]"+d"(u64)::"cc");
-	return(u64);
-}
+#define __swap16 __const_swap16
+#define __swap24 __const_swap24
+#define __swap32 __const_swap32
+#define __swap64 __const_swap64
 
 #else
 /* Unknown or undefined architecture. Perhaps compiling with "-strict -ansi", but should not use this header then anyway. */
@@ -149,10 +114,10 @@ static __inline__ __CONST_FUNC uint64_t __swap64(uint64_t u64) {
 #undef	bswap24
 #undef	bswap32
 #undef	bswap64
-#define	bswap16(x)	(__builtin_constant_p(x))?__const_swap16(x):bswap16(x)
-#define	bswap24(x)	(__builtin_constant_p(x))?__const_swap24(x):bswap24(x)
-#define	bswap32(x)	(__builtin_constant_p(x))?__const_swap32(x):bswap32(x)
-#define	bswap64(x)	(__builtin_constant_p(x))?__const_swap64(x):bswap64(x)
+#define	bswap16(x)	(__builtin_constant_p(x) ? __const_swap16(x) : bswap16(x))
+#define	bswap24(x)	(__builtin_constant_p(x) ? __const_swap24(x) : bswap24(x))
+#define	bswap32(x)	(__builtin_constant_p(x) ? __const_swap32(x) : bswap32(x))
+#define	bswap64(x)	(__builtin_constant_p(x) ? __const_swap64(x) : bswap64(x))
 #endif
 
 /* C implementations for constant values */
