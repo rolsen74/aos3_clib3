@@ -79,7 +79,7 @@ __stack_usage_exit(void)
 		{
 			/* Strangely, the first long word is always trashed,
 			   even if the stack doesn't grow down this far... */
-			if(i > sizeof(LONG) && m[i] != STACK_FILL_COOKIE)
+			if(i >= sizeof(LONG) && m[i] != STACK_FILL_COOKIE)
 				break;
 
 			total++;				
