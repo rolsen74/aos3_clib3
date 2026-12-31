@@ -52,10 +52,10 @@ add_to_string(char * to,size_t to_size,const char * string,size_t * offset_ptr)
 
 	offset = (*offset_ptr);
 
-	assert( offset < to_size );
+	assert( offset <= to_size );
 
 	len = strlen(string);
-	if(offset + len > to_size)
+	if(len > to_size - offset)
 		len = to_size - offset;
 
 	if(len > 0)
@@ -83,7 +83,7 @@ __asctime_r(const struct tm *tm,char * buffer,size_t buffer_size)
 
 	SHOWPOINTER(tm);
 
-	assert( tm != NULL || buffer == NULL );
+	assert( tm != NULL && buffer != NULL );
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
@@ -95,7 +95,7 @@ __asctime_r(const struct tm *tm,char * buffer,size_t buffer_size)
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
-	if(buffer_size == 0)
+	if(buffer_size <= 1)
 		goto out;
 
 	buffer_size--;
@@ -107,14 +107,16 @@ __asctime_r(const struct tm *tm,char * buffer,size_t buffer_size)
 		   mktime() here in order to avoid trouble with skewed results
 		   owing to time zone influence. */
 		copy_tm = (*tm);
-		copy_tm.tm_wday = __calculate_weekday(tm->tm_year+1900,tm->tm_mon+1,tm->tm_mday);
+		if(0 <= tm->tm_mon && tm->tm_mon <= 11)
+			copy_tm.tm_wday = __calculate_weekday(1900 + tm->tm_year % 400,tm->tm_mon+1,tm->tm_mday);
 
 		tm = &copy_tm;
 	}
 
-	assert( 0 <= tm->tm_wday && tm->tm_wday <= 6 );
-
-	b = __abbreviated_week_day_names[tm->tm_wday];
+	if(0 <= tm->tm_wday && tm->tm_wday <= 6)
+		b = __abbreviated_week_day_names[tm->tm_wday];
+	else
+		b = "---";
 
 	add_to_string(buffer,buffer_size,b,		&offset);
 	add_to_string(buffer,buffer_size," ",	&offset);
@@ -128,7 +130,11 @@ __asctime_r(const struct tm *tm,char * buffer,size_t buffer_size)
 	add_to_string(buffer,buffer_size," ",	&offset);
 
 	if(1 <= tm->tm_mday && tm->tm_mday <= 31)
+	{
 		b = __number_to_string((unsigned int)tm->tm_mday,number,sizeof(number),2);
+		if(number[0] == '0')
+			number[0] = ' ';
+	}
 	else
 		b = "--";
 
@@ -151,7 +157,7 @@ __asctime_r(const struct tm *tm,char * buffer,size_t buffer_size)
 	add_to_string(buffer,buffer_size,b,		&offset);
 	add_to_string(buffer,buffer_size,":",	&offset);
 
-	if(0 <= tm->tm_sec && tm->tm_sec <= 59)
+	if(0 <= tm->tm_sec && tm->tm_sec <= 60)
 		b = __number_to_string((unsigned int)tm->tm_sec,number,sizeof(number),2);
 	else
 		b = "--";
@@ -166,12 +172,13 @@ __asctime_r(const struct tm *tm,char * buffer,size_t buffer_size)
 
 	add_to_string(buffer,buffer_size,b,&offset);
 
-	SHOWSTRING(buffer);
 
 	add_to_string(buffer,buffer_size,"\n",&offset);
 
 	assert( offset <= buffer_size );
 	buffer[offset] = '\0';
+
+	SHOWSTRING(buffer);
 
 	result = buffer;
 
@@ -190,7 +197,15 @@ asctime_r(const struct tm *tm,char * buffer)
 
 	ENTER();
 
-	result = __asctime_r(tm,buffer,40);
+	if(tm != NULL && tm->tm_year > 9999 - 1900)
+	{
+		__set_errno(EOVERFLOW);
+		result = NULL;
+	}
+	else
+	{
+		result = __asctime_r(tm,buffer,26);
+	}
 
 	RETURN(result);
 	return(result);
