@@ -106,6 +106,7 @@ __allocate_memory(size_t size,BOOL never_free,const char *debug_file_name UNUSED
 	if(__free_memory_threshold > 0 && AvailMem(MEMF_ANY|MEMF_LARGEST) < __free_memory_threshold)
 	{
 		SHOWMSG("not enough free memory available to safely proceed with allocation");
+		__set_errno(ENOMEM);
 		goto out;
 	}
 
@@ -234,6 +235,7 @@ __allocate_memory(size_t size,BOOL never_free,const char *debug_file_name UNUSED
 	if(mn == NULL)
 	{
 		SHOWMSG("not enough memory");
+		__set_errno(ENOMEM);
 		goto out;
 	}
 
@@ -460,7 +462,7 @@ STDLIB_DESTRUCTOR(stdlib_memory_exit)
 				#else
 				{
 					while(NOT IsMinListEmpty(&__memory_list))
-						__free_memory_node((struct MemoryNode *)__memory_list.mlh_Head,NULL,0);
+						__free_memory_node((struct MemoryNode *)((struct MinNode *)__memory_list.mlh_Head + 1),NULL,0);
 				}
 				#endif /* __MEM_DEBUG */
 			}
@@ -485,7 +487,7 @@ STDLIB_DESTRUCTOR(stdlib_memory_exit)
 			#else
 			{
 				while(NOT IsMinListEmpty(&__memory_list))
-					__free_memory_node((struct MemoryNode *)__memory_list.mlh_Head,NULL,0);
+					__free_memory_node((struct MemoryNode *)((struct MinNode *)__memory_list.mlh_Head + 1),NULL,0);
 			}
 			#endif /* __MEM_DEBUG */
 		}
