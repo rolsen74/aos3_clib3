@@ -47,6 +47,11 @@ char *
 getenv(const char * name)
 {
 	static char env_var_buffer[FILENAME_MAX];
+	static char * saved_buffer;
+	char small_buffer[FILENAME_MAX];
+	char * larger_buffer = NULL;
+	char * buffer = small_buffer;
+	size_t buffer_size = sizeof(small_buffer);
 	char * result = NULL;
 
 	ENTER();
@@ -70,19 +75,57 @@ getenv(const char * name)
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
-	if(GetVar((STRPTR)name,env_var_buffer,sizeof(env_var_buffer),0) < 0)
+	while(TRUE)
 	{
-		SHOWMSG("couldn't get the variable");
+		LONG length = GetVar((STRPTR)name,buffer,(LONG)buffer_size,0);
+		LONG variable_size = IoErr();
 
-		__set_errno(__translate_io_error_to_errno(IoErr()));
-		goto out;
+		if(length < 0)
+		{
+			SHOWMSG("couldn't get the variable");
+
+			__set_errno(__translate_io_error_to_errno(variable_size));
+			goto out;
+		}
+
+		/* GetVar() reports the full size separately if it filled the buffer. */
+		if(length < (LONG)buffer_size - 1 || variable_size < (LONG)buffer_size)
+			break;
+
+		if(variable_size == LONG_MAX)
+		{
+			__set_errno(EOVERFLOW);
+			goto out;
+		}
+
+		buffer_size = (size_t)variable_size + 1;
+		buffer = realloc(larger_buffer,buffer_size);
+		if(buffer == NULL)
+			goto out;
+
+		larger_buffer = buffer;
 	}
 
-	result = env_var_buffer;
+	/* The lookup name may point into the previous result. */
+	free(saved_buffer);
+	saved_buffer = larger_buffer;
+	larger_buffer = NULL;
+
+	if(saved_buffer == NULL)
+	{
+		strcpy(env_var_buffer,small_buffer);
+		result = env_var_buffer;
+	}
+	else
+	{
+		result = saved_buffer;
+	}
 
 	SHOWSTRING(result);
 
  out:
+
+	free(larger_buffer);
 
 	RETURN(result);
 	return(result);
