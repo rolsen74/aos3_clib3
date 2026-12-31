@@ -144,18 +144,6 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 				}
 			}
 
-			if(c == EOF)
-			{
-				SHOWMSG("end of file");
-
-				/* Hit the end of the stream? */
-				if(num_conversions == 0)
-					goto out;
-
-				/* Finished... */
-				break;
-			}
-
 			/* Resume scanning. */
 			continue;
 		}
@@ -224,7 +212,6 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 		if('0' <= c && c <= '9')
 		{
-			int next_sum;
 			int sum = 0;
 
 			/* This could be the field width specification. */
@@ -234,11 +221,13 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 				if('0' <= c && c <= '9')
 				{
-					next_sum = (10 * sum) + c - '0';
-					if(next_sum < sum) /* overflow? */
-						break;
+					if(sum > (INT_MAX - (c - '0')) / 10)
+					{
+						__set_errno(EOVERFLOW);
+						goto out;
+					}
 
-					sum = next_sum;
+					sum = 10 * sum + (c - '0');
 					format++;
 				}
 				else
@@ -409,6 +398,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 		/* Skip any initial whitespace characters. Exceptions are %c, %n and %[. */
 		if(conversion_type != 'c' &&
 		   conversion_type != 'n' &&
+		   conversion_type != '%' &&
 		   conversion_type != '[')
 		{
 			while((c = __getc(stream)) != EOF)
@@ -520,8 +510,6 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 				BOOL have_exponent = FALSE;
 				void * next_parameter = NULL;
 
-				/* We boldly try to initialize the parameter to a well-
-				   defined value before we begin the conversion. */
 				if(NOT assignment_suppressed)
 				{
 					assert( arg != NULL );
@@ -567,18 +555,6 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 					}
 					#endif /* CHECK_FOR_NULL_POINTERS */
 
-					if(parameter_size == parameter_size_default)
-					{
-						*((float *)next_parameter) = 0;
-					}
-					else if (parameter_size == parameter_size_long)
-					{
-						*((double *)next_parameter) = 0;
-					}
-					else
-					{
-						*((__long_double_t *)next_parameter) = 0;
-					}
 				}
 
 				if(maximum_field_width != 0)
@@ -1204,7 +1180,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 				}
 				else
 				{
-					SHOWMSG("no characters were actually processed");
+					break;
 				}
 			}
 			#else
@@ -1266,18 +1242,21 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 		         conversion_type == 'x')
 		{
 			#if defined(USE_64_BIT_INTS) && defined(__GNUC__)
-			long long next_sum;
-			long long sum = 0;
+			unsigned long long limit = UINT_MAX;
+			unsigned long long sum = 0;
 			#else
-			int next_sum;
-			int sum = 0;
+			unsigned int limit = UINT_MAX;
+			unsigned int sum = 0;
 			#endif /* __GNUC__ */
 			BOOL is_negative = FALSE;
 			int radix;
 			void * next_parameter = NULL;
 
-			/* We boldly try to initialize the parameter to a well-
-			   defined value before we begin the conversion. */
+			#if defined(USE_64_BIT_INTS) && defined(__GNUC__)
+			if(parameter_size == parameter_size_long_long || parameter_size == parameter_size_intmax_t)
+				limit = ULLONG_MAX;
+			#endif /* __GNUC__ */
+
 			if(NOT assignment_suppressed)
 			{
 				assert( arg != NULL );
@@ -1328,29 +1307,6 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 				}
 				#endif /* CHECK_FOR_NULL_POINTERS */
 
-				if(parameter_size == parameter_size_short)
-				{
-					*((short *)next_parameter) = 0;
-				}
-				else if (parameter_size == parameter_size_byte)
-				{
-					*((char *)next_parameter) = 0;
-				}
-				else
-				{
-					#if defined(USE_64_BIT_INTS) && defined(__GNUC__)
-					{
-						if(parameter_size == parameter_size_long_long || parameter_size == parameter_size_intmax_t)
-							*((long long *)next_parameter) = 0;
-						else
-							*((int *)next_parameter) = 0;
-					}
-					#else
-					{
-						*((int *)next_parameter) = 0;
-					}
-					#endif /* __GNUC__ */
-				}
 			}
 
 			/* Chose a base according to the conversion to be
@@ -1486,53 +1442,18 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 						break;
 					}
 
-					next_sum = (radix * sum) + digit;
-
-					#if defined(USE_64_BIT_INTS) && defined(__GNUC__)
+					if(sum > (limit - digit) / radix)
 					{
-						if(parameter_size == parameter_size_long_long || parameter_size == parameter_size_intmax_t)
-						{
-							if((unsigned long long)next_sum < (unsigned long long)sum) /* overflow? */
-							{
-								SHOWMSG("overflow!");
+						if(ungetc(c,stream) == EOF)
+							goto out;
 
-								/* Put this back. */
-								if(ungetc(c,stream) == EOF)
-									goto out;
-
-								break;
-							}
-						}
-						else if ((unsigned int)next_sum < (unsigned int)sum) /* overflow? */
-						{
-							SHOWMSG("overflow!");
-
-							/* Put this back. */
-							if(ungetc(c,stream) == EOF)
-								goto out;
-
-							break;
-						}
+						break;
 					}
-					#else
-					{
-						if((unsigned int)next_sum < (unsigned int)sum) /* overflow? */
-						{
-							SHOWMSG("overflow!");
-
-							/* Put this back. */
-							if(ungetc(c,stream) == EOF)
-								goto out;
-
-							break;
-						}
-					}
-					#endif /* __GNUC__ */
 
 					total_num_chars_read++;
 					num_chars_processed++;
 
-					sum = next_sum;
+					sum = radix * sum + digit;
 
 					if(maximum_field_width > 0)
 						maximum_field_width--;
@@ -1547,7 +1468,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 				if(NOT assignment_suppressed)
 				{
 					if(is_negative)
-						sum = (-sum);
+						sum = 0 - sum;
 
 					if(parameter_size == parameter_size_short)
 					{
@@ -1577,6 +1498,10 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 				}
 
 				num_conversions++;
+			}
+			else
+			{
+				break;
 			}
 		}
 		else if (conversion_type == 's')
@@ -1616,10 +1541,6 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 				s_ptr = NULL;
 			}
 
-			/* Try to NUL terminate this even in case of failure. */
-			if(NOT assignment_suppressed)
-				(*s_ptr) = '\0';
-
 			if(maximum_field_width != 0)
 			{
 				while(maximum_field_width != 0 && (c = __getc(stream)) != EOF)
@@ -1652,6 +1573,9 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 				if(c == EOF && num_chars_processed == 0 && num_conversions == 0)
 					goto out;
 			}
+
+			if(num_chars_processed == 0)
+				break;
 
 			if(NOT assignment_suppressed)
 				num_assignments++;
@@ -1783,7 +1707,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 				}
 			}
 		}
-		else if (c == '%')
+		else if (conversion_type == '%')
 		{
 			int d;
 
@@ -1811,7 +1735,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 				break;
 			}
 		}
-		else if (c == '[')
+		else if (conversion_type == '[')
 		{
 			char * s_ptr;
 			char set[256];
@@ -1927,10 +1851,6 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 				set[c] = pick;
 			}
 
-			/* Try to NUL terminate this even in case of failure. */
-			if(NOT assignment_suppressed)
-				(*s_ptr) = '\0';
-
 			if(maximum_field_width != 0)
 			{
 				while(maximum_field_width != 0 && (c = __getc(stream)) != EOF)
@@ -1971,6 +1891,10 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 					num_assignments++;
 
 				num_conversions++;
+			}
+			else
+			{
+				break;
 			}
 		}
 	}
