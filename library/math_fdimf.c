@@ -46,6 +46,11 @@ fdimf(float x,float y)
 {
 	float result;
 
+	if(isnan(x))
+		return(x);
+	if(isnan(y))
+		return(y);
+
 	if(x > y)
 		result = x - y;
 	else
