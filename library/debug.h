@@ -86,6 +86,7 @@ extern void kprintf(const char *format,...);
  void _POPDEBUGLEVEL(void);
  int  _GETDEBUGLEVEL(void);
  void _SETPROGRAMNAME(char *name);
+ void _DEBUG_ENFORCER_HIT(void);
 
  #if defined(__SASC)
   #define ENTER()		_ENTER(__FILE__,__LINE__,__FUNC__)
@@ -148,7 +149,7 @@ extern void kprintf(const char *format,...);
 	((void)                                \
 	 ((expression) ? 0 :                   \
 	  (                                    \
-	   *(char *)0 = 0, /* Enforcer hit */  \
+	   _DEBUG_ENFORCER_HIT(),              \
 	   _SETDEBUGLEVEL(2),                  \
 	   kprintf("[%s] "                     \
 	    "%s:%ld: failed assertion '%s'\n", \
