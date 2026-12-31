@@ -139,7 +139,7 @@ CheckRexxMsg(struct RexxMsg *message)
 {
 	BOOL result = FALSE;
 
-	if(RexxSysBase == NULL)
+	if(message == NULL || RexxSysBase == NULL)
 		goto out;
 
 	if(message->rm_LibBase != RexxSysBase)
@@ -184,62 +184,51 @@ _FreeSpace(struct Environment * env,APTR mem,LONG size)
 STATIC APTR
 _GetSpace(struct Environment * env,LONG size)
 {
-	STATIC CONST UWORD code[] = { 0x4EAE,0xFF8E,0x4E75 }; /* jsr -114(a6) ; rts */
-	APTR result;
+	/* A0 holds the allocation when the returned Z flag is clear. */
+	STATIC CONST UWORD code[] = { 0x4EAE,0xFF8E,0x6602,0x91C8,0x2008,0x4E75 };
 
-	result = (APTR)EmulateTags(code,
+	return((APTR)EmulateTags(code,
 		ET_RegisterA0,env,
 		ET_RegisterD0,size,
 		ET_RegisterA6,RexxSysBase,
-	TAG_END);
-
-	return(result);
+		TAG_END));
 }
 
 STATIC LONG
-_IsSymbol(STRPTR name,LONG * symbol_length_ptr)
+_IsSymbol(STRPTR name)
 {
-	STATIC CONST UWORD code[] = { 0x4EAE,0xFF9A,0x2481,0x4E75 }; /* jsr -102(a6) ; move.l d1,(a2) ; rts */
-	LONG result;
+	/* The symbol length is the low word of D1. */
+	STATIC CONST UWORD code[] = { 0x4EAE,0xFF9A,0x7000,0x3001,0x4E75 };
 
-	result = (LONG)EmulateTags(code,
+	return((LONG)EmulateTags(code,
 		ET_RegisterA0,name,
-		ET_RegisterA2,symbol_length_ptr,
 		ET_RegisterA6,RexxSysBase,
-	TAG_END);
-
-	return(result);
+		TAG_END));
 }
 
-STATIC VOID
-_CurrentEnv(struct RexxTask *task,struct Environment ** environment_ptr)
+STATIC struct Environment *
+_CurrentEnv(struct RexxTask * task)
 {
-	STATIC CONST UWORD code[] = { 0x4EAE,0xFF94,0x2488,0x4E75 }; /* jsr -108(a6) ; move.l a0,(a2) ; rts */
+	STATIC CONST UWORD code[] = { 0x4EAE,0xFF94,0x4E75 }; /* jsr -108(a6) ; rts */
 
-	EmulateTags(code,
+	return((struct Environment *)EmulateTags(code,
 		ET_RegisterA0,task,
-		ET_RegisterA2,environment_ptr,
 		ET_RegisterA6,RexxSysBase,
-	TAG_END);
+		TAG_END));
 }
 
-STATIC struct Node *
-_FetchValue(struct Environment * env,struct NexxStr * stem,struct NexxStr * compound,struct Node *symbol_table_node,LONG * is_literal_ptr,struct NexxStr ** value_ptr)
+STATIC struct NexxStr *
+_FetchValue(struct Environment * env,struct NexxStr * stem,struct NexxStr * compound)
 {
-	STATIC CONST UWORD code[] = { 0x4EAE,0xFFB8,0x2488,0x2681,0x4E75 };	/* jsr -72(a6) ; move.l a0,(a2) ; move.l d1,(a3) ; rts */
-	struct Node * result;
+	STATIC CONST UWORD code[] = { 0x4EAE,0xFFB8,0x2009,0x4E75 }; /* jsr -72(a6) ; move.l a1,d0 ; rts */
 
-	result = (struct Node *)EmulateTags(code,
+	return((struct NexxStr *)EmulateTags(code,
 		ET_RegisterA0,env,
 		ET_RegisterA1,stem,
 		ET_RegisterD0,compound,
-		ET_RegisterD1,symbol_table_node,
-		ET_RegisterA2,is_literal_ptr,
-		ET_RegisterA3,value_ptr,
+		ET_RegisterD1,0,
 		ET_RegisterA6,RexxSysBase,
-	TAG_END);
-
-	return(result);
+		TAG_END));
 }
 
 STATIC struct Node *
@@ -334,7 +323,7 @@ asm(
 
 /****************************************************************************/
 
-/* struct Environment * a0,LONG d0 : APTR d0 */
+/* struct Environment * a0,LONG d0 : APTR a0 if Z is clear */
 asm(
 	"\n"
 	"\t.text\n"
@@ -351,6 +340,10 @@ asm(
 	"\tmoveal\t" A4(_RexxSysBase) ",a6\n"
 	"\tjsr\t\ta6@(-114)\n"
 	"\tmoveal\tsp@+,a6\n"
+	"\tbne.s\t.Lgetspace_success\n"
+	"\tsubal\ta0,a0\n"
+	".Lgetspace_success:\n"
+	"\tmovel\ta0,d0\n"
 	"\n"
 	"\trts\n"
 	"\n"
@@ -358,7 +351,7 @@ asm(
 
 /****************************************************************************/
 
-/* STRPTR a0 : LONG d0, LONG d1 */
+/* STRPTR a0 : symbol length in the low word of d1 */
 asm(
 	"\n"
 	"\t.text\n"
@@ -375,8 +368,8 @@ asm(
 	"\tjsr\t\ta6@(-102)\n"
 	"\tmoveal\tsp@+,a6\n"
 	"\n"
-	"\tmoveal\tsp@(8),a1\n"
-	"\tmovel\td1,a1@\n"
+	"\tmoveq\t#0,d0\n"
+	"\tmovew\td1,d0\n"
 	"\n"
 	"\trts\n"
 	"\n"
@@ -384,7 +377,7 @@ asm(
 
 /****************************************************************************/
 
-/* struct RexxTask * a0 : struct Environment * a0 */
+/* struct RexxTask * a0 : struct Environment * d0 */
 asm(
 	"\n"
 	"\t.text\n"
@@ -401,16 +394,13 @@ asm(
 	"\tjsr\t\ta6@(-108)\n"
 	"\tmoveal\tsp@+,a6\n"
 	"\n"
-	"\tmoveal\tsp@(8),a1\n"
-	"\tmovel\ta0,a1@\n"
-	"\n"
 	"\trts\n"
 	"\n"
 );
 
 /****************************************************************************/
 
-/* struct Environment * a0,struct NexxStr * a1,struct NexxStr * d0,struct Node * d1 : struct NexxStr * a0, LONG d1 */
+/* Environment a0, stem a1, compound d0, node d1 : value a1 */
 asm(
 	"\n"
 	"\t.text\n"
@@ -423,17 +413,14 @@ asm(
 	"\tmoveal\tsp@(4),a0\n"
 	"\tmoveal\tsp@(8),a1\n"
 	"\tmovel\tsp@(12),d0\n"
-	"\tmovel\tsp@(16),d1\n"
+	"\tmoveq\t#0,d1\n"
 	"\n"
 	"\tmovel\ta6,sp@-\n"
 	"\tmoveal\t" A4(_RexxSysBase) ",a6\n"
 	"\tjsr\t\ta6@(-72)\n"
 	"\tmoveal\tsp@+,a6\n"
 	"\n"
-	"\tmoveal\tsp@(20),a1\n"
-	"\tmovel\ta0,a1@\n"
-	"\tmoveal\tsp@(24),a1\n"
-	"\tmovel\td1,a1@\n"
+	"\tmovel\ta1,d0\n"
 	"\n"
 	"\trts\n"
 	"\n"
@@ -519,9 +506,9 @@ asm(
 /* Function prototypes for the 68k stubs. */
 extern VOID _FreeSpace(struct Environment * env,APTR mem,LONG size);
 extern APTR _GetSpace(struct Environment * env,LONG size);
-extern LONG _IsSymbol(STRPTR name,LONG * symbol_length_ptr);
-extern VOID _CurrentEnv(struct RexxTask *task,struct Environment ** environment_ptr);
-extern struct Node * _FetchValue(struct Environment * env,struct NexxStr * stem,struct NexxStr * compound,struct Node *symbol_table_node,LONG * is_literal_ptr,struct NexxStr ** value_ptr);
+extern LONG _IsSymbol(STRPTR name);
+extern struct Environment * _CurrentEnv(struct RexxTask *task);
+extern struct NexxStr * _FetchValue(struct Environment * env,struct NexxStr * stem,struct NexxStr * compound);
 extern struct Node * _EnterSymbol(struct Environment * env,struct NexxStr * stem,struct NexxStr * compound);
 extern VOID _SetValue(struct Environment * env,struct NexxStr * value,struct Node * symbol_table_node);
 extern ULONG _StrcpyN(STRPTR destination,STRPTR source,LONG length);
@@ -538,7 +525,7 @@ FreeString(struct Environment * environment,struct NexxStr * ns)
 {
 	/* Not currently owned? */
 	if(!(ns->ns_Flags & NSF_KEEP))
-		_FreeSpace(environment,ns,sizeof(*ns) + ns->ns_Length + 1);
+		_FreeSpace(environment,ns,NXADDLEN + ns->ns_Length);
 }
 
 /****************************************************************************/
@@ -551,7 +538,7 @@ MakeString(struct Environment * environment,STRPTR value,LONG length)
 	struct NexxStr * ns;
 
 	/* Allocate memory for the NexxStr and the NUL-terminated string itself. */
-	ns = _GetSpace(environment,sizeof(*ns) + length + 1);
+	ns = _GetSpace(environment,NXADDLEN + length);
 	if(ns == NULL)
 		goto out;
 
@@ -573,65 +560,70 @@ out:
 
 /****************************************************************************/
 
-/* Classifies a symbol and returns the stem and compound parts. */
+#define MAX_REXX_NAME 255
+
+/* Classifies a symbol and returns its stem and optional compound name. */
 STATIC LONG
 TypeString(STRPTR variable_name,struct Environment * environment,struct NexxStr ** compound_ptr,struct NexxStr ** stem_ptr)
 {
-	struct NexxStr * compound;
+	UBYTE name[MAX_REXX_NAME + 1];
+	size_t name_length;
+	size_t i;
+	LONG stem_length;
+	const UBYTE * dot;
+	struct NexxStr * compound = NULL;
 	struct NexxStr * stem = NULL;
 	LONG error = ERR10_003; /* no memory available */
-	LONG stem_length;
-	LONG symbol_length;
-	STRPTR dot;
 
-	(*compound_ptr)	= NULL;
-	(*stem_ptr)		= NULL;
+	*compound_ptr = NULL;
+	*stem_ptr = NULL;
 
-	/* The 'compound' part is the entire variable name, including all dots and
-	   what's in between them. */
-	compound = MakeString(environment,variable_name,strlen(variable_name));
-	if(compound == NULL)
-		goto out;
+	if(variable_name == NULL || *variable_name == 0)
+		return(ERR10_040);
 
-	/* Find the first dot in the variable name. Everything in front of it
-	   and including the dot constitutes the 'stem' part. If there is no dot
-	   in the name, then the 'compound' and 'stem' parts are identical. */
-	dot = memchr(compound->ns_Buff,'.',compound->ns_Length);
+	name_length = strnlen((const char *)variable_name,sizeof(name));
+	if(name_length == sizeof(name))
+		return(ERR10_009);
+
+	for(i = 0 ; i < name_length ; i++)
+		name[i] = toupper((UBYTE)variable_name[i]);
+	name[name_length] = 0;
+
+	dot = memchr(name,'.',name_length);
 	if(dot != NULL)
-		stem_length = ((char *)dot - (char *)compound->ns_Buff) + 1;
-	else
-		stem_length = compound->ns_Length;
+	{
+		compound = MakeString(environment,(STRPTR)name,(LONG)name_length);
+		if(compound == NULL)
+			goto out;
 
-	/* Make a copy of the 'stem' part. */
-	stem = MakeString(environment,variable_name,stem_length);
+		stem_length = (dot - name) + 1;
+	}
+	else
+	{
+		stem_length = (LONG)name_length;
+	}
+
+	stem = MakeString(environment,(STRPTR)name,stem_length);
 	if(stem == NULL)
 		goto out;
 
-	/* Figure out if this is a symbol after all. */
-	_IsSymbol((STRPTR)stem->ns_Buff,&symbol_length);
-
-	/* The entire name must match the stem part. */
-	if(symbol_length != stem->ns_Length)
+	if(_IsSymbol((STRPTR)stem->ns_Buff) != stem->ns_Length)
 	{
-		error = ERR10_040; /* invalid variable name */
+		error = ERR10_040;
 		goto out;
 	}
 
-	(*compound_ptr)	= compound;
-	(*stem_ptr)		= stem;
-
-	error = 0;
+	*compound_ptr = compound;
+	*stem_ptr = stem;
+	return(0);
 
 out:
 
-	if(error != 0)
-	{
-		if(compound != NULL)
-			FreeString(environment,compound);
+	if(compound != NULL)
+		FreeString(environment,compound);
 
-		if(stem != NULL)
-			FreeString(environment,stem);
-	}
+	if(stem != NULL)
+		FreeString(environment,stem);
 
 	return(error);
 }
@@ -646,10 +638,12 @@ GetRexxVar(struct RexxMsg *context,STRPTR variable_name,STRPTR * return_value)
 	struct NexxStr * ns;
 	struct NexxStr * compound_string;
 	struct NexxStr * stem_string;
-	LONG is_literal;
 	LONG error;
 
-	(*return_value) = NULL;
+	if(return_value == NULL)
+		return(ERR10_018);
+
+	*return_value = NULL;
 
 	if(!CheckRexxMsg(context))
 	{
@@ -658,7 +652,12 @@ GetRexxVar(struct RexxMsg *context,STRPTR variable_name,STRPTR * return_value)
 	}
 
 	/* Find the current storage environment. */
-	_CurrentEnv(context->rm_TaskBlock,&environment);
+	environment = _CurrentEnv(context->rm_TaskBlock);
+	if(environment == NULL)
+	{
+		error = ERR10_010;
+		goto out;
+	}
 
 	/* Create the stem and component parts. */
 	error = TypeString(variable_name,environment,&compound_string,&stem_string);
@@ -666,11 +665,9 @@ GetRexxVar(struct RexxMsg *context,STRPTR variable_name,STRPTR * return_value)
 		goto out;
 
 	/* Look up the value. NOTE: _FetchValue() will free the two 'struct NexxStr *' provided. */
-	_FetchValue(environment,stem_string,compound_string,NULL,&is_literal,&ns);
-
-	/* If this is not a literal, return a pointer to the string. */
-	if(!is_literal)
-		(*return_value) = (STRPTR)ns->ns_Buff;
+	ns = _FetchValue(environment,stem_string,compound_string);
+	if(ns != NULL)
+		*return_value = (STRPTR)ns->ns_Buff;
 
 	error = 0;
 
@@ -692,8 +689,8 @@ SetRexxVar(struct RexxMsg *context,STRPTR variable_name,STRPTR value,LONG length
 	struct NexxStr *value_string;
 	LONG error;
 
-	/* Make sure the value string is not too long */
-	if(length > 65535)
+	/* The stored string length is an unsigned word. */
+	if(length < 0 || length > (LONG)USHRT_MAX)
 	{
 		error = ERR10_009; /* symbol or string too long */
 		goto out;
@@ -706,7 +703,12 @@ SetRexxVar(struct RexxMsg *context,STRPTR variable_name,STRPTR value,LONG length
 	}
 
 	/* Find the current storage environment. */
-	_CurrentEnv(context->rm_TaskBlock,&environment);
+	environment = _CurrentEnv(context->rm_TaskBlock);
+	if(environment == NULL)
+	{
+		error = ERR10_010;
+		goto out;
+	}
 
 	/* Create the stem and compound parts */
 	error = TypeString(variable_name,environment,&compound_string,&stem_string);
