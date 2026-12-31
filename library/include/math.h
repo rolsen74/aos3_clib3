@@ -50,6 +50,7 @@ extern "C" {
 /****************************************************************************/
 
 #include <float.h>
+#include <limits.h>
 
 #ifndef _STDLIB_H
 #include <stdlib.h>
@@ -144,6 +145,9 @@ extern float __nan;
 #endif
 
 /****************************************************************************/
+
+#define FP_ILOGB0  (-INT_MAX)
+#define FP_ILOGBNAN INT_MAX
 
 #define FP_INFINITE		0	/* -/+ infinity */
 #define FP_NAN			1	/* not a number */

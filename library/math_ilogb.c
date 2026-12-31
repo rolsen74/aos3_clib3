@@ -53,23 +53,35 @@
 int
 ilogb(double x)
 {
-	LONG hx,lx,ix;
+	ULONG high,low;
+	int exponent;
 
-	EXTRACT_WORDS(hx,lx,x);
-	hx &= 0x7fffffff;
-	if(hx<0x00100000) {
-	    if((hx|lx)==0) 
-		return - INT_MAX;	/* ilogb(0) = 0x80000001 */
-	    else			/* subnormal x */
-		if(hx==0) {
-		    for (ix = -1043; lx>0; lx<<=1) ix -=1;
-		} else {
-		    for (ix = -1022,hx<<=11; hx>0; hx<<=1) ix -=1;
-		}
-	    return ix;
+	EXTRACT_WORDS(high,low,x);
+	high &= 0x7fffffffU;
+	if((high | low) == 0)
+	{
+		__set_errno(EDOM);
+		return(FP_ILOGB0);
 	}
-	else if (hx<0x7ff00000) return (hx>>20)-1023;
-	else return INT_MAX;
+	if(high >= 0x7ff00000U)
+	{
+		__set_errno(EDOM);
+		return(high == 0x7ff00000U && low == 0 ? INT_MAX : FP_ILOGBNAN);
+	}
+	if(high >= 0x00100000U)
+		return((int)(high >> 20) - 1023);
+
+	if(high != 0)
+	{
+		exponent = -1042;
+		low = high;
+	}
+	else
+		exponent = -1074;
+
+	while((low >>= 1) != 0)
+		exponent++;
+	return(exponent);
 }
 
 /****************************************************************************/
