@@ -88,6 +88,10 @@
 #include <time.h>
 #include <dos.h>
 
+#ifndef _STDLIB_PROTOS_H
+#include "stdlib_protos.h"
+#endif /* _STDLIB_PROTOS_H */
+
 /****************************************************************************/
 
 #ifndef _STDLIB_LOCALEBASE_H
