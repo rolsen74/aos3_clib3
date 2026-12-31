@@ -35,11 +35,7 @@
 
 /****************************************************************************/
 
-#if defined(__mc68020__) || defined(__mc68030__) || defined(__mc68040__) || defined(__mc68060__)
-#define SAVE_FP_REGISTERS 1
-#endif
-
-#if defined(__mc68000__) || defined(SAVE_FP_REGISTERS)
+#if defined(__m68k__)
 
 /****************************************************************************/
 
@@ -56,9 +52,8 @@ asm(
 	"\tmovem.l %d1-%d7/%a0-%a6,(4,%a0)\n"
 	"\tmove.l (%sp)+,(32,%a0)\n"
 	"\tmove.l %sp,(60,%a0)\n"
-#if defined(SAVE_FP_REGISTERS)
-	/* ExecBase at address 4, AttnFlags low byte at offset 297.
-	   Either the 68881 or the native 68040 FPU supports FMOVEM. */
+	/* The generic library may run on a later CPU. ExecBase at
+	   address 4 reports the available FPU in AttnFlags at byte 297. */
 	"\tmove.l 4,%a1\n"
 	"\tbtst #4,(297,%a1)\n"
 	"\tbne .Lsetjmp_save_fp\n"
@@ -68,7 +63,6 @@ asm(
 	/* fmovem.x %fp0-%fp7,(64,%a0), which LLVM MC cannot assemble. */
 	"\t.short 0xf228,0xf0ff,64\n"
 	".Lsetjmp_saved:\n"
-#endif /* SAVE_FP_REGISTERS */
 	"\tmoveq #0,%d0\n"
 	"\trts\n"
 );
@@ -85,7 +79,6 @@ asm(
 	"\tbne .Llongjmp_status\n"
 	"\tmoveq #1,%d0\n"
 	".Llongjmp_status:\n"
-#if defined(SAVE_FP_REGISTERS)
 	"\tmove.l 4,%a1\n"
 	"\tbtst #4,(297,%a1)\n"
 	"\tbne .Llongjmp_restore_fp\n"
@@ -95,7 +88,6 @@ asm(
 	/* fmovem.x (64,%a0),%fp0-%fp7. */
 	"\t.short 0xf228,0xd0ff,64\n"
 	".Llongjmp_restored:\n"
-#endif /* SAVE_FP_REGISTERS */
 	"\tmovem.l (4,%a0),%d1-%d7\n"
 	"\tmovem.l (36,%a0),%a1-%a7\n"
 	"\tmove.l (%a0),(%sp)\n"
