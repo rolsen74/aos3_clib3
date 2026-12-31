@@ -38,8 +38,19 @@
 /****************************************************************************/
 
 size_t
-wcrtomb(char *s, wchar_t wc, mbstate_t *ps)
+wcrtomb(char *s,wchar_t wc,mbstate_t *ps)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	int count = 1;
+
+	if(s != NULL)
+	{
+		count = wctomb(s,wc);
+		if(count < 0)
+			return((size_t)-1);
+	}
+
+	if(ps != NULL)
+		(*ps) = 0;
+
+	return((size_t)count);
 }
