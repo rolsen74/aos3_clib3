@@ -98,7 +98,7 @@ Unless your software is linked against `libm.a` no floating point functions will
 
 The exception handling is currently entirely out of control of the developer and solely subject to the rules imposed by the operating system itself.
 
-The `fmod()` function returns the value of the `x` parameter and sets `errno` to `EDOM` if the `y` parameter value is 0.
+The `fmod()` function returns NaN and sets `errno` to `EDOM` when the divisor is zero or the dividend is infinite.
 
 #### Library functions
 

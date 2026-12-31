@@ -209,8 +209,8 @@ want to add the option <tt>-lm -lc</tt> to the linker command line.</p>
 <p>The exception handling is currently entirely out of control of the developer
 and solely subject to the rules imposed by the operating system itself.</p>
 
-<p>The <tt>fmod()</tt> function returns the value of the <tt>x</tt> parameter and
-sets <tt>errno</tt> to <tt>EDOM</tt> if the <tt>y</tt> parameter value is 0.</p>
+<p>The <tt>fmod()</tt> function returns NaN and sets <tt>errno</tt> to <tt>EDOM</tt>
+when the divisor is zero or the dividend is infinite.</p>
 
 <h4>5.3.2. Library functions</h4>
 

@@ -50,33 +50,6 @@
 
 /****************************************************************************/
 
-#if defined(IEEE_FLOATING_POINT_SUPPORT)
-
-/****************************************************************************/
-
-INLINE STATIC const double
-__fmod(double x,double y)
-{
-	double q,p,result;
-
-	q = x / y;
-
-	if(q < 0.0)
-		p = ceil(q) - q;
-	else
-		p = q - floor(q);
-
-	result = p * y;
-
-	return(result);
-}
-
-/****************************************************************************/
-
-#endif /* IEEE_FLOATING_POINT_SUPPORT */
-
-/****************************************************************************/
-
 #if defined(M68881_FLOATING_POINT_SUPPORT)
 
 INLINE STATIC const double
@@ -96,17 +69,16 @@ __fmod(double x,double y)
 
 /****************************************************************************/
 
-#if defined(PPC_FLOATING_POINT_SUPPORT)
+#if defined(IEEE_FLOATING_POINT_SUPPORT) || defined(PPC_FLOATING_POINT_SUPPORT)
 
-static const double 
-one = 1.0, 
+static const double
 Zero[] = {0.0, -0.0,};
 
 INLINE STATIC double
 __fmod(double x,double y)
 {
-	int n,hx,hy,hz,ix,iy,sx,i;
-	unsigned int lx,ly,lz;
+	int n,hx,hy,hz,ix,iy;
+	unsigned int lx,ly,lz,sx,i;
 
 	EXTRACT_WORDS(hx,lx,x);
 	EXTRACT_WORDS(hy,ly,y);
@@ -115,10 +87,6 @@ __fmod(double x,double y)
 	hx ^=sx;		                            /* |x| */
 	hy &= 0x7fffffff;	                        /* |y| */
 
-    /* purge off exception values */
-	if((hy|ly)==0||(hx>=0x7ff00000)||	/* y=0,or x not finite */
-	  ((hy|((ly|-ly)>>31))>0x7ff00000))	/* or y is NaN */
-	    return (x*y)/(x*y);
 	if(hx<=hy) 
 	{
 	    if((hx<hy)||(lx<ly)) 
@@ -132,12 +100,12 @@ __fmod(double x,double y)
 	{
 	    if(hx==0) 
 		{
-			for (ix = -1043, i=lx; i>0; i<<=1) 
+			for (ix = -1043, i=lx; (i & 0x80000000U) == 0; i<<=1)
 				ix -=1;
 	    } 
 		else 
 		{
-			for (ix = -1022,i=(hx<<11); i>0; i<<=1) 
+			for (ix = -1022,i=((unsigned int)hx<<11); (i & 0x80000000U) == 0; i<<=1)
 				ix -=1;
 	    }
 	} 
@@ -149,12 +117,12 @@ __fmod(double x,double y)
 	{
 	    if(hy==0) 
 		{
-			for (iy = -1043, i=ly; i>0; i<<=1) 
+			for (iy = -1043, i=ly; (i & 0x80000000U) == 0; i<<=1)
 				iy -=1;
 	    } 
 		else 
 		{
-			for (iy = -1022,i=(hy<<11); i>0; i<<=1) 
+			for (iy = -1022,i=((unsigned int)hy<<11); (i & 0x80000000U) == 0; i<<=1)
 				iy -=1;
 	    }
 	} 
@@ -264,31 +232,35 @@ __fmod(double x,double y)
 			}
 
 	    INSERT_WORDS(x,hx|sx,lx);
-	    x *= one;		/* create necessary signal */
 	}
 	return x;		/* exact output */
 }
 
-#endif /* PPC_FLOATING_POINT_SUPPORT */
+#endif /* IEEE_FLOATING_POINT_SUPPORT || PPC_FLOATING_POINT_SUPPORT */
 
 /****************************************************************************/
 
 double
 fmod(double x,double y)
 {
-	double result;
+	int x_class,y_class;
 
-	if(y != 0.0)
+	x_class = __fpclassify_double(x);
+	y_class = __fpclassify_double(y);
+	if(x_class == FP_NAN)
+		return(x);
+	if(y_class == FP_NAN)
+		return(y);
+
+	if(y_class == FP_ZERO || x_class == FP_INFINITE)
 	{
-		result = __fmod(x,y);
-	}
-	else
-	{
-		result = x;
 		__set_errno(EDOM);
+		return(nan(NULL));
 	}
+	if(y_class == FP_INFINITE)
+		return(x);
 
-	return(result);
+	return(__fmod(x,y));
 }
 
 /****************************************************************************/
