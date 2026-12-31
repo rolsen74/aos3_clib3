@@ -44,8 +44,45 @@
 float
 nearbyintf(float x)
 {
-	/* ZZZ is this such a good idea? */
-	return(rintf(x));
+#if defined(IEEE_FLOATING_POINT_SUPPORT) || defined(M68881_FLOATING_POINT_SUPPORT)
+	ULONG bits, sign, magnitude, unit, fraction;
+	int exponent, round_up = 0, nearest = 1;
+	GET_FLOAT_WORD(bits,x);
+	sign = bits & 0x80000000U;
+	magnitude = bits ^ sign;
+	exponent = (int)(magnitude >> 23) - 127;
+	if(exponent >= 23 || magnitude == 0)
+		return x;
+
+#if defined(M68881_FLOATING_POINT_SUPPORT)
+	{
+		int mode;
+
+		__asm __volatile ("fmove%.l fpcr,%0" : "=d" (mode));
+		mode &= 0x30;
+		nearest = mode == 0;
+		round_up = mode == (sign != 0 ? 0x20 : 0x30);
+	}
+#endif
+
+	/* Use integer operations so rounding does not raise inexact. */
+	if(exponent < 0)
+		magnitude = (round_up || (nearest && magnitude > 0x3f000000U)) ? 0x3f800000U : 0;
+	else
+	{
+		unit = 1U << (23 - exponent);
+		fraction = magnitude & (unit - 1);
+		magnitude -= fraction;
+		if(fraction != 0 && (round_up ||
+		   (nearest && (fraction > (unit >> 1) ||
+		    (fraction == (unit >> 1) && (magnitude & unit) != 0)))))
+			magnitude += unit;
+	}
+	SET_FLOAT_WORD(x,sign | magnitude);
+	return x;
+#else
+	return rintf(x);
+#endif
 }
 
 /****************************************************************************/
