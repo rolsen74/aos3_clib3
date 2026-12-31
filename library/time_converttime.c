@@ -42,24 +42,19 @@ __convert_time(ULONG seconds, LONG gmt_offset, struct tm * tm)
 {
 	DECLARE_UTILITYBASE();
 	struct ClockData clock_data;
+	ULONG epoch = UNIX_TIME_OFFSET + gmt_offset;
 	struct tm * result;
 
 	ENTER();
 
 	assert( UtilityBase != NULL );
 
-	/* We need to convert the time from Unix-style UTC
-	 * back into Amiga style local time.
-	 *
-	 * First, the Unix time offset will have to go.
-	 */
-	if(seconds < UNIX_TIME_OFFSET)
+	/* Amiga2Date() counts seconds from the local AmigaOS epoch.
+	   Earlier times retain the existing fallback to that epoch. */
+	if(seconds < epoch)
 		seconds = 0;
 	else
-		seconds -= UNIX_TIME_OFFSET;
-
-	/* Now the local time offset will have to go. */
-	seconds -= gmt_offset;
+		seconds -= epoch;
 
 	/* Convert the number of seconds into a more useful format. */
 	Amiga2Date(seconds, &clock_data);
