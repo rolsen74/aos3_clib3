@@ -47,6 +47,8 @@ int
 fseek(FILE *stream, long int offset, int wherefrom)
 {
 	struct iob * file = (struct iob *)stream;
+	struct file_action_message fam;
+	LONG position;
 	int result = SEEK_ERROR;
 
 	ENTER();
@@ -95,108 +97,52 @@ fseek(FILE *stream, long int offset, int wherefrom)
 
 		SET_FLAG(file->iob_Flags,IOBF_ERROR);
 
-		__set_errno(EBADF);
+		__set_errno(EINVAL);
 
 		goto out;
 	}
 
-	/* Try to turn the absolute position into a relative seek
-	 * within the buffer, if possible.
-	 */
-	if(wherefrom == SEEK_SET && __iob_read_buffer_is_valid(file))
+	/* The underlying file position includes unread buffered bytes. */
+	if(wherefrom == SEEK_CUR && __iob_read_buffer_is_valid(file))
 	{
-		long int current_position;
+		LONG unread = __iob_num_seekback_bytes(file);
 
-		current_position = ftell(stream);
-		if(current_position != SEEK_ERROR || __get_errno() == OK)
+		if(offset < LONG_MIN + unread)
 		{
-			offset -= current_position;
-
-			wherefrom = SEEK_CUR;
+			SET_FLAG(file->iob_Flags,IOBF_ERROR);
+			__set_errno(EOVERFLOW);
+			goto out;
 		}
+
+		offset -= unread;
 	}
 
-	/* We have to clear the EOF condition */
-	CLEAR_FLAG(file->iob_Flags,IOBF_EOF_REACHED);
+	if(__iob_write_buffer_is_valid(file) && __flush_iob_write_buffer(file) < 0)
+		goto out;
 
-	if(wherefrom != SEEK_CUR || offset != 0)
+	fam.fam_Action	= file_action_seek;
+	fam.fam_Offset	= offset;
+	fam.fam_Mode	= wherefrom;
+	fam.fam_Error	= OK;
+
+	assert( file->iob_Action != NULL );
+
+	/* A position of -1 can also represent a valid offset above 2 GB. */
+	position = (*file->iob_Action)(file,&fam);
+	if(position == SEEK_ERROR && fam.fam_Error != OK)
 	{
-		BOOL buffer_position_adjusted = FALSE;
-
-		/* Try to adjust the buffer position rather than adjusting
-		 * the file position itself, which is very costly.
-		 */
-		if(wherefrom == SEEK_CUR && __iob_read_buffer_is_valid(file))
-		{
-			/* Try to adjust the buffer read position. This also
-			 * affects the number of bytes that can still be read.
-			 */
-			if ((offset < 0 && (-offset) <= file->iob_BufferPosition) ||
-			    (offset > 0 && offset <= __iob_num_unread_bytes(file)))
-			{
-				file->iob_BufferPosition += offset;
-
-				buffer_position_adjusted = TRUE;
-			}
-		}
-
-		if(NOT buffer_position_adjusted)
-		{
-			struct file_action_message fam;
-			LONG position;
-
-			/* Oh dear, no luck. So we have to get rid of the
-			 * current buffer contents and start with a clean
-			 * slate.
-			 */
-			if(__iob_write_buffer_is_valid(file) && __flush_iob_write_buffer(file) < 0)
-			{
-				SHOWMSG("couldn't flush write buffer");
-
-				goto out;
-			}
-
-			if(__iob_read_buffer_is_valid(file) && __drop_iob_read_buffer(file) < 0)
-			{
-				SHOWMSG("couldn't drop read buffer");
-
-				goto out;
-			}
-
-			SHOWMSG("calling the hook");
-
-			SHOWPOINTER(&fam);
-
-			fam.fam_Action	= file_action_seek;
-			fam.fam_Offset	= offset;
-			fam.fam_Mode	= wherefrom;
-
-			SHOWVALUE(fam.fam_Offset);
-			SHOWVALUE(fam.fam_Mode);
-
-			assert( file->iob_Action != NULL );
-
-			/* Note that a return value of -1 (= SEEK_ERROR) may be a
-			   valid file position in files larger than 2 GBytes. Just
-			   to be sure, we therefore also check the secondary error
-			   to verify that what could be a file position is really
-			   an error indication. */
-			position = (*file->iob_Action)(file,&fam);
-			if(position == SEEK_ERROR && fam.fam_Error != OK)
-			{
-				SET_FLAG(file->iob_Flags,IOBF_ERROR);
-
-				__set_errno(fam.fam_Error);
-
-				goto out;
-			}
-
-		 	/* If this is a valid file position, clear 'errno' so that
-			   it cannot be mistaken for an error. */
-			if(position < 0)
-				__set_errno(OK);
-		}
+		SET_FLAG(file->iob_Flags,IOBF_ERROR);
+		__set_errno(fam.fam_Error);
+		goto out;
 	}
+
+	if(position < 0)
+		__set_errno(OK);
+
+	/* A successful seek discards both read-ahead and pushed-back bytes. */
+	file->iob_BufferReadBytes = 0;
+	file->iob_BufferPosition = 0;
+	CLEAR_FLAG(file->iob_Flags,IOBF_EOF_REACHED | IOBF_PUSHBACK);
 
 	result = OK;
 
