@@ -41,14 +41,24 @@
 
 /****************************************************************************/
 
-float
+int __eqsf2(float x,float y);
+
+int
 __eqsf2(float x,float y)
 {
-	float result;
+	ULONG x_word,y_word;
 
-	result = IEEESPCmp(x,y);
+	GET_FLOAT_WORD(x_word,x);
+	GET_FLOAT_WORD(y_word,y);
 
-	return(result);
+	if((x_word & 0x7fffffffU) > 0x7f800000U ||
+	   (y_word & 0x7fffffffU) > 0x7f800000U)
+		return(1);
+
+	if(((x_word | y_word) & 0x7fffffffU) == 0)
+		return(0);
+
+	return(IEEESPCmp(x,y));
 }
 
 /****************************************************************************/
