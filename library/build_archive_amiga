@@ -4,8 +4,15 @@
 ; files go into
 set dir_name clib2-1.`type c.lib_rev.rev`
 
-; Start with a clean slate
-delete all quiet ram:$dir_name
+failat 5
+
+; Remove earlier staging output before creating a new release.
+if exists ram:$dir_name
+  delete all quiet ram:$dir_name
+endif
+if exists ram:${dir_name}-gcc-68k.lha
+  delete quiet ram:${dir_name}-gcc-68k.lha
+endif
 
 ; Create the directory, copy all the libraries, header files
 ; and release note files inside.
@@ -14,8 +21,19 @@ copy lib ram:${dir_name}/lib all clone quiet
 copy include ram:${dir_name}/include all clone quiet
 copy changes ram:$dir_name clone
 
-; Delete the CVS data from the include directory
-delete ram:${dir_name}/include/CVS ram:${dir_name}/include/sys/CVS ram:${dir_name}/include/arpa/CVS ram:${dir_name}/include/netinet/CVS all quiet
+; Delete CVS metadata when packaging an older checkout.
+if exists ram:${dir_name}/include/CVS
+  delete ram:${dir_name}/include/CVS all quiet
+endif
+if exists ram:${dir_name}/include/sys/CVS
+  delete ram:${dir_name}/include/sys/CVS all quiet
+endif
+if exists ram:${dir_name}/include/arpa/CVS
+  delete ram:${dir_name}/include/arpa/CVS all quiet
+endif
+if exists ram:${dir_name}/include/netinet/CVS
+  delete ram:${dir_name}/include/netinet/CVS all quiet
+endif
 
 ; Finally, create an lha archive in RAM:
 pushcd ram:
