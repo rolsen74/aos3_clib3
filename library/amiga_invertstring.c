@@ -91,41 +91,37 @@ do_escape(int cc)
 
 /****************************************************************************/
 
-STATIC ULONG
-do_angle(STRPTR * strp, struct InputEvent *ie)
+STATIC LONG
+do_angle(CONST_STRPTR * strp, struct InputEvent *ie)
 {
-	ULONG result;
-	char * cp;
+	CONST_STRPTR end = *strp;
+	STRPTR description;
+	size_t length;
+	LONG result;
 	IX ix;
 
-	/* find closing angle '>', put a null there   */
-	for(cp = (*strp) ; (*cp) ; cp++)
-	{
-		if((*cp) == '>')
-		{
-			(*cp) = '\0';
-			break;
-		}
-	}
+	while(*end && *end != '>')
+		end++;
 
-	result = ParseIX((*strp),&ix);
+	if(*end != '>')
+		return(-1);
 
-	if(cp != NULL)
-	{
-		(*cp)	= '>';	/* fix it */
-		(*strp)	= cp;	/* point to char following '>' */
-	}
-	else
-	{
-		(*strp) = cp - 1;   /* ++will point to terminating null */
-	}
+	length = end - *strp;
+	description = AllocVec(length + 1,MEMF_ANY);
+	if(description == NULL)
+		return(-1);
+
+	memcpy(description,*strp,length);
+	description[length] = 0;
+	result = ParseIX(description,&ix);
+	FreeVec(description);
 
 	if(result == 0)
 	{
-		/* use IX to describe a suitable InputEvent */
 		ie->ie_Class		= ix.ix_Class;
 		ie->ie_Code			= ix.ix_Code;
 		ie->ie_Qualifier	= ix.ix_Qualifier;
+		*strp = end;
 	}
 
 	return(result);
@@ -140,12 +136,6 @@ extern VOID FreeIEvents(struct InputEvent *ie);
 struct InputEvent *
 InvertString(CONST_STRPTR str, CONST struct KeyMap *km)
 {
-	/* bugs:
-	   can't escape '>'
-	   puts '\0' on closing angles */
-
-	/* allocate input event for each character in string   */
-
 	struct InputEvent * result = NULL;
 	struct InputEvent * chain = NULL;
 	struct InputEvent * ie;
@@ -165,14 +155,14 @@ InvertString(CONST_STRPTR str, CONST struct KeyMap *km)
 		chain = ie;
 
 		/* now fill in the input event   */
-		cc = (*str);
+		cc = (UBYTE)*str;
 		switch(cc)
 		{
 			case '<':
 
 		        str++;
 
-				if(do_angle((STRPTR*)&str, ie) != 0)
+				if(do_angle(&str, ie) != 0)
 					goto out;
 
 				break;
