@@ -67,24 +67,30 @@
  * Emulate canonical no-echo mode with a simple line-editor in raw mode.
  */
 static int
-LineEditor(BPTR file,char *buf,const int buflen,struct termios *tios)
+LineEditor(struct fd *fd,BPTR file,char *buf,const int buflen,struct termios *tios)
 {
 	int pos = 0,len = 0;
 	unsigned char z;
 	int do_edit = 1;
 	int shift_mode = 0;
+	LONG bytes_read, error = 0;
 
-	SetMode(file,DOSTRUE);	/* Set raw mode. */
+	if(CANNOT SetMode(file,DOSTRUE))	/* Set raw mode. */
+		return(ERROR);
 
 	while(do_edit && len < buflen)
 	{
 		if(WaitForChar(file,5000000) != DOSFALSE) /* 5 seconds. */
 		{
-			if(Read(file,&z,1) == ERROR)
+			bytes_read = Read(file,&z,1);
+			if(bytes_read == ERROR)
 			{
-				len = -1;
+				error = IoErr();
+				len = ERROR;
 				break;
 			}
+			if(bytes_read == 0)
+				break;
 
 			if(z == tios->c_cc[VQUIT])
 				break;
@@ -160,7 +166,17 @@ LineEditor(BPTR file,char *buf,const int buflen,struct termios *tios)
 	if(len >= 0 && len < buflen) /* Does not hurt to null-terminate if we can. */
 		buf[len] = '\0';
 
-	SetMode(file,DOSFALSE);	/* Restore mode */
+	if(CANNOT SetMode(file,DOSFALSE))
+	{
+		CLEAR_FLAG(tios->c_lflag,ICANON);
+		SET_FLAG(fd->fd_Flags,FDF_NON_BLOCKING);
+
+		if(len >= 0)
+			return(ERROR);
+	}
+
+	if(len == ERROR)
+		SetIoErr(error);
 	
 	return(len); /* Number of characters read. */
 }
@@ -186,7 +202,7 @@ __termios_console_hook(
 	assert( fam != NULL && fd != NULL );
 	assert( __is_valid_fd(fd) );
 	assert( FLAG_IS_SET(fd->fd_Flags,FDF_TERMIOS) );
-	assert( fd->fd_Aux != NULL);
+	assert( fd->fd_Aux != NULL || fam->fam_Action == file_action_close );
 
 	tios = (struct termios *)fd->fd_Aux;
 
@@ -232,7 +248,7 @@ __termios_console_hook(
 			if(FLAG_IS_SET(tios->c_lflag,ICANON)) /* Canonical read = same as usual. Unless... */
 			{
 				if(FLAG_IS_CLEAR(tios->c_lflag,ECHO))	/* No-echo mode needs to be emulated. */
-					result = LineEditor(file,fam->fam_Data,fam->fam_Size,tios);
+					result = LineEditor(fd,file,fam->fam_Data,fam->fam_Size,tios);
 				else
 					result = Read(file,fam->fam_Data,fam->fam_Size);
 			}
@@ -246,15 +262,9 @@ __termios_console_hook(
 				if(tios->c_cc[VMIN]>0)
 				{
 					i = Read(file,fam->fam_Data,1);	/* Reading the first character is not affected by the timeout unless VMIN==0. */
-					if(i == ERROR)
-					{
-						fam->fam_Error = EIO;
-						goto out;
-					}
-
 					result = i;
 
-					while((result < tios->c_cc[VMIN]) && (result < fam->fam_Size))
+					while(i > 0 && result < tios->c_cc[VMIN] && result < fam->fam_Size)
 					{
 						if(tios->c_cc[VTIME] > 0)
 						{
@@ -315,7 +325,7 @@ __termios_console_hook(
 						if(FLAG_IS_SET(tios->c_iflag,ICRNL) && byte_in == CR) /* Map CR->NL */
 							byte_in = NL;
 
-						if(FLAG_IS_SET(tios->c_iflag,INLCR) && byte_in == NL) /* Map NL->CR */
+						else if (FLAG_IS_SET(tios->c_iflag,INLCR) && byte_in == NL) /* Map NL->CR */
 							byte_in = CR;
 
 						fam->fam_Data[n++] = byte_in;
@@ -349,6 +359,12 @@ __termios_console_hook(
 			{
 				unsigned char byte_out;
 				int i,n;
+
+				if(fam->fam_Size > INT_MAX / 2)
+				{
+					fam->fam_Error = EOVERFLOW;
+					goto out;
+				}
 
 				buffer = malloc(2 * fam->fam_Size);
 				if(buffer == NULL)
@@ -462,6 +478,9 @@ __termios_console_hook(
 				}
 			}
 
+			if(NOT is_aliased)
+				free(tios);
+
 			__fd_unlock(fd);
 
 			#if defined(__THREAD_SAFE)
@@ -505,6 +524,7 @@ __termios_console_hook(
 				if(CANNOT SetMode(file,mode))
 				{
 					fam->fam_Error = __translate_io_error_to_errno(IoErr());
+					PROFILE_ON();
 					goto out;
 				}
 
