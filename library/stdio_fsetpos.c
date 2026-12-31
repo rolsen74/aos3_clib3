@@ -58,8 +58,6 @@ fsetpos(FILE *stream, fpos_t *pos)
 	if(__check_abort_enabled)
 		__check_abort();
 
-	flockfile(stream);
-
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
 		if(stream == NULL || pos == NULL)
@@ -72,7 +70,7 @@ fsetpos(FILE *stream, fpos_t *pos)
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
-	if(fseek(stream,(long int)(*pos),SEEK_SET) == SEEK_ERROR && __get_errno() != OK)
+	if(fseek(stream,(long int)(*pos),SEEK_SET) == SEEK_ERROR)
 	{
 		SHOWMSG("fseek failed");
 		goto out;
@@ -81,8 +79,6 @@ fsetpos(FILE *stream, fpos_t *pos)
 	result = OK;
 
  out:
-
-	funlockfile(stream);
 
 	RETURN(result);
 	return(result);
