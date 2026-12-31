@@ -105,8 +105,8 @@ chdir(const char * path_name)
 
 				__restore_path_name(&path_name,&path_name_nti);
 
-				/* ZZZ this must not fail */
-				__set_current_path(path_name);
+				if(__set_current_path(path_name) != OK)
+					goto out;
 
 				result = OK;
 
@@ -146,6 +146,16 @@ chdir(const char * path_name)
 		goto out;
 	}
 
+	#if defined(UNIX_PATH_SEMANTICS)
+	{
+		if(__unix_path_semantics)
+			__restore_path_name(&path_name,&path_name_nti);
+
+		if(__set_current_path(path_name) != OK)
+			goto out;
+	}
+	#endif /* UNIX_PATH_SEMANTICS */
+
 	PROFILE_OFF();
 
 	if(__current_directory_changed)
@@ -170,15 +180,6 @@ chdir(const char * path_name)
 
 	dir_lock = ZERO;
 
-	#if defined(UNIX_PATH_SEMANTICS)
-	{
-		if(__unix_path_semantics)
-			__restore_path_name(&path_name,&path_name_nti);
-
-		/* ZZZ this must not fail */
-		__set_current_path(path_name);
-	}
-	#endif /* UNIX_PATH_SEMANTICS */
 
 	result = OK;
 
