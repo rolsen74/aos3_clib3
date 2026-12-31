@@ -45,22 +45,31 @@
 #include "locale_headers.h"
 #endif /* _LOCALE_HEADERS_H */
 
+#include <limits.h>
+
 /****************************************************************************/
 
 time_t
 mktime(struct tm *tm)
 {
+	time_t result = (time_t)-1;
+	LONG gmt_offset = 0;
+	#if defined(USE_64_BIT_INTS)
+	long long year, month, days, seconds;
+	#else
 	DECLARE_UTILITYBASE();
 	struct ClockData clock_data;
 	ULONG seconds;
-	time_t result = (time_t)-1;
 	LONG combined_seconds;
 	int month, year;
+	#endif /* USE_64_BIT_INTS */
 
 	ENTER();
 
 	assert( tm != NULL );
+	#if !defined(USE_64_BIT_INTS)
 	assert( UtilityBase != NULL );
+	#endif /* !USE_64_BIT_INTS */
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
@@ -74,6 +83,31 @@ mktime(struct tm *tm)
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
+	#if defined(USE_64_BIT_INTS)
+	/* Normalize the year and month without overflowing the input fields. */
+	year = (long long)tm->tm_year + 1900 + tm->tm_mon / 12;
+	month = tm->tm_mon % 12;
+	if(month < 0)
+	{
+		month += 12;
+		year--;
+	}
+
+	/* Retain the local AmigaOS epoch. */
+	if(year < 1978)
+		goto overflow;
+
+	/* Work in the Gregorian 400-year cycle so the date helper sees
+	   ordinary calendar years even when the caller uses large fields. */
+	days = ((year - 1978) / 400) * 146097;
+	days += __calculate_days_per_date(1978 + (int)((year - 1978) % 400),(int)month + 1,1)
+	      - __calculate_days_per_date(1978,1,1);
+	seconds = (days + (long long)tm->tm_mday - 1) * 86400
+	        + (long long)tm->tm_hour * 3600 + (long long)tm->tm_min * 60 + tm->tm_sec;
+
+	if(seconds < 0)
+		goto overflow;
+	#else
 	/* Normalize the year and month. */
 	year = tm->tm_year + 1900;
 	month = tm->tm_mon + 1;
@@ -131,22 +165,38 @@ mktime(struct tm *tm)
 	}
 
 	seconds += combined_seconds;
+	#endif /* USE_64_BIT_INTS */
 
 	__locale_lock();
 
 	/* The data in 'struct tm *tm' was given in local time. We need
 	   to convert the result into UTC. */
 	if(__default_locale != NULL)
-		seconds += 60 * __default_locale->loc_GMTOffset;
+		gmt_offset = 60 * __default_locale->loc_GMTOffset;
 
 	__locale_unlock();
 
 	/* Adjust for the difference between the Unix and the
 	   AmigaOS epochs, which differ by 8 years. */
-	result = seconds + UNIX_TIME_OFFSET;
+	seconds += UNIX_TIME_OFFSET + gmt_offset;
 
-	/* Finally, normalize the provided time and date information. */
-	localtime_r(&result, tm);
+	#if defined(USE_64_BIT_INTS)
+	if(seconds < 0 || seconds >= ULONG_MAX)
+		goto overflow;
+	#endif /* USE_64_BIT_INTS */
+
+	result = (time_t)seconds;
+
+	/* Normalize using the same local offset as the conversion. */
+	__convert_time(result,gmt_offset,tm);
+
+	#if defined(USE_64_BIT_INTS)
+	goto out;
+
+ overflow:
+
+	__set_errno(EOVERFLOW);
+	#endif /* USE_64_BIT_INTS */
 
  out:
 
