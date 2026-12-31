@@ -56,35 +56,6 @@
 
 /****************************************************************************/
 
-#if defined(M68881_FLOATING_POINT_SUPPORT)
-
-/****************************************************************************/
-
-INLINE STATIC const double
-__modf(double x,double *nptr)
-{
-	double result;
-	double temp;
-
-	__asm ("fintrz%.x %1,%0"
-	       : "=f" (temp)	/* integer-valued float */
-	       : "f" (x));
-
-	(*nptr) = temp;
-
-	result = x - temp;
-
-	return(result);
-}
-
-/****************************************************************************/
-
-#else
-
-/****************************************************************************/
-
-static const double one = 1.0;
-
 INLINE STATIC double
 __modf(double x, double *iptr)
 {
@@ -111,7 +82,13 @@ __modf(double x, double *iptr)
 	    }
 	} else if (j0>51) {		/* no fraction part */
 	    ULONG high;
-	    *iptr = x*one;
+	    if((i0 & 0x7ff00000U) == 0x7ff00000U &&
+	       ((i0 & 0x000fffffU) | i1) != 0) { /* NaN */
+	        SET_HIGH_WORD(x,i0 | 0x00080000U);
+	        *iptr = x;
+	        return x;
+	    }
+	    *iptr = x;
 	    GET_HIGH_WORD(high,x);
 	    INSERT_WORDS(x,high&0x80000000,0);	/* return +-0 */
 	    return x;
@@ -129,10 +106,6 @@ __modf(double x, double *iptr)
 	    }
 	}
 }
-
-/****************************************************************************/
-
-#endif /* M68881_FLOATING_POINT_SUPPORT */
 
 /****************************************************************************/
 
