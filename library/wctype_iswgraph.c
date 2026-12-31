@@ -32,15 +32,13 @@
  */
 
 #ifndef _WCTYPE_HEADERS_H
-#include <wctype.h>
+#include "wctype_headers.h"
 #endif /* _WCTYPE_HEADERS_H */
-
-#include <ctype.h>
 
 /****************************************************************************/
 
 int
 iswgraph(wint_t c)
 {
-	return isgraph(c);
+	return(__WCTYPE_IS_BYTE(c) && (isgraph)((int)c));
 }
