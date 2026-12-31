@@ -140,13 +140,19 @@ strerror_r(int number,char * buffer,size_t buffer_size)
 	const char * str;
 	size_t len;
 
-	if(number < EPERM || number > ENOTSUP)
+	if(number == 0)
+	{
+		str = "Success";
+	}
+	else if(number >= EPERM && number <= ENOTSUP)
+	{
+		str = error_table[number - EPERM];
+	}
+	else
 	{
 		__set_errno(EINVAL);
 		goto out;
 	}
-
-	str = error_table[number - EPERM];
 
 	len = strlen(str);
 	if(len >= buffer_size)
@@ -155,7 +161,13 @@ strerror_r(int number,char * buffer,size_t buffer_size)
 		goto out;
 	}
 
-	strcpy(buffer,str);
+	if(buffer == NULL)
+	{
+		__set_errno(EFAULT);
+		goto out;
+	}
+
+	memcpy(buffer,str,len+1);
 
 	result = 0;
 
