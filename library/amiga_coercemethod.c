@@ -57,8 +57,6 @@ CoerceMethodA(Class * cl,Object * obj,Msg msg)
 	SHOWPOINTER(obj);
 	SHOWPOINTER(msg);
 
-	assert( cl != NULL && obj != NULL );
-
 	if(cl != NULL && obj != NULL)
 		result = CallHookA(&cl->cl_Dispatcher,obj,msg);
 
@@ -78,8 +76,6 @@ CoerceMethod(Class *cl, Object *obj, ULONG method_id, ...)
 	SHOWPOINTER(cl);
 	SHOWPOINTER(obj);
 	SHOWVALUE(method_id);
-
-	assert( cl != NULL && obj != NULL );
 
 	if(cl != NULL && obj != NULL)
 		result = CoerceMethodA(cl,obj,(Msg)&method_id);
