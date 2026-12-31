@@ -194,13 +194,6 @@ opendir(const char * path_name)
 				}
 
 				UnLockDosList(LDF_VOLUMES|LDF_READ);
-
-				/* Bail out if we cannot present anything. */
-				if(IsMinListEmpty(&dh->dh_VolumeList))
-				{
-					__set_errno(ENOMEM);
-					goto out;
-				}
 			}
 		}
 	}
