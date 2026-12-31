@@ -47,10 +47,6 @@ precision. You either get double precision (IEEE math) or extended precision
 Use the <tt>IEEE_FLOATING_POINT_SUPPORT</tt> preprocessor symbol to activate IEEE math
 code and the <tt>M68881_FLOATING_POINT_SUPPORT</tt> symbol for M68881 inline math.</p>
 
-<p>For the PowerPC platform, the library uses code borrowed from <i>fdlibm 5.3</i>,
-which is a portable library of arithmetic functions developed by Sun
-Microsystems which, for example, is also used within the Java platform.</p>
-
 <h2>3. What does it not do?</h2>
 
 <p>This library is a departure from the typical 'C' runtime environments of the
@@ -108,9 +104,8 @@ startup code is not utilized, the base relative (A4) addressing does not work.
 If you are going to test it, use the <tt>data=faronly</tt> option to compile the
 library and the programs.</p>
 
-<p>Different build makefiles are supplied for use with GCC. There is a
-<tt>GNUmakefile.68k</tt> for the 68k platform and a <tt>GNUmakefile.os4</tt> for the AmigaOS4
-PowerPC version.</p>
+<p>This fork builds the AmigaOS 3 runtime with <tt>GNUmakefile.68k</tt>.
+See <a href="BUILDING.html">the build notes</a> for instructions.</p>
 
 <h3>5.1 Floating point math and functions (<tt>scanf()</tt>, <tt>printf()</tt>, etc.) </h3>
 
@@ -175,47 +170,18 @@ file descriptors <tt>STDIN_FILENO</tt>/<tt>STDOUT_FILENO</tt>/<tt>STDERR_FILENO<
 It is therefore strongly recommended to use the thread-safe library only for applications
 which can cope with the limitations described above.</p>
 
-<h3>5.3 Using gmon (PowerPC only)</h3>
+<h3>5.3 Implementation defined behaviour</h3>
 
-<p>To use profiling, two steps are required. First of all, your program must be compiled with
-the gcc command line option <tt>-pg</tt>. This instructs the compiler to generate special
-profiling code in the prologue and epilogue of each function. Additionally, the program
-must be linked with <tt>libprofile.a</tt>. To do this, either manually add
-<tt>-lprofile</tt> to the linker command line, or modify the specs file as follows.
-Find the lines that look like this (it may actually differ silghtily from your specs file,
-but the important thing is that the line before the line to be modified reads <tt>lib:</tt>):
-<pre>
-lib:
---start-group -lc --end-group
-</pre>
-You will have to modify this to look like this:
-<pre>
-lib:
-%{pg: -lprofile} --start-group -lc --end-group
-</pre>
-<p>Normally, the specs file is located at the compilers installation directory. For cross-compilers,
-this is <tt>/usr/local/amiga/lib/gcc/ppc-amigaos/<i>compiler-version</i>/specs</tt>. For a native compiler,
-it's in <tt>gcc:lib/gcc/ppc-amigaos/<i>compiler-version</i>/specs</tt>. Most likely, your compiler will already have this added to it's specs file.</p>
+<h4>5.3.1. 'C' language</h4>
 
-<p>Profiling makes use of a special PowerPC facility called the Performance Monitor. It
-allows to "mark" tasks and count only during while a marked task is running. This allows
-performance analysis to be made independant of the actual system load. The Performace Monitor
-is available on all PowerPC models supported by AmigaOS 4 except for the <tt>603e</tt>, and
-embedded versions of the PowerPC like the <tt>405</tt> and <tt>440</tt> series. Consult the manual
-of the appropriate chip for more information.</p>
-
-<h3>5.4 Implementation defined behaviour</h3>
-
-<h4>5.4.1. 'C' language</h4>
-
-<h5>5.4.1.1. Environment</h5>
+<h5>5.3.1.1. Environment</h5>
 
 <p>The <tt>main(int argc,char **argv);</tt> function may be called with an <tt>argc</tt> value of 0,
 in which case the <tt>argv</tt> variable will contain a pointer to the Amiga Workbench startup
 message, which is of type <tt>struct WBStartup *</tt>, and is defined in the Amiga system header
 file <tt>&lt;workbench/startup.h&gt;</tt>.</p>
 
-<h5>5.4.1.2. Characters</h5>
+<h5>5.3.1.2. Characters</h5>
 
 <p>The current locale is derived from the current Amiga operating system locale settings. The
 <tt>setlocale("")</tt> function call will choose the current Amiga operating system locale settings.
@@ -223,7 +189,7 @@ Any other name passed to the <tt>setlocale()</tt> function, with the exception o
 which selects the 'C' locale, must be a locale name, as used by the Amiga operating system
 function <tt>OpenLocale()</tt> in <tt>locale.library</tt>.</p>
 
-<h5>5.4.1.3. Floating-point</h5>
+<h5>5.3.1.3. Floating-point</h5>
 
 <p>The 68k version of clib2 supports single and double precision floating point numbers,
 according to the <i>IEEE 754</i> standard. The software floating point number support is built upon the Amiga
@@ -231,14 +197,7 @@ operating system libraries <tt>mathieeesingbas.library</tt>, <tt>mathieeedoubbas
 and <tt>mathieeedoubtrans.library</tt>. The hardware floating point number support uses
 the M68881/M68882/M68040/M68060 floating point unit intead.</p>
 
-<p>The PowerPC version of clib2 supports only double precision floating point numbers, according to
-the <i>IEEE 754</i> standard, because that is exactly what the PowerPC CPU supports. Single precision
-numbers may be implicitly converted to double precision numbers. This also means that the <i>C99</i>
-data type <tt>long double</tt> is identical to the <tt>double</tt> data type. Because there is no
-difference between these two, the library omits support for <i>C99</i> functions specifically designed
-to operate on <tt>long double</tt> data types, such as <tt>rintl()</tt>.</p>
-
-<p>Both the 68k and the PowerPC versions of clib2 may call software floating point support
+<p>The 68k runtime may call software floating point support
 routines in order to perform double and single precision operations that go beyond
 simple addition and multiplication, such as <tt>sqrt()</tt>. These functions come from
 Sun Microsystems <i>fdlibm 5.3</i> library.</p>
@@ -253,15 +212,15 @@ and solely subject to the rules imposed by the operating system itself.</p>
 <p>The <tt>fmod()</tt> function returns the value of the <tt>x</tt> parameter and
 sets <tt>errno</tt> to <tt>EDOM</tt> if the <tt>y</tt> parameter value is 0.</p>
 
-<h4>5.4.2. Library functions</h4>
+<h4>5.3.2. Library functions</h4>
 
-<h5>5.4.2.1. <tt>NULL</tt></h5>
+<h5>5.3.2.1. <tt>NULL</tt></h5>
 
 <p>The <tt>NULL</tt> pointer constant is defined in the <tt>&lt;stddef.h&gt;</tt> header and
 will expand to <tt>((void *)0L)</tt> if the 'C' compiler is used. For a C++ compiler the constant
 will expand to <tt>0L</tt> instead.</p>
 
-<h5>5.4.2.2. <tt>assert()</tt> diagnostic messages</h5>
+<h5>5.3.2.2. <tt>assert()</tt> diagnostic messages</h5>
 
 <p>The diagnostic messages printed by the <tt>assert()</tt> function take the following form:</p>
 
@@ -286,7 +245,7 @@ in a requester window. The diagnostic message shown in this window will take the
 
 <p>The name of the program, if it is know at that time, will be displayed in the requester window title.</p>
 
-<h5>5.4.2.3. Signal handling</h5>
+<h5>5.3.2.3. Signal handling</h5>
 
 <p>Only the minimum of required signals are supported by this library. These are <tt>SIGABRT</tt>, <tt>SIGFPE</tt>,
 <tt>SIGILL</tt>, <tt>SIGINT</tt>, <tt>SIGSEGV</tt> and <tt>SIGTERM</tt>.</p>
@@ -302,7 +261,7 @@ is added which tests for the presence of the signal and calls the <tt>__check_ab
 polls for the presence of the event and which will call <tt>raise(SIGINT);</tt>. The <tt>__check_abort()</tt>
 function may be replaced by user code.</p>
 
-<h5>5.4.2.4. Files</h5>
+<h5>5.3.2.4. Files</h5>
 
 <p>No new line characters are written unless specifically requested.</p>
 
@@ -320,7 +279,7 @@ the letter <tt>w</tt>.</p>
 
 <p>The file position indicator is initially set to the end of an append mode stream.</p>
 
-<h5>5.4.2.5. <tt>printf()</tt> family</h5>
+<h5>5.3.2.5. <tt>printf()</tt> family</h5>
 
 <p>The <tt>%p</tt> conversion is the hexadecimal representation of the pointer, and
 it is preceded by the string <tt>0x</tt>.</p>
@@ -329,7 +288,7 @@ it is preceded by the string <tt>0x</tt>.</p>
 <tt>%E</tt>, <tt>%F</tt> and <tt>%G</tt> specifiers will produce the string <tt>inf</tt>
 for infinity.</p>
 
-<h5>5.4.2.6. <tt>scanf()</tt> family</h5>
+<h5>5.3.2.6. <tt>scanf()</tt> family</h5>
 
 <p>The input for the <tt>%p</tt> conversion must be a hexadecimal number,
 preceded by either the string <tt>0x</tt> or <tt>0X</tt>.</p>
@@ -341,7 +300,7 @@ characters should be used. Thus <tt>%[a-d]</tt> is equivalent to <tt>%[abcd]</tt
 <p>The period (.) is the decimal-point character. The locale specific decimal-point
 character is accepted as an alternative to the period (.).</p>
 
-<h5>5.4.2.7. <tt>malloc()</tt>, <tt>realloc()</tt> and <tt>calloc()</tt></h5>
+<h5>5.3.2.7. <tt>malloc()</tt>, <tt>realloc()</tt> and <tt>calloc()</tt></h5>
 
 <p>In the standard <tt>libc.a</tt> implementation any request to allocate
 0 (zero) bytes will fail. A result value of <tt>NULL</tt> will be returned and
@@ -352,7 +311,7 @@ the global <tt>errno</tt> variable will be set to <tt>EINVAL</tt>.</p>
 be set to zero. Each zero length allocation will return a different
 memory address.</p>
 
-<h5>5.4.2.8. <tt>rename()</tt></h5>
+<h5>5.3.2.8. <tt>rename()</tt></h5>
 
 <p>In the standard <tt>libc.a</tt> implementation the <tt>rename()</tt> function
 will fail if there already is a file or directory by the new name to be used.</p>
@@ -360,7 +319,7 @@ will fail if there already is a file or directory by the new name to be used.</p
 <p>In the <tt>libunix.a</tt> implementation the <tt>rename()</tt> function will
 delete any existing file or directory by the new name.</p>
 
-<h5>5.4.2.9. <tt>remove()</tt></h5>
+<h5>5.3.2.9. <tt>remove()</tt></h5>
 
 <p>In the standard <tt>libc.a</tt> implementation the <tt>remove()</tt> function
 will fail if the file is protected by deletion or currently in use.</p>
@@ -368,12 +327,12 @@ will fail if the file is protected by deletion or currently in use.</p>
 <p>In the <tt>libunix.a</tt> implementation the <tt>remove()</tt> function
 will remove the file when the program exits or the file is closed.</p>
 
-<h5>5.4.2.10. <tt>abort()</tt></h5>
+<h5>5.3.2.10. <tt>abort()</tt></h5>
 
 <p>The <tt>abort()</tt> function will flush all buffered files,
 close all the files currently open and delete temporary files.</p>
 
-<h5>5.4.2.11. <tt>exit()</tt> and <tt>_Exit()</tt></h5>
+<h5>5.3.2.11. <tt>exit()</tt> and <tt>_Exit()</tt></h5>
 
 <p>The value passed to the <tt>exit()</tt> function will be passed to the
 Amiga operating system. The value of <tt>EXIT_FAILURE</tt> is equivalent
@@ -386,13 +345,13 @@ the number 0.</p>
 <p>The <tt>_Exit()</tt> function will flush all buffered files,
 close all the files currently open and delete temporary files.</p>
 
-<h5>5.4.2.12. <tt>getenv()</tt></h5>
+<h5>5.3.2.12. <tt>getenv()</tt></h5>
 
 <p>Environment data is retrieved from the global Amiga operating system environment
 storage area through the <tt>dos.library/GetEnv()</tt> function. Global variables are
 stored in files in the <tt>ENV:</tt> directory.</p>
 
-<h5>5.4.2.13. <tt>system()</tt></h5>
+<h5>5.3.2.13. <tt>system()</tt></h5>
 
 <p>If the <tt>command</tt> parameter is not NULL and the <tt>system()</tt> function returns, then the result will
 be equivalent to the exit code of the program invoked, or -1 if the program could not be started.
@@ -400,7 +359,7 @@ This follows the behaviour of the Amiga operating system function <tt>dos.librar
 A return value of 0 typically indicates successful execution and a value &gt; 0 
 typically indicates failure.</p>
 
-<h5>5.4.2.14. Time</h5>
+<h5>5.3.2.14. Time</h5>
 
 <p>The default time zone is derived from the Amiga operating system locale
 settings and takes the form <tt>GMT+<i>hh</i></tt> or <tt>GMT-<i>hh</i></tt>,
@@ -415,7 +374,7 @@ The <tt>time_t</tt> epoch starts with midnight January 1st, 1970.</p>
 <p>The reference point used by the <tt>clock()</tt> function is the time
 when the program was started.</p>
 
-<h4>5.4.3. Locale specific behaviour</h4>
+<h4>5.3.3. Locale specific behaviour</h4>
 
 <p>The direction of printing is from left to right.</p>
 
