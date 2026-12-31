@@ -111,7 +111,7 @@ struct timespec
 {
 #if defined(__GNUC__) && defined(__m68k__) && !defined(tv_sec)
 	/* Avoid a global alias that rewrites the NDK's timeval fields. */
-	union {
+	__extension__ union {
 		time_t tv_sec;
 		time_t tv_secs;
 	};
