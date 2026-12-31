@@ -31,16 +31,8 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#include <string.h>
-
-/****************************************************************************/
-
 #include <proto/exec.h>
 #include <clib/alib_protos.h>
-
-/****************************************************************************/
-
-#include "debug.h"
 
 /****************************************************************************/
 
@@ -57,23 +49,16 @@ struct MsgPort * CreatePort(CONST_STRPTR name, LONG pri);
 struct MsgPort *
 CreatePort(CONST_STRPTR name, LONG pri)
 {
-	struct MsgPort * result = NULL;
+	struct MsgPort * result = CreateMsgPort();
 
-	assert( -128 <= pri && pri <= 127 );
-
-	if(pri < -128 || pri > 127)
-		goto out;
-
-	result = CreateMsgPort();
-	if(result != NULL && name != NULL)
+	if(result != NULL)
 	{
 		result->mp_Node.ln_Name = (char *)name;
-		result->mp_Node.ln_Pri = pri;
+		result->mp_Node.ln_Pri = (BYTE)pri;
 
-		AddPort(result);
+		if(name != NULL)
+			AddPort(result);
 	}
-
- out:
 
 	return(result);
 }
