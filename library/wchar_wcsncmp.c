@@ -42,6 +42,12 @@
 int
 wcsncmp(const wchar_t *s1, const wchar_t *s2, size_t n)
 {
-	for (; n && *s1==*s2 && *s1 && *s2; n--, s1++, s2++);
-	return n ? *s1 - *s2 : 0;
+	while(n != 0 && *s1 == *s2 && *s1 != L'\0')
+	{
+		s1++;
+		s2++;
+		n--;
+	}
+
+	return(n == 0 ? 0 : (*s1 > *s2) - (*s1 < *s2));
 }
