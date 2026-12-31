@@ -45,24 +45,24 @@ BOOL
 __convert_time_to_datestamp(time_t time_value,struct DateStamp * ds)
 {
 	BOOL success;
+	time_t epoch = UNIX_TIME_OFFSET;
 
-	/* The time has to lie within the AmigaOS epoch. */
-	if(time_value < UNIX_TIME_OFFSET)
+	__locale_lock();
+
+	/* The AmigaOS epoch is expressed in local time. Compute its UTC value
+	   before deciding whether the requested time is representable. */
+	if(__default_locale != NULL)
+		epoch += 60 * __default_locale->loc_GMTOffset;
+
+	__locale_unlock();
+
+	if(time_value < epoch)
 	{
 		success = FALSE;
 		goto out;
 	}
 
-	/* Adjust the time to the AmigaOS epoch. */
-	time_value -= UNIX_TIME_OFFSET;
-
-	__locale_lock();
-
-	/* If possible, adjust the time to match the local time zone settings. */
-	if(__default_locale != NULL)
-		time_value -= 60 * __default_locale->loc_GMTOffset;
-
-	__locale_unlock();
+	time_value -= epoch;
 
 	ds->ds_Days		= (time_value / (24 * 60 * 60));
 	ds->ds_Minute	= (time_value % (24 * 60 * 60)) / 60;
