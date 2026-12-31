@@ -41,52 +41,32 @@
 
 /****************************************************************************/
 
-#if defined(SMALL_DATA)
-#define A4(x) "a4@(" #x ":W)"
-#elif defined(SMALL_DATA32)
-#define A4(x) "a4@(" #x ":L)"
-#else
-#define A4(x) #x
-#endif /* SMALL_DATA */
-
-/****************************************************************************/
-
 #ifndef __PPC__
 
 /****************************************************************************/
 
-asm("                                                                     \n\
-	.text                                                                  \n\
-	.even                                                                  \n\
-                                                                          \n\
-_LVOStackSwap = -732                                                      \n\
-                                                                          \n\
-	.globl	_SysBase                                                      \n\
-	.globl	___swap_stack_and_call                                        \n\
-                                                                          \n\
-___swap_stack_and_call:                                                   \n\
-                                                                          \n\
-	moveml	d2/a2/a3/a6,sp@-                                              \n\
-	movel	sp@(20),a2                                                       \n\
-	movel	sp@(24),a3                                                       \n\
-	movel	"A4(_SysBase)",a6                                                \n\
-                                                                          \n\
-	movel	a2,a0                                                            \n\
-	jsr		a6@(_LVOStackSwap:W)                                          \n\
-                                                                          \n\
-	jsr		a3@                                                           \n\
-	movel	d0,d2                                                            \n\
-                                                                          \n\
-	movel	a2,a0                                                            \n\
-	jsr		a6@(_LVOStackSwap:W)                                          \n\
-	                                                                       \n\
-	movel	d2,d0                                                            \n\
-                                                                          \n\
-	moveml	sp@+,d2/a2/a3/a6                                              \n\
-                                                                          \n\
-	rts                                                                    \n\
-                                                                          \n\
-");
+/* Keep the original frame untouched between the two Exec StackSwap calls.
+   A2 carries the stack descriptor, A3 the callback, and D2 its result.
+   StackSwap is Exec vector -732. */
+asm(
+	"\t.text\n"
+	"\t.p2align 1\n"
+	"\t.globl ___swap_stack_and_call\n"
+	"___swap_stack_and_call:\n"
+	"\tmovem.l %d2/%a2-%a3/%a6,-(%sp)\n"
+	"\tmove.l (20,%sp),%a2\n"
+	"\tmove.l (24,%sp),%a3\n"
+	"\tmove.l 4,%a6\n"
+	"\tmove.l %a2,%a0\n"
+	"\tjsr (-732,%a6)\n"
+	"\tjsr (%a3)\n"
+	"\tmove.l %d0,%d2\n"
+	"\tmove.l %a2,%a0\n"
+	"\tjsr (-732,%a6)\n"
+	"\tmove.l %d2,%d0\n"
+	"\tmovem.l (%sp)+,%d2/%a2-%a3/%a6\n"
+	"\trts\n"
+);
 
 /****************************************************************************/
 
