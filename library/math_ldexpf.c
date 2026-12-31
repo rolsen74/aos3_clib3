@@ -46,7 +46,7 @@ ldexpf(float x,int exp)
 {
 	float result;
 
-	if(isinf(x) || fpclassify(x) == FP_ZERO)
+	if(!isfinite(x) || fpclassify(x) == FP_ZERO)
 	{
 		result = x;
 	}
@@ -54,7 +54,7 @@ ldexpf(float x,int exp)
 	{
 		result = scalbnf(x,exp);
 
-		if(isinf(result) || (result < FLT_MIN || result > -FLT_MIN))
+		if(isinf(result) || (result < FLT_MIN && result > -FLT_MIN))
 			__set_errno(ERANGE);
 	}
 
