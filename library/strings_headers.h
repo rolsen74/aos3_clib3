@@ -48,6 +48,12 @@
 #include "macros.h"
 #endif /* _MACROS_H */
 
+#ifndef _STDLIB_PROTOS_H
+#include "stdlib_protos.h"
+#endif /* _STDLIB_PROTOS_H */
+
+/****************************************************************************/
+
 #ifndef _DEBUG_H
 #include "debug.h"
 #endif /* _DEBUG_H */
