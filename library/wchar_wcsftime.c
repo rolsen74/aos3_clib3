@@ -35,11 +35,34 @@
 #include "wchar_headers.h"
 #endif /* _WCHAR_HEADERS_H */
 
+#include "wchar_convert.h"
+
 /****************************************************************************/
 
 size_t
 wcsftime(wchar_t *s, size_t maxsize, const wchar_t *format, const struct tm *timeptr)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	char buffer[128];
+	char *narrow_format;
+	size_t result;
+	size_t i;
+
+	if(maxsize == 0)
+		return(0);
+
+	narrow_format = __wchar_narrow(format,buffer,sizeof(buffer),1);
+	if(narrow_format == NULL)
+		return(0);
+
+	/* Character accesses may alias the destination. Widen backwards to
+	   preserve the bytes that have not yet been read. */
+	result = strftime((char *)s,maxsize,narrow_format,timeptr);
+	for(i = result; i != 0; i--)
+		s[i-1] = ((unsigned char *)s)[i-1];
+	s[result] = L'\0';
+
+	if(narrow_format != buffer)
+		free(narrow_format);
+
+	return(result);
 }
