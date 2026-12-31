@@ -120,7 +120,7 @@ setvbuf(FILE *stream,char *buf,int bufmode,size_t size)
 
 	/* If a certain buffer size is requested but no buffer was provided,
 	   allocate some memory for it. */
-	if(size > 0 && buf == NULL)
+	if(bufmode != IOBF_BUFFER_MODE_NONE && buf == NULL)
 	{
 		/* Allocate a little more memory than necessary. */
 		new_buffer = malloc(size + (__cache_line_size-1));
