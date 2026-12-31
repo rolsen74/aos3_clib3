@@ -75,8 +75,6 @@ getpass(const char *prompt)
 	result = __getpass((STRPTR)prompt);
 	PROFILE_ON();
 
-	SHOWSTRING(result);
-
  out:
 
 	if(__check_abort_enabled)
