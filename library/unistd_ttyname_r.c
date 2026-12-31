@@ -63,6 +63,12 @@ ttyname_r(int file_descriptor,char *name,size_t buflen)
 
 	__fd_lock(fd);
 
+	if(FLAG_IS_SET(fd->fd_Flags,FDF_IS_SOCKET))
+	{
+		result = ENOTTY;
+		goto out;
+	}
+
 	if(FLAG_IS_CLEAR(fd->fd_Flags,FDF_IS_INTERACTIVE))
 	{
 		BPTR file;
