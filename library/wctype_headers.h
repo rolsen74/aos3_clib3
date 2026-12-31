@@ -37,6 +37,35 @@
 /****************************************************************************/
 
 #include <wctype.h>
+#include <ctype.h>
+#include <limits.h>
+
+/****************************************************************************/
+
+/* Classic wide characters retain the native byte values. */
+#define __WCTYPE_IS_BYTE(c) ((unsigned long)(c) <= UCHAR_MAX)
+
+enum
+{
+	__WCTYPE_ALNUM = 1,
+	__WCTYPE_ALPHA,
+	__WCTYPE_BLANK,
+	__WCTYPE_CNTRL,
+	__WCTYPE_DIGIT,
+	__WCTYPE_GRAPH,
+	__WCTYPE_LOWER,
+	__WCTYPE_PRINT,
+	__WCTYPE_PUNCT,
+	__WCTYPE_SPACE,
+	__WCTYPE_UPPER,
+	__WCTYPE_XDIGIT
+};
+
+enum
+{
+	__WCTRANS_TOLOWER = 1,
+	__WCTRANS_TOUPPER
+};
 
 /****************************************************************************/
 
