@@ -369,7 +369,7 @@ __slab_allocate(size_t allocation_size)
 					{
 						assert( new_sn->sn_FreeList.mlh_Head != NULL );
 						assert( new_sn->sn_ChunkSize == chunk_size );
-						assert( new_sn->sn_Count == 0 );
+						assert( new_sn->sn_UseCount == 0 );
 					}
 
 					/* Grab the first free chunk (there has to be one). */
@@ -703,7 +703,7 @@ __slab_free(void * address,size_t allocation_size)
 void
 __slab_init(size_t slab_size)
 {
-	const size_t max_slab_size = (1UL << (NUM_ENTRIES(__slab_data.sd_Slabs)));
+	const size_t max_slab_size = (1UL << (NUM_ENTRIES(__slab_data.sd_Slabs) - 1));
 	size_t size;
 
 	SETDEBUGLEVEL(2);
@@ -717,9 +717,8 @@ __slab_init(size_t slab_size)
 		slab_size = max_slab_size;
 
 	/* If the maximum allocation size to be made from the slab
-	 * is not already a power of 2, round it up. We do not
-	 * support allocations larger than 2^17, and the maximum
-	 * allocation size should be much smaller.
+	 * is not already a power of 2, round it up. The largest chunk size is determined by the
+	 * last entry in the slab table.
 	 *
 	 * Note that the maximum allocation size also defines the
 	 * amount of memory which each slab manages.
@@ -739,7 +738,7 @@ __slab_init(size_t slab_size)
 
 		memset(&__slab_data,0,sizeof(__slab_data));
 
-		assert( size <= slab_size );
+		assert( size >= slab_size );
 
 		/* Start with an empty list of slabs for each chunk size. */
 		for(i = 0 ; i < (int)NUM_ENTRIES(__slab_data.sd_Slabs) ; i++)
