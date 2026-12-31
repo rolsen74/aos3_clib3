@@ -122,6 +122,9 @@ __fgetc_check(FILE * stream)
 		goto out;
 	}
 
+	if(FLAG_IS_CLEAR(file->iob_Flags,IOBF_ORIENTATION))
+		SET_FLAG(file->iob_Flags,IOBF_BYTE_ORIENTED);
+
 	if(__iob_write_buffer_is_valid(file) && __flush_iob_write_buffer(file) < 0)
 		goto out;
 

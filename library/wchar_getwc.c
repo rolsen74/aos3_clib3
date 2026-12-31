@@ -40,6 +40,5 @@
 wint_t
 getwc(FILE *stream)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	return(fgetwc(stream));
 }

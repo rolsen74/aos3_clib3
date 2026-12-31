@@ -37,12 +37,8 @@
 
 /****************************************************************************/
 
-#if defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 199901L)
 size_t
-mbrlen(const char *restrict s, size_t n, mbstate_t *restrict ps)
+mbrlen(const char *s,size_t n,mbstate_t *ps)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	return(mbrtowc(NULL,s,n,ps));
 }
-#endif /* __STDC_VERSION__ && __STDC_VERSION__ >= 199901L */
-

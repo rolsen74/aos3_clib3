@@ -40,6 +40,17 @@
 wint_t
 fgetwc(FILE *stream)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	int byte;
+	int orientation;
+
+	orientation = fwide(stream,1);
+	if(orientation <= 0)
+	{
+		if(orientation < 0)
+			__set_errno(EINVAL);
+		return(WEOF);
+	}
+
+	byte = fgetc(stream);
+	return(btowc(byte));
 }

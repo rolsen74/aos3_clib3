@@ -37,9 +37,38 @@
 
 /****************************************************************************/
 
-wint_t
-fputws(const wchar_t *s, FILE *stream)
+int
+fputws(const wchar_t *s,FILE *stream)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	int result = EOF;
+	int orientation;
+
+	if(s == NULL || stream == NULL)
+	{
+		__set_errno(EFAULT);
+		return(EOF);
+	}
+
+	flockfile(stream);
+
+	orientation = fwide(stream,1);
+	if(orientation <= 0)
+	{
+		if(orientation < 0)
+			__set_errno(EINVAL);
+		goto out;
+	}
+
+	while((*s) != L'\0')
+	{
+		if(fputwc((*s++),stream) == WEOF)
+			goto out;
+	}
+
+	result = 0;
+
+ out:
+
+	funlockfile(stream);
+	return(result);
 }

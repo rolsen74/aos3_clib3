@@ -40,6 +40,8 @@
 wint_t
 btowc(int c)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	if(c < 0 || c > UCHAR_MAX)
+		return(WEOF);
+
+	return((wint_t)c);
 }

@@ -38,8 +38,58 @@
 /****************************************************************************/
 
 wchar_t *
-fgetws(wchar_t *s, int n, FILE *stream)
+fgetws(wchar_t *s,int n,FILE *stream)
 {
-	/* ZZZ unimplemented */
-	return(NULL);
+	wchar_t *result = NULL;
+	int i;
+	int orientation;
+
+	if(s == NULL || stream == NULL)
+	{
+		__set_errno(EFAULT);
+		return(NULL);
+	}
+
+	if(n <= 0)
+	{
+		__set_errno(EINVAL);
+		return(NULL);
+	}
+
+	flockfile(stream);
+
+	orientation = fwide(stream,1);
+	if(orientation <= 0)
+	{
+		if(orientation < 0)
+			__set_errno(EINVAL);
+		goto out;
+	}
+
+	for(i = 0 ; i < n-1 ; i++)
+	{
+		wint_t c = fgetwc(stream);
+
+		if(c == WEOF)
+		{
+			if(i == 0 || ferror(stream))
+				goto out;
+			break;
+		}
+
+		s[i] = (wchar_t)c;
+		if(c == '\n')
+		{
+			i++;
+			break;
+		}
+	}
+
+	s[i] = L'\0';
+	result = s;
+
+ out:
+
+	funlockfile(stream);
+	return(result);
 }

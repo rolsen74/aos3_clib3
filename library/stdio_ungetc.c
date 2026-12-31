@@ -126,6 +126,9 @@ ungetc(int c,FILE *stream)
 		file->iob_BufferPosition--;
 	}
 
+	if(FLAG_IS_CLEAR(file->iob_Flags,IOBF_ORIENTATION))
+		SET_FLAG(file->iob_Flags,IOBF_BYTE_ORIENTED);
+
 	CLEAR_FLAG(file->iob_Flags,IOBF_EOF_REACHED);
 
 	file->iob_Buffer[file->iob_BufferPosition] = (unsigned char)c;

@@ -40,6 +40,38 @@
 wint_t
 fputwc(wchar_t c,FILE *stream)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	struct iob * file = (struct iob *)stream;
+	char byte;
+	int orientation;
+	wint_t result = WEOF;
+
+	if(stream == NULL)
+	{
+		__set_errno(EFAULT);
+		return(WEOF);
+	}
+
+	flockfile(stream);
+
+	orientation = fwide(stream,1);
+	if(orientation <= 0)
+	{
+		if(orientation < 0)
+			__set_errno(EINVAL);
+		goto out;
+	}
+
+	if(wctomb(&byte,c) < 0)
+	{
+		SET_FLAG(file->iob_Flags,IOBF_ERROR);
+		goto out;
+	}
+
+	if(fputc((unsigned char)byte,stream) != EOF)
+		result = (wint_t)c;
+
+ out:
+
+	funlockfile(stream);
+	return(result);
 }

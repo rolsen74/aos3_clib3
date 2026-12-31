@@ -155,6 +155,7 @@ typedef struct
 #define __FILE_WRITABLE		(1<<4)	/* File is writable */
 #define __FILE_IN_USE		(1<<5)	/* File is in use */
 #define __FILE_ERROR		(1<<6)	/* Error detected */
+#define __FILE_BYTE_ORIENTED	(1<<11)	/* Byte stream orientation */
 
 /****************************************************************************/
 
@@ -269,7 +270,7 @@ extern char *tmpnam(char *buf);
  * can be conveniently expressed as a macro!
  */
 #define __getc_unlocked(f) \
-	(((((FILE *)(f))->flags & (__FILE_IN_USE|__FILE_READABLE|__FILE_EOF)) == (__FILE_IN_USE|__FILE_READABLE) && \
+	(((((FILE *)(f))->flags & (__FILE_IN_USE|__FILE_READABLE|__FILE_EOF|__FILE_BYTE_ORIENTED)) == (__FILE_IN_USE|__FILE_READABLE|__FILE_BYTE_ORIENTED) && \
 	 (((FILE *)(f))->flags & __FILE_BUFFER_MASK) != _IONBF && \
 	 ((FILE *)(f))->position < ((FILE *)(f))->num_read_bytes) ? \
 	    ((FILE *)(f))->buffer[((FILE *)(f))->position++] : \
@@ -282,7 +283,7 @@ extern char *tmpnam(char *buf);
  * can be conveniently expressed as a macro!
  */
 #define __putc_unlocked(c,f) \
-	(((((FILE *)(f))->flags & (__FILE_IN_USE|__FILE_WRITABLE)) == (__FILE_IN_USE|__FILE_WRITABLE) && \
+	(((((FILE *)(f))->flags & (__FILE_IN_USE|__FILE_WRITABLE|__FILE_BYTE_ORIENTED)) == (__FILE_IN_USE|__FILE_WRITABLE|__FILE_BYTE_ORIENTED) && \
 	 (((FILE *)(f))->flags & __FILE_BUFFER_MASK) != _IONBF && \
 	 (((FILE *)(f))->num_write_bytes < ((FILE *)(f))->size)) ? \
 	  (((FILE *)(f))->buffer[((FILE *)(f))->num_write_bytes] = (c), \

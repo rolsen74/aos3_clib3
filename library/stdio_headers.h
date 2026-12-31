@@ -215,6 +215,10 @@ typedef int (*file_action_iob_t)(struct iob * iob,struct file_action_message * f
 #define IOBF_PUSHBACK		(1<<10)	/* First buffer byte is synthetic
 										   pushback with no file position. */
 
+#define IOBF_BYTE_ORIENTED	__FILE_BYTE_ORIENTED
+#define IOBF_WIDE_ORIENTED	(1<<12)
+#define IOBF_ORIENTATION	(IOBF_BYTE_ORIENTED | IOBF_WIDE_ORIENTED)
+
 /****************************************************************************/
 
 /* Each file handle is represented by the following structure. Note that this

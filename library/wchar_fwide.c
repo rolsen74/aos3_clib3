@@ -38,8 +38,40 @@
 /****************************************************************************/
 
 int
-fwide(FILE *stream, int orient)
+fwide(FILE *stream,int orient)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	struct iob * file = (struct iob *)stream;
+	int result = 0;
+
+	if(stream == NULL)
+	{
+		__set_errno(EFAULT);
+		return(0);
+	}
+
+	flockfile(stream);
+
+	if(FLAG_IS_CLEAR(file->iob_Flags,IOBF_IN_USE))
+	{
+		__set_errno(EBADF);
+		goto out;
+	}
+
+	if(FLAG_IS_CLEAR(file->iob_Flags,IOBF_ORIENTATION))
+	{
+		if(orient > 0)
+			SET_FLAG(file->iob_Flags,IOBF_WIDE_ORIENTED);
+		else if(orient < 0)
+			SET_FLAG(file->iob_Flags,IOBF_BYTE_ORIENTED);
+	}
+
+	if(FLAG_IS_SET(file->iob_Flags,IOBF_WIDE_ORIENTED))
+		result = 1;
+	else if(FLAG_IS_SET(file->iob_Flags,IOBF_BYTE_ORIENTED))
+		result = -1;
+
+ out:
+
+	funlockfile(stream);
+	return(result);
 }

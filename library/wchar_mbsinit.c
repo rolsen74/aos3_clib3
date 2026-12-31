@@ -40,5 +40,5 @@
 int
 mbsinit(const mbstate_t *ps)
 {
-	return !ps || !*(unsigned *)ps;
+	return(ps == NULL || (*ps) == 0);
 }

@@ -37,28 +37,28 @@
 
 /****************************************************************************/
 
-/* Mostly non-working stub based on bionic */
-
-#if defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 199901L)
 size_t
-mbrtowc(wchar_t *restrict pwc, const char *restrict s, size_t n, mbstate_t *restrict ps)
+mbrtowc(wchar_t *pwc,const char *s,size_t n,mbstate_t *ps)
 {
-	if (s == NULL)
+	unsigned char c;
+
+	if(s == NULL)
 	{
-		s = "";
-		pwc = NULL;
+		if(ps != NULL)
+			(*ps) = 0;
+		return(0);
 	}
 
-	if (n == 0)
-	{
-		if (pwc)
-			*pwc = 0;
-		return 0;
-	}
+	if(n == 0)
+		return((size_t)-2);
 
-	if (pwc)
-		*pwc = *s;
+	c = (unsigned char)(*s);
 
-	return (*s != 0);
+	if(pwc != NULL)
+		(*pwc) = (wchar_t)c;
+
+	if(ps != NULL)
+		(*ps) = 0;
+
+	return(c != 0);
 }
-#endif /* __STDC_VERSION__ && __STDC_VERSION__ >= 199901L */

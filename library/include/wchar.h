@@ -91,6 +91,8 @@ typedef long mbstate_t;
 extern wint_t btowc(int c);
 extern int wctob(wint_t c);
 extern int mbsinit(const mbstate_t *ps);
+extern size_t mbrlen(const char *s, size_t n, mbstate_t *ps);
+extern size_t mbrtowc(wchar_t *pwc, const char *s, size_t n, mbstate_t *ps);
 extern size_t wcrtomb(char *s, wchar_t wc, mbstate_t *ps);
 extern size_t mbsrtowcs(wchar_t *pwcs, const char **src, size_t n, mbstate_t *ps);
 extern size_t wcsrtombs(char *s, const wchar_t **src, size_t n, mbstate_t *ps);
@@ -158,7 +160,7 @@ extern wint_t putwchar(wchar_t c);
 
 /****************************************************************************/
 
-extern wint_t fputws(const wchar_t *s, FILE *stream);
+extern int fputws(const wchar_t *s, FILE *stream);
 
 /****************************************************************************/
 
@@ -185,8 +187,6 @@ extern size_t wcsftime(wchar_t *s, size_t maxsize, const wchar_t *format, const 
 
 #if (defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 199901L)) || defined(__cplusplus)
 
-extern size_t mbrlen(const char *restrict s, size_t n, mbstate_t *restrict ps);
-extern size_t mbrtowc(wchar_t *restrict pwc, const char *restrict s, size_t n, mbstate_t *restrict ps);
 extern int mbsinit(const mbstate_t *ps);
 extern size_t mbsnrtowcs(wchar_t *restrict dst, const char **restrict src, size_t nmc, size_t len, mbstate_t *restrict ps);
 extern size_t mbsrtowcs(wchar_t *restrict dst, const char **restrict src, size_t len, mbstate_t *restrict ps);

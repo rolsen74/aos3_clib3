@@ -40,6 +40,5 @@
 wint_t
 getwchar(void)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	return(fgetwc(stdin));
 }
