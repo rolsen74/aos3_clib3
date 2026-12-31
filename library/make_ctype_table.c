@@ -38,6 +38,7 @@
 
 /****************************************************************************/
 
+#ifndef __C_MACROS__
 #define __CTYPE_CONTROL		0x01
 #define __CTYPE_DIGIT		0x02
 #define __CTYPE_HEX_DIGIT	0x04
@@ -46,10 +47,11 @@
 #define __CTYPE_WHITE_SPACE	0x20
 #define __CTYPE_LOWER_CASE	0x40
 #define __CTYPE_UPPER_CASE	0x80
+#endif
 
 /****************************************************************************/
 
-unsigned char __ctype_table[128];
+static unsigned char generated_ctype_table[128];
 
 /****************************************************************************/
 
@@ -70,21 +72,21 @@ struct { char * name; int flag; } tab[] =
 
 /****************************************************************************/
 
-#define _isalnum(c)		((__ctype_table[c] & (__CTYPE_DIGIT|__CTYPE_LOWER_CASE|__CTYPE_UPPER_CASE)) != 0)
-#define _isalpha(c)		((__ctype_table[c] & (__CTYPE_LOWER_CASE|__CTYPE_UPPER_CASE)) != 0)
-#define _iscntrl(c)		((__ctype_table[c] & __CTYPE_CONTROL) != 0)
-#define _isdigit(c)		((__ctype_table[c] & __CTYPE_DIGIT) != 0)
-#define _isxdigit(c)	((__ctype_table[c] & __CTYPE_HEX_DIGIT) != 0)
-#define _isgraph(c)		((__ctype_table[c] & (__CTYPE_DIGIT|__CTYPE_PUNCTUATION|__CTYPE_LOWER_CASE|__CTYPE_UPPER_CASE)) != 0)
-#define _ispunct(c)		((__ctype_table[c] & __CTYPE_PUNCTUATION) != 0)
-#define _isprint(c)		((__ctype_table[c] & __CTYPE_PRINTABLE) != 0)
-#define _islower(c)		((__ctype_table[c] & __CTYPE_LOWER_CASE) != 0)
-#define _isupper(c)		((__ctype_table[c] & __CTYPE_UPPER_CASE) != 0)
-#define _isspace(c)		((__ctype_table[c] & __CTYPE_WHITE_SPACE) != 0)
+#define _isalnum(c)		((generated_ctype_table[c] & (__CTYPE_DIGIT|__CTYPE_LOWER_CASE|__CTYPE_UPPER_CASE)) != 0)
+#define _isalpha(c)		((generated_ctype_table[c] & (__CTYPE_LOWER_CASE|__CTYPE_UPPER_CASE)) != 0)
+#define _iscntrl(c)		((generated_ctype_table[c] & __CTYPE_CONTROL) != 0)
+#define _isdigit(c)		((generated_ctype_table[c] & __CTYPE_DIGIT) != 0)
+#define _isxdigit(c)	((generated_ctype_table[c] & __CTYPE_HEX_DIGIT) != 0)
+#define _isgraph(c)		((generated_ctype_table[c] & (__CTYPE_DIGIT|__CTYPE_PUNCTUATION|__CTYPE_LOWER_CASE|__CTYPE_UPPER_CASE)) != 0)
+#define _ispunct(c)		((generated_ctype_table[c] & __CTYPE_PUNCTUATION) != 0)
+#define _isprint(c)		((generated_ctype_table[c] & __CTYPE_PRINTABLE) != 0)
+#define _islower(c)		((generated_ctype_table[c] & __CTYPE_LOWER_CASE) != 0)
+#define _isupper(c)		((generated_ctype_table[c] & __CTYPE_UPPER_CASE) != 0)
+#define _isspace(c)		((generated_ctype_table[c] & __CTYPE_WHITE_SPACE) != 0)
 
 /****************************************************************************/
 
-void
+static void
 dump_table(void)
 {
 	int i;
@@ -102,13 +104,13 @@ dump_table(void)
 
 		printf(" */ ");
 
-		if(__ctype_table[i] != 0)
+		if(generated_ctype_table[i] != 0)
 		{
 			int j,k;
 
 			for(j = k = 0 ; tab[j].name != NULL ; j++)
 			{
-				if(__ctype_table[i] & tab[j].flag)
+				if(generated_ctype_table[i] & tab[j].flag)
 				{
 					if(k++ > 0)
 						printf("|");
@@ -139,33 +141,33 @@ main(void)
 	int i,a,b;
 
 	/* Rebuild the contents of the character type table. */
-	memset(__ctype_table,0,sizeof(__ctype_table));
+	memset(generated_ctype_table,0,sizeof(generated_ctype_table));
 
 	for(i = 0 ; i < 128 ; i++)
 	{
 		if(iscntrl(i))
-			__ctype_table[i] |= __CTYPE_CONTROL;
+			generated_ctype_table[i] |= __CTYPE_CONTROL;
 
 		if(isdigit(i))
-			__ctype_table[i] |= __CTYPE_DIGIT;
+			generated_ctype_table[i] |= __CTYPE_DIGIT;
 
 		if(isxdigit(i))
-			__ctype_table[i] |= __CTYPE_HEX_DIGIT;
+			generated_ctype_table[i] |= __CTYPE_HEX_DIGIT;
 
 		if(ispunct(i))
-			__ctype_table[i] |= __CTYPE_PUNCTUATION;
+			generated_ctype_table[i] |= __CTYPE_PUNCTUATION;
 
 		if(isspace(i))
-			__ctype_table[i] |= __CTYPE_WHITE_SPACE;
+			generated_ctype_table[i] |= __CTYPE_WHITE_SPACE;
 
 		if(islower(i))
-			__ctype_table[i] |= __CTYPE_LOWER_CASE;
+			generated_ctype_table[i] |= __CTYPE_LOWER_CASE;
 
 		if(isupper(i))
-			__ctype_table[i] |= __CTYPE_UPPER_CASE;
+			generated_ctype_table[i] |= __CTYPE_UPPER_CASE;
 
 		if(isprint(i))
-			__ctype_table[i] |= __CTYPE_PRINTABLE;
+			generated_ctype_table[i] |= __CTYPE_PRINTABLE;
 	}
 
 	/* Verify that the table contents match the functional
