@@ -64,26 +64,24 @@ swab24:\n\
 #include <sys/types.h>
 #include <stdint.h>
 
-/*
- * Ugh, this is really very, very ineffiecient.
- * (But simple, understandable and safe)
- */
-
 void *swab24(void *from,void *to,ssize_t len)
 {
-uint8_t *src=from,B0,B1,B2,*dst=to;
-int i;
+	const uint8_t *src = from;
+	uint8_t *dst = to;
 
-for(i=0;i<len;i+=3) {
-	B0=src[i];
-	B1=src[i+1];
-	B2=src[i+2];
-	dst[i]=B2;
-	dst[i+1]=B1;
-	dst[i+2]=B0;
-}
+	while(len >= 3)
+	{
+		uint8_t first = src[0];
 
-return(to);
+		dst[0] = src[2];
+		dst[1] = src[1];
+		dst[2] = first;
+		src += 3;
+		dst += 3;
+		len -= 3;
+	}
+
+	return(to);
 }
 
 #endif
