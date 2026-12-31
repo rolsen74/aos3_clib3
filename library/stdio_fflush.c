@@ -69,30 +69,7 @@ fflush(FILE *stream)
 	}
 	else
 	{
-		int failed_iob = -1;
-		int i;
-
-		__stdio_lock();
-
-		/* Flush all streams which still have unwritten data in the buffer. */
-		for(i = 0 ; i < __num_iob ; i++)
-		{
-			if(__iob[i] != NULL &&
-			   FLAG_IS_SET(__iob[i]->iob_Flags,IOBF_IN_USE) &&
-			   FLAG_IS_SET(__iob[i]->iob_Flags,IOBF_WRITE) &&
-			   __iob_write_buffer_is_valid(__iob[i]))
-			{
-				if(__flush_iob_write_buffer(__iob[i]) < 0)
-				{
-					failed_iob = i;
-					break;
-				}
-			}
-		}
-
-		__stdio_unlock();
-
-		if(failed_iob >= 0)
+		if(__flush_all_files(-1) < 0)
 			goto out;
 	}
 
