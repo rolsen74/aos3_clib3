@@ -61,7 +61,11 @@ l1	move.l	4(sp),JB_RETURNADDRESS(a0)	; remember the return address
 
 	move.l	_SysBase,a1
 	btst	#AFB_68881,AttnFlags+1(a1)	; is there an FPU installed?
-	beq.b	l2				; skip the following if not
+	bne.b	save_fp
+	btst	#AFB_FPU40,AttnFlags+1(a1)	; integrated 68040/68060 FPU?
+	beq.b	l2
+
+save_fp:
 
 	fmovem.x fp0-fp7,JB_FP0(a0)		; save all floating point registers
 
@@ -83,7 +87,11 @@ _longjmp:
 
 l3	move.l	_SysBase,a1
 	btst	#AFB_68881,AttnFlags+1(a1)	; is there an FPU installed?
-	beq.b	l4				; skip the following if not
+	bne.b	restore_fp
+	btst	#AFB_FPU40,AttnFlags+1(a1)	; integrated 68040/68060 FPU?
+	beq.b	l4
+
+restore_fp:
 
 	fmovem.x JB_FP0(a0),fp0-fp7
 
