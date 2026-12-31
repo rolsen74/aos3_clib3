@@ -32,15 +32,13 @@
  */
 
 #ifndef _WCTYPE_HEADERS_H
-#include <wctype.h>
+#include "wctype_headers.h"
 #endif /* _WCTYPE_HEADERS_H */
-
-#include <ctype.h>
 
 /****************************************************************************/
 
 int
 iswupper(wint_t c)
 {
-	return isupper(c);
+	return(__WCTYPE_IS_BYTE(c) && (isupper)((int)c));
 }
