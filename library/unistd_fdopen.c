@@ -77,6 +77,12 @@ fdopen(int file_descriptor, const char * type)
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
+	if(__get_file_descriptor(file_descriptor) == NULL)
+	{
+		__set_errno(EBADF);
+		goto out;
+	}
+
 	slot_number = __find_vacant_iob_entry();
 	if(slot_number < 0)
 	{
@@ -89,10 +95,6 @@ fdopen(int file_descriptor, const char * type)
 		slot_number = __find_vacant_iob_entry();
 		assert( slot_number >= 0 );
 	}
-
-	assert( file_descriptor >= 0 && file_descriptor < __num_fd );
-	assert( __fd[file_descriptor] != NULL );
-	assert( FLAG_IS_SET(__fd[file_descriptor]->fd_Flags,FDF_IN_USE) );
 
 	if(__open_iob(NULL, type, file_descriptor, slot_number) < 0)
 	{
