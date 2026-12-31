@@ -69,7 +69,7 @@ open_libraries(struct Library * sys_base)
 	BOOL success = FALSE;
 	int os_version;
 
-	SysBase = sys_base;
+	SysBase = (void *)sys_base;
 
 	#if defined(__amigaos4__)
 	{
@@ -84,7 +84,7 @@ open_libraries(struct Library * sys_base)
 		os_version = __minimum_os_lib_version;
 
 	/* Open the minimum required libraries. */
-	DOSBase = (struct Library *)OpenLibrary("dos.library",os_version);
+	DOSBase = (void *)OpenLibrary("dos.library",os_version);
 	if(DOSBase == NULL)
 		goto out;
 
@@ -141,7 +141,7 @@ close_libraries(VOID)
 
 	if(DOSBase != NULL)
 	{
-		CloseLibrary(DOSBase);
+		CloseLibrary((struct Library *)DOSBase);
 		DOSBase = NULL;
 	}
 }
@@ -155,19 +155,19 @@ __lib_exit(VOID)
 
 	if(lib_init_successful)
 	{
-		/* Enable exit() again. */
-		__exit_blocked = FALSE;
-
 		/* If one of the destructors drops into exit(), either directly
 		   or through a failed assert() call, processing will resume with
 		   the next following destructor. */
 		(void)setjmp(__exit_jmp_buf);
+		__exit_blocked = FALSE;
 
 		/* Go through the destructor list */
 		_fini();
 
+		__exit_blocked = TRUE;
 		close_libraries();
 
+		__lib_startup = FALSE;
 		lib_init_successful = FALSE;
 	}
 
@@ -179,9 +179,10 @@ __lib_exit(VOID)
 BOOL
 __lib_init(struct Library * sys_base)
 {
-	int result = FALSE;
-
 	ENTER();
+
+	if(lib_init_successful || sys_base == NULL)
+		goto out;
 
 	/* Make sure that no requesters and such pop up if anything
 	   goes wrong during initialization. */
@@ -191,7 +192,7 @@ __lib_init(struct Library * sys_base)
 	if(CANNOT open_libraries(sys_base))
 		goto out;
 
-	/* This plants the return buffer for _exit(). */
+	/* Install the return buffer before allowing constructors to exit. */
 	if(setjmp(__exit_jmp_buf) != 0)
 	{
 		SHOWMSG("invoking the destructors");
@@ -207,26 +208,29 @@ __lib_init(struct Library * sys_base)
 		goto out;
 	}
 
+	__exit_blocked = FALSE;
+
 	SHOWMSG("now invoking the constructors");
 
 	/* Go through the constructor list */
 	_init();
 
-	/* Disable exit() and its kin. */
-	__exit_blocked = TRUE;
-
 	/* Remember this so that __lib_exit() will know what to do. */
 	lib_init_successful = TRUE;
 
-	result = TRUE;
-
  out:
 
-	if(NOT lib_init_successful)
-		close_libraries();
+	/* No live return buffer remains after this function returns. */
+	__exit_blocked = TRUE;
 
-	RETURN(result);
-	return(result);
+	if(NOT lib_init_successful)
+	{
+		close_libraries();
+		__lib_startup = FALSE;
+	}
+
+	RETURN(lib_init_successful);
+	return(lib_init_successful);
 }
 
 /****************************************************************************/
