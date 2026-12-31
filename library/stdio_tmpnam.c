@@ -52,6 +52,7 @@ tmpnam(char *buf)
 	char * result = NULL; /* ZZZ compiler claims that this assignment is unnecessary. */
 	BPTR lock;
 	int i;
+	unsigned long attempts;
 
 	ENTER();
 
@@ -62,14 +63,15 @@ tmpnam(char *buf)
 	if(buf == NULL)
 		buf = local_buffer;
 
-	while(TRUE)
+	for(attempts = 0 ; attempts < TMP_MAX ; attempts++)
 	{
 		if(__check_abort_enabled)
 			__check_abort();
 
+		Forbid();
 		c = counter;
-
 		counter = (counter + 1) % TMP_MAX;
+		Permit();
 
 		/* Build another temporary file name, which begins with the
 		   letters 'tmp' followed by an octal number. */
@@ -116,6 +118,9 @@ tmpnam(char *buf)
 		UnLock(lock);
 		PROFILE_ON();
 	}
+
+	if(attempts == TMP_MAX)
+		__set_errno(EEXIST);
 
 	SHOWSTRING(result);
 
