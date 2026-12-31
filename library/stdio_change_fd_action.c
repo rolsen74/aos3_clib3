@@ -49,6 +49,12 @@ __change_fd_action(
 	if(old_action_ptr != NULL)
 		(*old_action_ptr) = NULL;
 
+	if(new_action == NULL)
+	{
+		__set_errno(EINVAL);
+		return(result);
+	}
+
 	__stdio_lock();
 
 	fd = __get_file_descriptor(file_descriptor);
