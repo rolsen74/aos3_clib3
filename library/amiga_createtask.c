@@ -37,6 +37,7 @@
 #include <exec/memory.h>
 #include <exec/tasks.h>
 
+#include <limits.h>
 #include <string.h>
 
 /****************************************************************************/
@@ -82,6 +83,7 @@
 #define ME_STACK	1
 
 #define NUM_MEM_ENTRIES	2
+#define MIN_STACK_SIZE	256UL
 
 /****************************************************************************/
 
@@ -119,18 +121,22 @@ CreateTask(CONST_STRPTR name,LONG pri,CONST APTR init_pc,ULONG stack_size)
 
 	assert( name != NULL && (-128 <= pri && pri <= 127) && init_pc != NULL && stack_size > 0 );
 
-	if(name == NULL || pri < -128 || pri > 127 || init_pc == NULL || stack_size == 0)
+	if(name == NULL || pri < -128 || pri > 127 || init_pc == NULL ||
+	   stack_size == 0 || stack_size > ULONG_MAX - MEM_BLOCKMASK)
 	{
 		SHOWMSG("invalid parameters");
 		goto out;
 	}
 
-	/* round the stack up to longwords... */
+	/* Leave room for the initial task state and align the stack. */
+	if(stack_size < MIN_STACK_SIZE)
+		stack_size = MIN_STACK_SIZE;
+
 	stack_size = (stack_size + 3UL) & ~3UL;
 
 	/*
 	 * This will allocate two chunks of memory: task of PUBLIC
-	 * and stack of PRIVATE
+	 * and a stack from any memory
 	 */
 	memset(&fake_mem_list,0,sizeof(fake_mem_list));
 
@@ -149,7 +155,7 @@ CreateTask(CONST_STRPTR name,LONG pri,CONST APTR init_pc,ULONG stack_size)
 
 		/* Note: if AllocEntry() fails, the entire allocation is
 		 *       released before the function returns with bit #31
-		 *       set and the number of the slot that failed being
+		 *       set and the allocation requirements being
 		 *       returned. Thus, the return value is not a valid
 		 *       address that would need to be freed.
 		 */
