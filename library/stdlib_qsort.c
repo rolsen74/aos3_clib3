@@ -78,13 +78,21 @@
 
 /******************************************************************/
 
-/* For an 68030 and beyond the alignment does not matter and you can skip the
-   second half of the test (everything beyond the 'nbytes >= sizeof(long)'). */
+/* The 68020 and later support unaligned word accesses. */
 #if defined(M68020)
 #define IS_WORD_ALIGNED(a,b) (1)
 #else
 #define IS_WORD_ALIGNED(a,b) (((((unsigned long)(a)) | ((unsigned long)(b))) & 1) == 0)
 #endif /* M68020 */
+
+/* Swap words without imposing an effective type on the caller's objects. */
+#if defined(__GNUC__) && defined(M68020)
+typedef unsigned long swap_word __attribute__((__may_alias__, __aligned__(1)));
+#elif defined(__GNUC__)
+typedef unsigned long swap_word __attribute__((__may_alias__));
+#else
+typedef unsigned long swap_word;
+#endif
 
 /******************************************************************/
 
@@ -99,9 +107,9 @@ swap(char * a, char * b, size_t nbytes)
 	/* This is an attempt to use 'long' sized swapping, if possible. */
 	if(nbytes >= sizeof(long) && IS_WORD_ALIGNED(a,b))
 	{
-		long *_a = (long *)a;
-		long *_b = (long *)b;
-		long _temp;
+		swap_word *_a = (swap_word *)a;
+		swap_word *_b = (swap_word *)b;
+		swap_word _temp;
 
 		do
 		{
@@ -151,8 +159,6 @@ qsort(void * base, size_t count, size_t size, int (*comp)(const void * element1,
 	SHOWVALUE(size);
 	SHOWPOINTER(comp);
 
-	assert( (int)count >= 0 && (int)size >= 0 );
-
 	if(count > 1 && size > 0)
 	{
 		char *stack[32 * 2], **sp;	/* stack and stack pointer */
@@ -177,14 +183,20 @@ qsort(void * base, size_t count, size_t size, int (*comp)(const void * element1,
 		/* set up (char *) base_pointer pointer */
 		base_pointer = (char *)base;
 
-		/* init threshold */
-		threshold = THRESHOLD * size; /* ZZZ problematic if (THRESHOLD * size) > 0xffffffff */
+		/* Pointer differences between elements must fit in ptrdiff_t. */
+		if(count > (size_t)INT_MAX / size)
+		{
+			__set_errno(EOVERFLOW);
+			goto out;
+		}
+
+		threshold = (count < THRESHOLD ? count : THRESHOLD) * size;
 
 		/* init stack pointer */
 		sp = stack;
 
 		/* pointer past end of array */
-		limit = base_pointer + count * size; /* ZZZ problematic if (count * size) > 0xffffffff or (base_pointer + count * size) > 0xffffffff */
+		limit = base_pointer + count * size;
 
 		/* repeat until break... */
 		while(TRUE)
