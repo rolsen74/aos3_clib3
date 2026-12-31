@@ -40,7 +40,6 @@
 char *
 setlocale(int category, const char *locale)
 {
-	DECLARE_LOCALEBASE();
 	char * result = NULL;
 
 	ENTER();
@@ -64,7 +63,9 @@ setlocale(int category, const char *locale)
 
 	if(locale != NULL)
 	{
+		DECLARE_LOCALEBASE();
 		struct Locale * loc = NULL;
+		size_t locale_length = strlen(locale);
 
 		/* We have to keep the locale name for later reference.
 		 * On the Amiga this will be a path and file name so it
@@ -73,7 +74,7 @@ setlocale(int category, const char *locale)
 		 *
 		 * ZZZ change this to dynamic allocation of the locale name.
 		 */
-		if(strlen(locale) >= MAX_LOCALE_NAME_LEN)
+		if(locale_length >= MAX_LOCALE_NAME_LEN)
 		{
 			SHOWMSG("locale name is too long");
 
@@ -111,6 +112,12 @@ setlocale(int category, const char *locale)
 			}
 		}
 
+		if(LocaleBase == NULL && locale[0] != '\0' && strcmp(locale,"C") != SAME)
+		{
+			__set_errno(ENOENT);
+			goto out;
+		}
+
 		if(category == LC_ALL)
 		{
 			int i;
@@ -128,7 +135,7 @@ setlocale(int category, const char *locale)
 			for(i = 0 ; i < NUM_LOCALES ; i++)
 			{
 				__locale_table[i] = loc;
-				strcpy(__locale_name_table[i],locale);
+				memmove(__locale_name_table[i],locale,locale_length+1);
 			}
 		}
 		else
@@ -147,7 +154,7 @@ setlocale(int category, const char *locale)
 			SHOWMSG("reinitializing the locale");
 
 			__locale_table[category] = loc;
-			strcpy(__locale_name_table[category],locale);
+			memmove(__locale_name_table[category],locale,locale_length+1);
 		}
 	}
 
