@@ -41,6 +41,8 @@
 #include "stdlib_constructor.h"
 #endif /* _STDLIB_CONSTRUCTOR_H */
 
+#include <limits.h>
+
 /****************************************************************************/
 
 static struct DateStamp start_time;
@@ -68,6 +70,7 @@ clock(void)
 	LONG minutes_now,ticks_now;
 	LONG minutes_start,ticks_start;
 	clock_t result;
+	const ULONG ticks_per_minute = 60 * TICKS_PER_SECOND;
 
 	ENTER();
 
@@ -93,7 +96,7 @@ clock(void)
 	while(ticks_now < 0)
 	{
 		/* Borrow a minute from the current time. */
-		ticks_now += 60 * TICKS_PER_SECOND;
+		ticks_now += ticks_per_minute;
 
 		minutes_now--;
 	}
@@ -102,10 +105,12 @@ clock(void)
 	minutes_now -= minutes_start;
 
 	/* Check if any time has passed at all, then return the difference. */
-	if(minutes_now >= 0)
-		result = (clock_t)(minutes_now * 60 * TICKS_PER_SECOND + ticks_now);
-	else
+	if(minutes_now < 0)
 		result = (clock_t)0;
+	else if ((ULONG)minutes_now > (ULONG_MAX - (ULONG)ticks_now) / ticks_per_minute)
+		result = (clock_t)-1;
+	else
+		result = (ULONG)minutes_now * ticks_per_minute + (ULONG)ticks_now;
 
 	RETURN(result);
 	return(result);
