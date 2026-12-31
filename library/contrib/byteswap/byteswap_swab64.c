@@ -73,26 +73,25 @@ swab64:\n\
 
 void *swab64(void *from,void *to,ssize_t len)
 {
-int i;
-struct {
-	uint32_t	u32[2];
-} *u64in=from,*u64out=to;
-uint32_t tmp1,tmp2;
+	const uint8_t *src = from;
+	uint8_t *dst = to;
+	int i;
 
-for(i=0;i<(len>>3);i++) {
-	tmp1=u64in[i].u32[0];
-	tmp2=u64in[i].u32[1];
-	u64out[i].u32[0]=((tmp2&0xff)<<24)|
-		((tmp2&0xff00)<<8)|
-		((tmp2&0xff0000)>>8)|
-		((tmp2&0xff000000)>>24);
-	u64out[i].u32[1]=((tmp1&0xff)<<24)|
-		((tmp1&0xff00)<<8)|
-		((tmp1&0xff0000)>>8)|
-		((tmp1&0xff000000)>>24);
-}
+	while(len >= 8)
+	{
+		for(i = 0; i < 4; i++)
+		{
+			uint8_t first = src[i];
 
-return(to);
+			dst[i] = src[7 - i];
+			dst[7 - i] = first;
+		}
+		src += 8;
+		dst += 8;
+		len -= 8;
+	}
+
+	return(to);
 }
 
 #endif
