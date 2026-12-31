@@ -58,7 +58,6 @@ snprintf(char *s, size_t size, const char *format, ...)
 	SHOWSTRING(format);
 
 	assert( size == 0 || s != NULL );
-	assert( (int)size >= 0);
 
 	if(__check_abort_enabled)
 		__check_abort();
