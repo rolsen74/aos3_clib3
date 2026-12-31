@@ -107,7 +107,6 @@ extern const unsigned char __ctype_table[];
 #define islower(c)	((__ctype_table[(c) & 255] & __CTYPE_LOWER_CASE) != 0)
 #define isupper(c)	((__ctype_table[(c) & 255] & __CTYPE_UPPER_CASE) != 0)
 #define isspace(c)	((__ctype_table[(c) & 255] & __CTYPE_WHITE_SPACE) != 0)
-#define isblank(c)	((c) == ' ' || (c) == '\t')
 
 /****************************************************************************/
 
