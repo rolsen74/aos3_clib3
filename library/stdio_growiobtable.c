@@ -51,7 +51,15 @@ __grow_iob_table(int max_iob)
 	int result = ERROR;
 
 	if(max_iob == 0)
+	{
+		if(__num_iob > INT_MAX - granularity)
+		{
+			__set_errno(ENOMEM);
+			goto out;
+		}
+
 		new_num_iob = __num_iob + granularity;
+	}
 	else
 		new_num_iob = max_iob;
 
@@ -59,6 +67,12 @@ __grow_iob_table(int max_iob)
 	{
 		struct iob ** new_iob;
 		int i;
+
+		if((size_t)new_num_iob > (size_t)-1 / sizeof(*new_iob))
+		{
+			__set_errno(ENOMEM);
+			goto out;
+		}
 
 		new_iob = malloc(sizeof(*new_iob) * new_num_iob);
 		if(new_iob == NULL)
