@@ -93,18 +93,25 @@ swab32:\n\
 
 void *swab32(void *from,void *to,ssize_t len)
 {
-int i;
-uint32_t *u32in=from,*u32out=to,tmp;
+	const uint8_t *src = from;
+	uint8_t *dst = to;
+	int i;
 
-for(i=0;i<(len>>2);i++) {
-	tmp=u32in[i];
-	u32out[i]=((tmp&0xff)<<24)|
-		((tmp&0xff00)<<8)|
-		((tmp&0xff0000)>>8)|
-		((tmp&0xff000000)>>24);
-}
+	while(len >= 4)
+	{
+		for(i = 0; i < 2; i++)
+		{
+			uint8_t first = src[i];
 
-return(to);
+			dst[i] = src[3 - i];
+			dst[3 - i] = first;
+		}
+		src += 4;
+		dst += 4;
+		len -= 4;
+	}
+
+	return(to);
 }
 
 #endif
