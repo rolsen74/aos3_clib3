@@ -48,40 +48,17 @@
 
 /****************************************************************************/
 
-#if defined(__cplusplus) && defined(__GNUC__)
-#warning C99 header used in C++.
-#endif /* __GNUC__ */
-
-/****************************************************************************/
-
-#if !defined(__STDC_VERSION__) || (__STDC_VERSION__ < 199901L)
-#warning C99 header file used by non-C99 compliant compiler.
-#endif /* !__STDC_VERSION__ || __STDC_VERSION__ < 199901L */
-
-/****************************************************************************/
-
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
-/****************************************************************************/
-
+#ifndef __cplusplus
+#if !defined(__STDC_VERSION__) || (__STDC_VERSION__ < 202311L)
 #define bool _Bool
-
-/****************************************************************************/
-
 #define false	0
 #define true	1
+#endif /* before C23 */
+#endif /* __cplusplus */
 
 /****************************************************************************/
 
 #define __bool_true_false_are_defined 1
-
-/****************************************************************************/
-
-#ifdef __cplusplus
-}
-#endif /* __cplusplus */
 
 /****************************************************************************/
 
