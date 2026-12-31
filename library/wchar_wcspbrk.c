@@ -40,6 +40,6 @@
 wchar_t *
 wcspbrk(const wchar_t *s, const wchar_t *set)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	s += wcscspn(s,set);
+	return(*s != L'\0' ? (wchar_t *)s : NULL);
 }
