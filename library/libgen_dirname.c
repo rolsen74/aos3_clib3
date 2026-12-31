@@ -66,38 +66,24 @@ dirname(const char *path)
 
 	if(path != NULL && path[0] != '\0')
 	{
-		/* Strip all trailing slashes. */
-		len = strlen(path);
-		while(len > 1 && path[len-1] == '/')
-			len--;
+		size_t end = strlen(path);
 
-		/* Is there anything left? */
-		if(len > 0)
+		/* Strip trailing slashes while retaining the root. */
+		while(end > 1 && path[end-1] == '/')
+			end--;
+
+		/* Find the separator before the final component. */
+		while(end > 0 && path[end-1] != '/')
+			end--;
+
+		/* If there is a separator, strip any repeated slashes. */
+		if(end > 0)
 		{
-			size_t i;
+			while(end > 1 && path[end-1] == '/')
+				end--;
 
-			for(i = len-1 ;  ; i--)
-			{
-				if(path[i] == '/')
-				{
-					/* Return everything up to, but not including
-					   the last slash in the path. That's usually
-					   the directory name. */
-					str = path;
-					len = i;
-
-					/* If that produces an empty string, it means
-					   that the entire string consists of slash
-					   characters. We'll return only the first. */
-					if(i == 0)
-						len++;
-
-					break;
-				}
-
-				if(i == 0)
-					break;
-			}
+			str = path;
+			len = end;
 		}
 	}
 
@@ -107,7 +93,7 @@ dirname(const char *path)
 	if(len >= sizeof(new_path))
 		len = sizeof(new_path)-1;
 
-	memcpy(new_path,str,len);
+	memmove(new_path,str,len);
 	new_path[len] = '\0';
 
 	result = new_path;
