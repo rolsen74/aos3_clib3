@@ -38,7 +38,7 @@
 /****************************************************************************/
 
 int
-tcflow(int file_descriptor,int UNUSED action)
+tcflow(int file_descriptor,int action)
 {
 	int result = ERROR;
 	struct fd *fd;
@@ -59,8 +59,17 @@ tcflow(int file_descriptor,int UNUSED action)
 
 	__fd_lock(fd);
 
-	/* XXX TODO */
-	result = OK;
+	if(action != TCOOFF && action != TCOON && action != TCIOFF && action != TCION)
+	{
+		__set_errno(EINVAL);
+		goto out;
+	}
+
+	if(__get_termios(fd) == NULL)
+		goto out;
+
+	/* Flow control is not implemented for AmigaDOS consoles. */
+	__set_errno(ENOSYS);
 
  out:
 
