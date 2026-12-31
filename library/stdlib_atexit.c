@@ -49,10 +49,17 @@
 
 /****************************************************************************/
 
+#if defined(__THREAD_SAFE)
+#include "stdlib_constructor.h"
+#endif /* __THREAD_SAFE */
+
+/****************************************************************************/
+
 struct ExitTrapNode
 {
 	struct MinNode	etn_MinNode;
 	void			(*etn_Function)(void);
+	BOOL			 etn_Allocated;
 };
 
 /****************************************************************************/
@@ -83,11 +90,12 @@ atexit(void (*function)(void))
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
+	#if defined(__THREAD_SAFE)
+	Forbid();
+	#endif /* __THREAD_SAFE */
+
 	if(atexit_blocked)
-	{
-		__set_errno(EACCES);
-		goto out;
-	}
+		goto blocked;
 
 	/* We always have room for 32 exit trap functions. */
 	if(num_exit_nodes_used < NUM_ENTRIES(exit_node_table))
@@ -99,12 +107,29 @@ atexit(void (*function)(void))
 		/* More than 32 exit trap functions are called
 		 * for. Let's make room for another one.
 		 */
+		#if defined(__THREAD_SAFE)
+		Permit();
+		#endif /* __THREAD_SAFE */
+
 		etn = malloc(sizeof(*etn));
 		if(etn == NULL)
 		{
 			__set_errno(ENOMEM);
 			goto out;
 		}
+		etn->etn_Allocated = TRUE;
+
+		#if defined(__THREAD_SAFE)
+		{
+			Forbid();
+			if(atexit_blocked)
+			{
+				Permit();
+				free(etn);
+				goto denied;
+			}
+		}
+		#endif /* __THREAD_SAFE */
 	}
 
 	etn->etn_Function = function;
@@ -114,7 +139,19 @@ atexit(void (*function)(void))
 
 	AddHead((struct List *)&exit_trap_list,(struct Node *)etn);
 
+	#if defined(__THREAD_SAFE)
+	Permit();
+	#endif /* __THREAD_SAFE */
+
 	result = OK;
+	goto out;
+
+ blocked:
+	#if defined(__THREAD_SAFE)
+	Permit();
+ denied:
+	#endif /* __THREAD_SAFE */
+	__set_errno(EACCES);
 
  out:
 
@@ -126,19 +163,65 @@ atexit(void (*function)(void))
 void
 __exit_trap_trigger(void)
 {
+	/* Unlink before invoking so nested exit() calls can continue the list.
+	 * Registrations made by a callback go ahead of those still pending.
+	 */
+	for(;;)
+	{
+		struct ExitTrapNode * etn = NULL;
+		void (*function)(void);
+
+		#if defined(__THREAD_SAFE)
+		Forbid();
+		#endif /* __THREAD_SAFE */
+
+		if(exit_trap_list.mlh_Head != NULL)
+			etn = (struct ExitTrapNode *)RemHead((struct List *)&exit_trap_list);
+
+		if(etn == NULL)
+			atexit_blocked = TRUE;
+
+		#if defined(__THREAD_SAFE)
+		Permit();
+		#endif /* __THREAD_SAFE */
+
+		if(etn == NULL)
+			break;
+
+		function = etn->etn_Function;
+		if(etn->etn_Allocated)
+			free(etn);
+
+		(*function)();
+	}
+}
+
+/****************************************************************************/
+
+#if defined(__THREAD_SAFE)
+
+/* Reset registrations on each open, ahead of the other initializers. */
+CONSTRUCTOR(stdlib_atexit_init,10)
+{
+	atexit_blocked = FALSE;
+	CONSTRUCTOR_SUCCEED();
+}
+
+/* Library close discards pending callbacks before the allocator closes. */
+DESTRUCTOR(stdlib_atexit_exit,0)
+{
 	struct ExitTrapNode * etn;
 
-	/* Disallow further additions to the atexit() list. */
 	atexit_blocked = TRUE;
-
-	/* Remove the trap entries one at a time and process them.
-	 * Should one of the routines drop into exit(), processing
-	 * will continue with the next entry until eventually all
-	 * list items have been taken care of.
-	 */
 	if(exit_trap_list.mlh_Head != NULL)
 	{
 		while((etn = (struct ExitTrapNode *)RemHead((struct List *)&exit_trap_list)) != NULL)
-			(*etn->etn_Function)();
+		{
+			if(etn->etn_Allocated)
+				free(etn);
+		}
 	}
+	num_exit_nodes_used = 0;
 }
+
+#endif /* __THREAD_SAFE */
