@@ -59,23 +59,6 @@
  #ifndef __NOGLOBALIFACE__
   extern struct SkeletonIFace *ISkeleton;
  #endif /* __NOGLOBALIFACE__ */
-#else /* __amigaos4__ */
- #ifndef CLIB_SKELETON_PROTOS_H
-  #include <clib/skeleton_protos.h>
- #endif /* CLIB_SKELETON_PROTOS_H */
- #if defined(__GNUC__)
-  #ifndef __PPC__
-   #include <inline/skeleton.h>
-  #else
-   #include <ppcinline/skeleton.h>
-  #endif /* __PPC__ */
- #elif defined(__VBCC__)
-  #ifndef __PPC__
-   #include <inline/skeleton_protos.h>
-  #endif /* __PPC__ */
- #else
-  #include <pragmas/skeleton_pragmas.h>
- #endif /* __GNUC__ */
 #endif /* __amigaos4__ */
 
 /****************************************************************************/
