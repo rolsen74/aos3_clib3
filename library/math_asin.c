@@ -231,13 +231,16 @@ asin(double x)
 {
 	double result;
 
+	if(isnan(x))
+		return(x);
+
 	if(-1.0 <= x && x <= 1.0)
 	{
 		result = __asin(x);
 	}
 	else
 	{
-		result = 0;
+		result = nan(NULL);
 		__set_errno(EDOM);
 	}
 
