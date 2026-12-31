@@ -46,6 +46,10 @@
 #include <proto/commodities.h>
 #include <clib/alib_protos.h>
 
+#ifdef __amigaos4__
+#include <dos/obsolete.h>
+#endif /* __amigaos4__ */
+
 /****************************************************************************/
 
 #include "debug.h"
@@ -78,23 +82,25 @@ ArgArrayInit(LONG argc, CONST_STRPTR * argv)
 		if(argc == 1)
 			goto out; /* skip command name */
 
-		CXLIB_argarray = (const unsigned char **)AllocVec(sizeof(char *) * argc,MEMORY_TYPE|MEMF_CLEAR);
-		if(CXLIB_argarray == NULL)
+		result = AllocVec(sizeof(*result) * argc,MEMORY_TYPE|MEMF_CLEAR);
+		if(result == NULL)
 			goto out;
 
 		for(i = 1 ; i < argc ; i++)
-			CXLIB_argarray[i-1] = (unsigned char *)argv[i];
+			result[i-1] = (STRPTR)argv[i];
 
-		result = (STRPTR *)CXLIB_argarray;
+		CXLIB_argarray = (const unsigned char **)result;
 	}
 	else if (IconBase != NULL)
 	{
-		struct WBStartup * msg;
+		struct WBStartup * msg = (struct WBStartup *)argv;
+		struct WBArg * tool = &msg->sm_ArgList[0];
+		BPTR old_dir;
 
-		/* run from WB */
-		msg = (struct WBStartup *)argv;
-
-		CXLIB_disko = GetDiskObject(msg->sm_ArgList[0].wa_Name);
+		/* Resolve the icon name relative to the Workbench tool's lock. */
+		old_dir = CurrentDir(tool->wa_Lock);
+		CXLIB_disko = GetDiskObject(tool->wa_Name);
+		CurrentDir(old_dir);
 		if(CXLIB_disko == NULL)
 			goto out;
 
