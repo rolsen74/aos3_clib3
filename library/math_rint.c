@@ -61,7 +61,35 @@
 double
 rint(double x)
 {
-	return floor ( x+0.5 );
+#if defined(M68881_FLOATING_POINT_SUPPORT)
+	double result;
+	ULONG word;
+
+	GET_HIGH_WORD(word,x);
+	if((word & 0x7fffffffU) >= 0x43300000U &&
+	   (word & 0x7fffffffU) < 0x7ff00000U)
+		return x;	/* Already integral. */
+
+	__asm __volatile ("fint%.x %1,%0" : "=f" (result) : "f" (x));
+	if(result == 0.0)
+		SET_HIGH_WORD(result,word & 0x80000000U);
+	return result;
+#else
+	ULONG hi,lo;
+	double magnitude,integral,fraction;
+
+	EXTRACT_WORDS(hi,lo,x);
+	if((hi & 0x7fffffffU) >= 0x7ff00000U || ((hi & 0x7fffffffU) | lo) == 0)
+		return x;
+
+	magnitude = fabs(x);
+	integral = trunc(magnitude);
+	fraction = magnitude - integral;
+	if(fraction > 0.5 || (fraction == 0.5 && fmod(integral,2.0) != 0.0))
+		integral += 1.0;
+
+	return copysign(integral,x);
+#endif
 }
 
 /****************************************************************************/
