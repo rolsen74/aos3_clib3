@@ -56,19 +56,28 @@
 int
 ilogbf(float x)
 {
-	LONG hx,ix;
+	ULONG word;
+	int exponent;
 
-	GET_FLOAT_WORD(hx,x);
-	hx &= 0x7fffffff;
-	if(hx<0x00800000) {
-	    if(hx==0) 
-		return - INT_MAX;	/* ilogb(0) = 0x80000001 */
-	    else			/* subnormal x */
-	        for (ix = -126,hx<<=8; hx>0; hx<<=1) ix -=1;
-	    return ix;
+	GET_FLOAT_WORD(word,x);
+	word &= 0x7fffffffU;
+	if(word == 0)
+	{
+		__set_errno(EDOM);
+		return(FP_ILOGB0);
 	}
-	else if (hx<0x7f800000) return (hx>>23)-127;
-	else return INT_MAX;
+	if(word >= 0x7f800000U)
+	{
+		__set_errno(EDOM);
+		return(word == 0x7f800000U ? INT_MAX : FP_ILOGBNAN);
+	}
+	if(word >= 0x00800000U)
+		return((int)(word >> 23) - 127);
+
+	exponent = -149;
+	while((word >>= 1) != 0)
+		exponent++;
+	return(exponent);
 }
 
 /****************************************************************************/
