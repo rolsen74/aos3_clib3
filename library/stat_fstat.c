@@ -79,10 +79,6 @@ fstat(int file_descriptor, struct stat * buffer)
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
-	assert( file_descriptor >= 0 && file_descriptor < __num_fd );
-	assert( __fd[file_descriptor] != NULL );
-	assert( FLAG_IS_SET(__fd[file_descriptor]->fd_Flags,FDF_IN_USE) );
-
 	fd = __get_file_descriptor(file_descriptor);
 	if(fd == NULL)
 	{
