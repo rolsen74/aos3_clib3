@@ -79,7 +79,7 @@ lockf(int file_descriptor,int function,off_t size)
 			if(fcntl(file_descriptor,F_GETLK,&l) == -1)
 				goto out;
 
-			if(l.l_pid == getpid() || l.l_type == F_UNLCK)
+			if(l.l_type == F_UNLCK || l.l_pid == getpid())
 			{
 				result = 0;
 				goto out;
