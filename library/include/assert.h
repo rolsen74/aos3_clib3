@@ -49,36 +49,7 @@ extern "C" {
 
 /****************************************************************************/
 
-#ifndef assert
-
-/****************************************************************************/
-
-#ifndef NDEBUG
-
-/****************************************************************************/
-
 extern void __assertion_failure(const char *file_name,int line_number,const char * expression);
-
-/****************************************************************************/
-
-#define assert(expression) \
-	((void)((expression) ? 0 : (__assertion_failure(__FILE__,__LINE__,#expression),0)))
-
-#else
-
-/****************************************************************************/
-
-#define assert(expression) ((void)0)
-
-/****************************************************************************/
-
-#endif /* NDEBUG */
-
-/****************************************************************************/
-
-#endif /* assert */
-
-/****************************************************************************/
 
 #ifdef __cplusplus
 }
@@ -87,3 +58,15 @@ extern void __assertion_failure(const char *file_name,int line_number,const char
 /****************************************************************************/
 
 #endif /* _ASSERT_H */
+
+/****************************************************************************/
+
+/* The current value of NDEBUG applies each time this header is included. */
+#undef assert
+
+#ifdef NDEBUG
+#define assert(expression) ((void)0)
+#else
+#define assert(expression) \
+	((void)((expression) ? 0 : (__assertion_failure(__FILE__,__LINE__,#expression),0)))
+#endif /* NDEBUG */

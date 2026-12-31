@@ -59,7 +59,10 @@
 /****************************************************************************/
 
 #include <locale.h>
+/* The debug header can supply a private assertion handler. */
+#ifndef assert
 #include <assert.h>
+#endif
 #include <limits.h>
 #include <ctype.h>
 
