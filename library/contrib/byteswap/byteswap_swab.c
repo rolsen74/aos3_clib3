@@ -53,15 +53,21 @@ swab:\n\
 
 void *swab(void *from,void *to,ssize_t len)
 {
-int i;
-uint16_t u16,*u16in=from,*u16out=to;
+	const uint8_t *src = from;
+	uint8_t *dst = to;
 
-for(i=0;i<(len>>1);i++) {
-	u16=u16in[i];
-	u16out[i]=u16>>8|u16<<8;
-}
+	while(len >= 2)
+	{
+		uint8_t first = src[0];
 
-return(u16out);
+		dst[0] = src[1];
+		dst[1] = first;
+		src += 2;
+		dst += 2;
+		len -= 2;
+	}
+
+	return(to);
 }
 
 #endif
