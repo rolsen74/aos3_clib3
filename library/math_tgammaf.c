@@ -56,11 +56,30 @@ tgammaf(float x)
 	int gamma_sign;
 	float y;
 
-	y = __lgammaf(x,&gamma_sign);
-	if (gamma_sign < 0)
-		y = -y;
+	if(isnan(x))
+		return x;
+	if(isinf(x))
+	{
+		if(!signbit(x))
+			return x;
+		__set_errno(EDOM);
+		return nanf(NULL);
+	}
+	if(fpclassify(x) == FP_ZERO)
+	{
+		__set_errno(ERANGE);
+		return copysignf(__inff(),x);
+	}
+	if(x < 0.0f && x == truncf(x))
+	{
+		__set_errno(EDOM);
+		return nanf(NULL);
+	}
 
-	return y;
+	y = expf(__lgammaf(x,&gamma_sign));
+	if(isinf(y) || fpclassify(y) == FP_ZERO)
+		__set_errno(ERANGE);
+	return gamma_sign < 0 ? -y : y;
 }
 
 /****************************************************************************/
