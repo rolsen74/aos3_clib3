@@ -40,6 +40,5 @@
 wint_t
 putwchar(wchar_t c)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	return(fputwc(c,stdout));
 }
