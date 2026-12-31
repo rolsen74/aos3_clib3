@@ -66,7 +66,7 @@ tcsendbreak(int file_descriptor,int duration)
 	__stdio_lock();
 
 	fd = __get_file_descriptor(file_descriptor);
-	if(fd == NULL || FLAG_IS_CLEAR(fd->fd_Flags,FDF_TERMIOS))
+	if(fd == NULL)
 	{
 		__set_errno(EBADF);
 		goto out;
@@ -74,9 +74,9 @@ tcsendbreak(int file_descriptor,int duration)
 
 	__fd_lock(fd);
 
-	assert( fd->fd_Aux != NULL );
-
-	tios = fd->fd_Aux;
+	tios = __get_termios(fd);
+	if(tios == NULL)
+		goto out;
 
 	switch(tios->type)
 	{
