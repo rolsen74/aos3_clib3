@@ -58,10 +58,6 @@ fchmod(int file_descriptor, mode_t mode)
 	SHOWVALUE(file_descriptor);
 	SHOWVALUE(mode);
 
-	assert( file_descriptor >= 0 && file_descriptor < __num_fd );
-	assert( __fd[file_descriptor] != NULL );
-	assert( FLAG_IS_SET(__fd[file_descriptor]->fd_Flags,FDF_IN_USE) );
-
 	if(__check_abort_enabled)
 		__check_abort();
 
@@ -165,18 +161,21 @@ fchmod(int file_descriptor, mode_t mode)
 		goto out;
 	}
 
+	/* An explicit mode supersedes the default applied on close. */
+	CLEAR_FLAG(fd->fd_Flags,FDF_CREATED);
+
 	result = OK;
 
  out:
-
-	__fd_unlock(fd);
-
-	__stdio_unlock();
 
 	if(current_dir_changed)
 		CurrentDir(old_current_dir);
 
 	UnLock(parent_dir);
+
+	__fd_unlock(fd);
+
+	__stdio_unlock();
 
 	RETURN(result);
 	return(result);
