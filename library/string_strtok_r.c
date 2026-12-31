@@ -47,7 +47,7 @@ char *
 strtok_r(char *str, const char *separator_set,char ** state_ptr)
 {
 	char * result = NULL;
-	char * last;
+	char * end;
 	size_t size;
 
 	assert( separator_set != NULL && state_ptr != NULL );
@@ -62,51 +62,29 @@ strtok_r(char *str, const char *separator_set,char ** state_ptr)
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
-	last = (*state_ptr);
-
-	/* Did we get called before? Restart at the last valid position. */
 	if(str == NULL)
-	{
-		str = last;
+		str = (*state_ptr);
 
-		/* However, we may have hit the end of the
-		   string already. */
-		if(str == NULL)
-			goto out;
+	if(str == NULL)
+		goto out;
+
+	str += strspn(str,separator_set);
+	if((*str) == '\0')
+	{
+		(*state_ptr) = NULL;
+		goto out;
 	}
 
-	last = NULL;
+	size = strcspn(str,separator_set);
+	end = &str[size];
 
-	/* Skip the characters which count as
-	   separators. */
-	str += strspn(str, separator_set);
-	if((*str) == '\0')
-		goto out;
+	if((*end) != '\0')
+		(*end++) = '\0';
 
-	/* Count the number of characters which aren't
-	   separators. */
-	size = strcspn(str, separator_set);
-	if(size == 0)
-		goto out;
-
-	/* This is where the search can resume later. */
-	last = &str[size];
-
-	/* If we didn't hit the end of the string already,
-	   skip the separator. */
-	if((*last) != '\0')
-		last++;
-
-	/* This is the token we found; make sure that
-	   it looks like a valid string. */
-	str[size] = '\0';
-
+	(*state_ptr) = end;
 	result = str;
 
  out:
-
-	if(state_ptr != NULL)
-		(*state_ptr) = last;
 
 	return(result);
 }
