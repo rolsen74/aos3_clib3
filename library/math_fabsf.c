@@ -75,7 +75,7 @@ asm(
 	"\n"
 	"\tmovel\ta6,sp@-\n"
 	"\tmovel\t" A4(_MathIeeeSingBasBase) ",a6\n"
-	"\tmoveml\tsp@(8),d0/d1\n"
+	"\tmovel\tsp@(8),d0\n"
 	"\tjsr\t\ta6@(-54:W)\n"
 	"\tmovel\tsp@+,a6\n"
 	"\trts\n"
