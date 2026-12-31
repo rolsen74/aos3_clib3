@@ -38,8 +38,33 @@
 /****************************************************************************/
 
 wchar_t *
-wcstok(wchar_t *str, const wchar_t *set)
+wcstok(wchar_t *str, const wchar_t *set, wchar_t **context)
 {
-	/* ZZZ unimplemented */
-	return(NULL);
+	wchar_t *token;
+
+	if(str == NULL)
+		str = *context;
+	if(str == NULL)
+		return(NULL);
+
+	str += wcsspn(str,set);
+	if(*str == L'\0')
+	{
+		*context = NULL;
+		return(NULL);
+	}
+
+	token = str;
+	str += wcscspn(str,set);
+	if(*str != L'\0')
+	{
+		*str = L'\0';
+		*context = str + 1;
+	}
+	else
+	{
+		*context = NULL;
+	}
+
+	return(token);
 }

@@ -38,7 +38,7 @@
 /****************************************************************************/
 
 int
-swprintf(wchar_t *s, const wchar_t *format, ...)
+swprintf(wchar_t *s, size_t maxlen, const wchar_t *format, ...)
 {
 	/* ZZZ unimplemented */
 	return(0);

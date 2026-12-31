@@ -40,7 +40,7 @@
 /* Implementation based on musl */
 
 wchar_t *
-wmemset(wchar_t *ptr, int val, size_t len)
+wmemset(wchar_t *ptr, wchar_t val, size_t len)
 {
 	wchar_t *ret = ptr;
 	while (len--) *ptr++ = val;
