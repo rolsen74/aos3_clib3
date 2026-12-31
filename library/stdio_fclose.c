@@ -55,6 +55,7 @@ fclose(FILE *stream)
 	struct iob * file = (struct iob *)stream;
 	struct file_action_message fam;
 	int result = OK;
+	int error = OK;
 
 	ENTER();
 
@@ -95,7 +96,10 @@ fclose(FILE *stream)
 
 	/* Push back any buffered data to the stream. */
 	if(__iob_write_buffer_is_valid(file) && __flush_iob_write_buffer(file) < 0)
+	{
 		result = EOF;
+		error = __get_errno();
+	}
 
 	/* Make sure that the stream is closed. */
 	SHOWMSG("calling the action function");
@@ -108,7 +112,7 @@ fclose(FILE *stream)
 	{
 		result = EOF;
 
-		__set_errno(fam.fam_Error);
+		error = fam.fam_Error;
 	}
 
 	/* Now that the file is closed and we are in fact
@@ -147,6 +151,9 @@ fclose(FILE *stream)
 	#endif /* __THREAD_SAFE */
 
 	memset(file,0,sizeof(*file));
+
+	if(result == EOF)
+		__set_errno(error);
 
  out:
 
