@@ -46,7 +46,7 @@
 
 /****************************************************************************/
 
-#if defined(FLOATING_POINT_SUPPORT) && defined(PPC_FLOATING_POINT_SUPPORT)
+#if defined(FLOATING_POINT_SUPPORT)
 
 /****************************************************************************/
 
@@ -66,7 +66,7 @@ double __kernel_cos(double x, double y)
 
 	GET_HIGH_WORD(ix,x);
 	ix &= 0x7fffffff;			/* ix = |x|'s high word*/
-	if(ix<0x3e400000) {			/* if x < 2**27 */
+	if(ix<0x3e400000) {			/* if x < 2**-27 */
 	    if(((int)x)==0) return one;		/* generate inexact */
 	}
 	z  = x*x;
@@ -87,4 +87,4 @@ double __kernel_cos(double x, double y)
 
 /****************************************************************************/
 
-#endif /* FLOATING_POINT_SUPPORT && PPC_FLOATING_POINT_SUPPORT */
+#endif /* FLOATING_POINT_SUPPORT */

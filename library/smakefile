@@ -616,7 +616,9 @@ LIB_MATH_OBJS = \
 	math_init_exit.mo \
 	math_isfinite.mo \
 	math_isunordered.mo \
+	math_kernel_cos.mo \
 	math_kernel_cosf.mo \
+	math_kernel_sin.mo \
 	math_kernel_sinf.mo \
 	math_kernel_tanf.mo \
 	math_ldexp.mo \
