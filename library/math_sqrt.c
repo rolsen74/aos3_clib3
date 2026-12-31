@@ -245,15 +245,16 @@ sqrt(double x)
 {
 	double result;
 
-	if(x >= 0.0)
+	if(isnan(x) || fpclassify(x) == FP_ZERO)
+		return x;
+
+	if(x < 0.0)
 	{
-		result = __sqrt(x);
-	}
-	else
-	{
-		result = 0;
 		__set_errno(EDOM);
+		return nan(NULL);
 	}
+
+	result = __sqrt(x);
 
 	return(result);
 }
