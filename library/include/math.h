@@ -62,7 +62,11 @@ extern double __huge_val;
 
 /****************************************************************************/
 
-#define	HUGE_VAL ((const double)__huge_val)
+#if defined(__GNUC__) && (__GNUC__ >= 3)
+#define HUGE_VAL (__builtin_huge_val())
+#else
+#define HUGE_VAL ((const double)__huge_val)
+#endif
 
 /****************************************************************************/
 
@@ -128,7 +132,12 @@ extern float __huge_val_float;
 
 /****************************************************************************/
 
-#define	HUGE_VALF ((const float)__huge_val_float)
+#if defined(__GNUC__) && (__GNUC__ >= 3)
+#define HUGE_VALF (__builtin_huge_valf())
+#define HUGE_VALL (__builtin_huge_vall())
+#else
+#define HUGE_VALF ((const float)__huge_val_float)
+#endif
 
 /****************************************************************************/
 
