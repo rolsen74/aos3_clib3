@@ -46,7 +46,7 @@
 int
 __open_iob(const char *filename, const char *mode, int file_descriptor, int slot_number)
 {
-	struct SignalSemaphore * lock;
+	struct SignalSemaphore * lock = NULL;
 	ULONG file_flags;
 	int result = ERROR;
 	int open_mode;
@@ -71,21 +71,6 @@ __open_iob(const char *filename, const char *mode, int file_descriptor, int slot
 	file = __iob[slot_number];
 
 	assert( FLAG_IS_CLEAR(file->iob_Flags,IOBF_IN_USE) );
-
-	/* Figure out if the file descriptor provided is any use. */
-	if(file_descriptor >= 0)
-	{
-		assert( file_descriptor < __num_fd );
-		assert( __fd[file_descriptor] != NULL );
-		assert( FLAG_IS_SET(__fd[file_descriptor]->fd_Flags,FDF_IN_USE) );
-
-		fd = __get_file_descriptor(file_descriptor);
-		if(fd == NULL)
-		{
-			__set_errno(EBADF);
-			goto out;
-		}
-	}
 
 	/* The first character selects the access mode: read, write or append. */
 	switch(mode[0])
@@ -130,6 +115,32 @@ __open_iob(const char *filename, const char *mode, int file_descriptor, int slot
 		SET_FLAG(open_mode,O_RDWR);
 	}
 
+	/* Figure out the buffered file access mode from the access field. */
+	file_flags = IOBF_IN_USE | IOBF_NO_NUL;
+
+	if((open_mode & O_ACCMODE) != O_WRONLY)
+		SET_FLAG(file_flags,IOBF_READ);
+
+	if((open_mode & O_ACCMODE) != O_RDONLY)
+		SET_FLAG(file_flags,IOBF_WRITE);
+
+	if(filename == NULL)
+	{
+		fd = __get_file_descriptor(file_descriptor);
+		if(fd == NULL)
+		{
+			__set_errno(EBADF);
+			goto out;
+		}
+
+		if((FLAG_IS_SET(file_flags,IOBF_READ) && FLAG_IS_CLEAR(fd->fd_Flags,FDF_READ)) ||
+		   (FLAG_IS_SET(file_flags,IOBF_WRITE) && FLAG_IS_CLEAR(fd->fd_Flags,FDF_WRITE)))
+		{
+			__set_errno(EINVAL);
+			goto out;
+		}
+	}
+
 	SHOWMSG("allocating file buffer");
 
 	/* Allocate a little more memory than necessary. */
@@ -143,12 +154,21 @@ __open_iob(const char *filename, const char *mode, int file_descriptor, int slot
 	}
 
 	/* Align the buffer start address to a cache line boundary. */
-	aligned_buffer = (char *)((ULONG)(buffer + (__cache_line_size-1)) & ~(__cache_line_size-1));
+	aligned_buffer = (STRPTR)((ULONG)(buffer + (__cache_line_size-1)) & ~(__cache_line_size-1));
 
-	if(file_descriptor < 0)
+	#if defined(__THREAD_SAFE)
 	{
-		assert( filename != NULL );
+		lock = __create_semaphore();
+		if(lock == NULL)
+		{
+			__set_errno(ENOMEM);
+			goto out;
+		}
+	}
+	#endif /* __THREAD_SAFE */
 
+	if(fd == NULL)
+	{
 		file_descriptor = open(filename,open_mode);
 		if(file_descriptor < 0)
 		{
@@ -156,37 +176,12 @@ __open_iob(const char *filename, const char *mode, int file_descriptor, int slot
 			goto out;
 		}
 	}
-	else
+	else if(FLAG_IS_SET(open_mode,O_APPEND))
 	{
-		/* Update the append flag. */
-		if(FLAG_IS_SET(open_mode,O_APPEND))
-			SET_FLAG(fd->fd_Flags,FDF_APPEND);
-		else
-			CLEAR_FLAG(fd->fd_Flags,FDF_APPEND);
+		__fd_lock(fd);
+		SET_FLAG(fd->fd_Flags,FDF_APPEND);
+		__fd_unlock(fd);
 	}
-
-	#if defined(__THREAD_SAFE)
-	{
-		/* Allocate memory for an arbitration mechanism, then
-		   initialize it. */
-		lock = __create_semaphore();
-		if(lock == NULL)
-			goto out;
-	}
-	#else
-	{
-		lock = NULL;
-	}
-	#endif /* __THREAD_SAFE */
-
-	/* Figure out the buffered file access mode by looking at the open mode. */
-	file_flags = IOBF_IN_USE | IOBF_NO_NUL;
-
-	if(FLAG_IS_SET(open_mode,O_RDONLY) || FLAG_IS_SET(open_mode,O_RDWR))
-		SET_FLAG(file_flags,IOBF_READ);
-
-	if(FLAG_IS_SET(open_mode,O_WRONLY) || FLAG_IS_SET(open_mode,O_RDWR))
-		SET_FLAG(file_flags,IOBF_WRITE);
 
 	__initialize_iob(file,__iob_hook_entry,
 		buffer,
@@ -197,10 +192,15 @@ __open_iob(const char *filename, const char *mode, int file_descriptor, int slot
 		lock);
 
 	buffer = NULL;
+	lock = NULL;
 
 	result = OK;
 
  out:
+
+	#if defined(__THREAD_SAFE)
+		__delete_semaphore(lock);
+	#endif /* __THREAD_SAFE */
 
 	if(buffer != NULL)
 		free(buffer);
