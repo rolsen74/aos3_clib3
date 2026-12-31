@@ -35,11 +35,45 @@
 #include "wchar_headers.h"
 #endif /* _WCHAR_HEADERS_H */
 
+#include "locale_headers.h"
+#include "wchar_convert.h"
+
 /****************************************************************************/
 
 size_t
 wcsxfrm(wchar_t *dest, const wchar_t *src, size_t len)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	char buffer[128];
+	char *narrow;
+	size_t result = (size_t)-1;
+	size_t i;
+
+	__locale_lock();
+
+	if(__locale_table[LC_COLLATE] == NULL)
+	{
+		result = wcslen(src);
+		if(result < len)
+			wmemcpy(dest,src,result+1);
+	}
+	else
+	{
+		narrow = __wchar_narrow(src,buffer,sizeof(buffer),1);
+		if(narrow != NULL)
+		{
+			/* The key contains native bytes. Widen backwards in place. */
+			result = strxfrm((char *)dest,narrow,len);
+			if(result < len)
+			{
+				for(i = result; i != 0; i--)
+					dest[i-1] = ((unsigned char *)dest)[i-1];
+				dest[result] = L'\0';
+			}
+			if(narrow != buffer)
+				free(narrow);
+		}
+	}
+
+	__locale_unlock();
+	return(result);
 }
