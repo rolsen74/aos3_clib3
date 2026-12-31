@@ -51,21 +51,35 @@ set_console_termios(struct fd *fd,struct termios *new_tios)
 		goto out;
 
 	if(old_tios->type != TIOST_CONSOLE)
+	{
+		__set_errno(ENOTTY);
 		goto out;
+	}
 
 	file = __resolve_fd_file(fd);
 	if(file == ZERO)
+	{
+		__set_errno(EBADF);
 		goto out;
+	}
 
 	if(FLAG_IS_CLEAR(new_tios->c_lflag,ICANON))
 	{
-		SetMode(file,DOSTRUE); /* Set Raw = Non-Canonical mode. */
+		if(CANNOT SetMode(file,DOSTRUE)) /* Set Raw = Non-Canonical mode. */
+		{
+			__set_errno(__translate_io_error_to_errno(IoErr()));
+			goto out;
+		}
 
 		SET_FLAG(fd->fd_Flags,FDF_NON_BLOCKING);
 	}
 	else
 	{
-		SetMode(file,DOSFALSE); /* Set Cooked = Canonical mode. */
+		if(CANNOT SetMode(file,DOSFALSE)) /* Set Cooked = Canonical mode. */
+		{
+			__set_errno(__translate_io_error_to_errno(IoErr()));
+			goto out;
+		}
 
 		CLEAR_FLAG(fd->fd_Flags,FDF_NON_BLOCKING);
 	}
@@ -109,6 +123,12 @@ tcsetattr(int file_descriptor,int how,struct termios *tios)
 
 	__fd_lock(fd);
 
+	if(how != TCSANOW && how != TCSADRAIN && how != TCSAFLUSH)
+	{
+		__set_errno(EINVAL);
+		goto out;
+	}
+
 	/* The following is in case the termios structure was manually constructed. (it should have been zero:ed in that case)  */
 	if(tios->type == TIOST_INVALID)
 	{
@@ -146,10 +166,7 @@ tcsetattr(int file_descriptor,int how,struct termios *tios)
 		}
 
 		if(set_console_termios(fd,tios) != OK)
-		{
-			__set_errno(EIO);
 			goto out;
-		}
 	}
 	else
 	{
