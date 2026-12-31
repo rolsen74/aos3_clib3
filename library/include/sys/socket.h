@@ -51,9 +51,9 @@
 #include <stddef.h>
 #endif /* _STDDEF_H */
 
-#ifndef _SYS_UIO_H_
+#ifndef _SYS_UIO_H
 #include <sys/uio.h>
-#endif /* _SYS_UIO_H_ */
+#endif /* _SYS_UIO_H */
 
 #ifndef _SYS_TIME_H
 #include <sys/time.h>
@@ -222,7 +222,7 @@ struct sockproto
 #define	PF_CNT			AF_CNT
 #define	PF_SIP			AF_SIP
 #define	PF_IPX			AF_IPX			/* same format as AF_NS */
-#define PF_RTIP			pseudo_AF_FTIP	/* same format as AF_INET */
+#define PF_RTIP			pseudo_AF_RTIP	/* same format as AF_INET */
 #define PF_PIP			pseudo_AF_PIP
 
 #define	PF_MAX			AF_MAX
@@ -296,14 +296,27 @@ struct cmsghdr
 /* given pointer to struct cmsghdr, return pointer to data */
 #define	CMSG_DATA(cmsg)		((unsigned char *)((cmsg) + 1))
 
-/* given pointer to struct cmsghdr, return pointer to next cmsghdr */
-#define	CMSG_NXTHDR(mhdr, cmsg)	\
-	(((void *)(cmsg) + (cmsg)->cmsg_len + sizeof(struct cmsghdr) > \
-	    (mhdr)->msg_control + (mhdr)->msg_controllen) ? \
-	    (struct cmsghdr *)NULL : \
-	    (struct cmsghdr *)((void *)(cmsg) + ALIGN((cmsg)->cmsg_len)))
+/* bsdsocket.library aligns control message lengths to a longword. */
+#define __CLIB2_CMSG_ALIGN(len) \
+	(((len) + sizeof(long) - 1) & ~(sizeof(long) - 1))
 
-#define	CMSG_FIRSTHDR(mhdr)	((struct cmsghdr *)(mhdr)->msg_control)
+#define __CLIB2_CMSG_REMAINING(mhdr, cmsg) \
+	((mhdr)->msg_controllen - (size_t)((unsigned char *)(cmsg) - \
+	                                  (unsigned char *)(mhdr)->msg_control))
+
+/* given pointer to struct cmsghdr, return pointer to next cmsghdr */
+#define CMSG_NXTHDR(mhdr, cmsg) \
+	((__CLIB2_CMSG_REMAINING((mhdr), (cmsg)) < sizeof(struct cmsghdr) || \
+	    (cmsg)->cmsg_len < sizeof(struct cmsghdr) || \
+	    (cmsg)->cmsg_len > __CLIB2_CMSG_REMAINING((mhdr), (cmsg)) - sizeof(struct cmsghdr) || \
+	    __CLIB2_CMSG_ALIGN((cmsg)->cmsg_len) > \
+	        __CLIB2_CMSG_REMAINING((mhdr), (cmsg)) - sizeof(struct cmsghdr)) ? \
+	    (struct cmsghdr *)NULL : \
+	    (struct cmsghdr *)((unsigned char *)(cmsg) + __CLIB2_CMSG_ALIGN((cmsg)->cmsg_len)))
+
+#define CMSG_FIRSTHDR(mhdr) \
+	((mhdr)->msg_controllen < sizeof(struct cmsghdr) ? \
+	    (struct cmsghdr *)NULL : (struct cmsghdr *)(mhdr)->msg_control)
 
 /* "Socket"-level control message types: */
 #define	SCM_RIGHTS	0x01		/* access rights (array of LONG) */
