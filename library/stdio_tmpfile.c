@@ -50,6 +50,7 @@ tmpfile(void)
 	char * temp_file_name;
 	FILE * result = NULL;
 	struct iob * file;
+	int fd;
 
 	ENTER();
 
@@ -79,16 +80,24 @@ tmpfile(void)
 		goto out;
 	}
 
-	/* Find a new temporary file name. */
-	tmpnam(temp_file_name);
+	/* Ask open() to reject an existing file without truncating it. */
+	if(tmpnam(temp_file_name) == NULL)
+		goto out;
 
 	SHOWSTRING(temp_file_name);
 
-	/* Open that file; we're going to need it in a minute. */
-	file = (struct iob *)fopen(temp_file_name,"w+");
+	fd = open(temp_file_name,O_RDWR | O_CREAT | O_EXCL,0600);
+	if(fd < 0)
+		goto out;
+
+	file = (struct iob *)fdopen(fd,"w+");
 	if(file == NULL)
 	{
-		SHOWMSG("file didn't open");
+		int error = errno;
+
+		close(fd);
+		DeleteFile(temp_file_name);
+		__set_errno(error);
 		goto out;
 	}
 
