@@ -216,7 +216,7 @@ extern "C" {
 #define	SCNdFAST32		"d"
 #define	SCNdFAST64		"lld"
 
-#define	SCNdPTR			"d"
+#define	SCNdPTR			"ld"
 
 /* "Integer" */
 #define	SCNi8			"hhi"
@@ -234,7 +234,7 @@ extern "C" {
 #define	SCNiFAST32		"i"
 #define	SCNiFAST64		"lli"
 
-#define	SCNiPTR			"i"
+#define	SCNiPTR			"li"
 
 /* "Unsigned" */
 #define	SCNu8			"hhu"
@@ -252,7 +252,7 @@ extern "C" {
 #define	SCNuFAST32		"u"
 #define	SCNuFAST64		"llu"
 
-#define	SCNuPTR			"u"
+#define	SCNuPTR			"lu"
 
 /* "Hexadecimal" */
 #define	SCNx8			"hhx"
@@ -270,7 +270,7 @@ extern "C" {
 #define	SCNxFAST32		"x"
 #define	SCNxFAST64		"llx"
 
-#define	SCNxPTR			"x"
+#define	SCNxPTR			"lx"
 
 /* "Octal" */
 #define	SCNo8			"hho"
@@ -288,7 +288,7 @@ extern "C" {
 #define	SCNoFAST32		"o"
 #define	SCNoFAST64		"llo"
 
-#define	SCNoPTR			"o"
+#define	SCNoPTR			"lo"
 
 #if defined(__GNUC__) || (defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 199901L))
 #define	SCNdMAX			"lld"
