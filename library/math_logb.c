@@ -50,83 +50,26 @@
 
 /****************************************************************************/
 
-#if defined(IEEE_FLOATING_POINT_SUPPORT) || defined(M68881_FLOATING_POINT_SUPPORT)
-
-/****************************************************************************/
-
-INLINE STATIC const double
-__logb(double x)
-{
-	double result;
-
-	result = log(x) / log((double)FLT_RADIX);
-
-	return(result);
-}
-
-#endif /* IEEE_FLOATING_POINT_SUPPORT || M68881_FLOATING_POINT_SUPPORT */
-
-/****************************************************************************/
-
-#if defined(PPC_FLOATING_POINT_SUPPORT)
-
-INLINE STATIC double
-__logb(double x)
-{
-	unsigned int lx,ix;
-
-	EXTRACT_WORDS(ix,lx,x);
-
-	ix &= 0x7fffffff;	/* high |x| */
-	if((ix|lx)==0)
-		return -1.0/fabs(x);
-
-	if(ix>=0x7ff00000)
-		return x*x;
-
-	if((ix>>=20)==0)	/* IEEE 754 logb */
-		return -1022.0;
-	else
-		return (double) (ix-1023);
-}
-
-#endif /* PPC_FLOATING_POINT_SUPPORT */
-
-/****************************************************************************/
-
 double
 logb(double x)
 {
-	double result;
+	ULONG high, low;
 
-	if(x == 0.0)
+	EXTRACT_WORDS(high,low,x);
+	high &= 0x7fffffffU;
+	if((high | low) == 0)
+		return -__inf();
+	if(high >= 0x7ff00000U)
 	{
-		result = -__inf();
-		goto out;
+		if(((high & 0x000fffffU) | low) != 0)
+			return x;
+		return __inf();
 	}
 
-	if(isnan(x))
-	{
-		result = x;
-		goto out;
-	}
-
-	if(isinf(x))
-	{
-		if(x < 0)
-			result = (-x);
-		else
-			result = x;
-
-		goto out;
-	}
-
-	result = __logb(x);
-
- out:
-
-	return(result);
+	return (double)ilogb(x);
 }
+
+/****************************************************************************/
 
 /****************************************************************************/
 
