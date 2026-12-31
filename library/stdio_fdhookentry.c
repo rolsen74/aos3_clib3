@@ -137,19 +137,23 @@ __fd_hook_entry(
 				/* Make sure that if we get a value of -1 out of Seek()
 				   to check whether this was an error or a numeric
 				   overflow. */
+				SetIoErr(OK);
 				position = Seek(file,0,OFFSET_END);
-				if(position != SEEK_ERROR || IoErr() == OK)
-					fd->fd_Position = Seek(file,0,OFFSET_CURRENT);
-
-				PROFILE_ON();
-
-				if(position == SEEK_ERROR)
+				if(position == SEEK_ERROR && IoErr() != OK)
 				{
-					D(("seek to end of file failed; ioerr=%ld",IoErr()));
-
 					fam->fam_Error = __translate_io_error_to_errno(IoErr());
+					PROFILE_ON();
 					goto out;
 				}
+
+				SetIoErr(OK);
+				position = Seek(file,0,OFFSET_CURRENT);
+				if(position == SEEK_ERROR && IoErr() != OK)
+					CLEAR_FLAG(fd->fd_Flags,FDF_CACHE_POSITION);
+				else
+					fd->fd_Position = (ULONG)position;
+
+				PROFILE_ON();
 			}
 
 			D(("write %ld bytes to position %ld from 0x%08lx",fam->fam_Size,Seek(file,0,OFFSET_CURRENT),fam->fam_Data));
@@ -393,6 +397,7 @@ __fd_hook_entry(
 				LONG position;
 
 				PROFILE_OFF();
+				SetIoErr(OK);
 				position = Seek(file,0,OFFSET_CURRENT);
 				PROFILE_ON();
 
@@ -416,7 +421,7 @@ __fd_hook_entry(
 			{
 				case OFFSET_CURRENT:
 
-					new_position += fam->fam_Offset;
+					new_position = (off_t)((ULONG)current_position + (ULONG)fam->fam_Offset);
 					break;
 
 				case OFFSET_BEGINNING:
@@ -428,7 +433,7 @@ __fd_hook_entry(
 
 					if(__safe_examine_file_handle(file,fib))
 					{
-						new_position = fib->fib_Size + fam->fam_Offset;
+						new_position = (off_t)((ULONG)fib->fib_Size + (ULONG)fam->fam_Offset);
 
 						fib_is_valid = TRUE;
 					}
@@ -436,11 +441,12 @@ __fd_hook_entry(
 					break;
 			}
 
-			if(new_position != current_position)
+			if(new_position != current_position || (new_mode == OFFSET_END && NOT fib_is_valid))
 			{
 				LONG position;
 
 				PROFILE_OFF();
+				SetIoErr(OK);
 				position = Seek(file,fam->fam_Offset,new_mode);
 				PROFILE_ON();
 
@@ -459,7 +465,9 @@ __fd_hook_entry(
 						   the new file position. First, we need to find out if the file
 						   is really shorter than required. If not, then it must have
 						   been a different error. */
-						if((NOT fib_is_valid && CANNOT __safe_examine_file_handle(file,fib)) || (new_position <= (off_t)fib->fib_Size))
+						if((new_mode == OFFSET_END && NOT fib_is_valid) ||
+						   (NOT fib_is_valid && CANNOT __safe_examine_file_handle(file,fib)) ||
+						   (new_position <= (off_t)fib->fib_Size))
 							goto out;
 
 						/* Now try to make that file larger. */
@@ -476,9 +484,28 @@ __fd_hook_entry(
 					#endif /* UNIX_PATH_SEMANTICS */
 				}
 
-				fd->fd_Position = new_position;
+				if(new_mode == OFFSET_END && NOT fib_is_valid)
+				{
+					/* Seek returns the old position, so query the new one. */
+					PROFILE_OFF();
+					SetIoErr(OK);
+					position = Seek(file,0,OFFSET_CURRENT);
+					PROFILE_ON();
+
+					if(position == SEEK_ERROR && IoErr() != OK)
+					{
+						fam->fam_Error = __translate_io_error_to_errno(IoErr());
+						CLEAR_FLAG(fd->fd_Flags,FDF_CACHE_POSITION);
+						goto out;
+					}
+
+					new_position = (off_t)position;
+				}
+
+				fd->fd_Position = (ULONG)new_position;
 			}
 
+			fam->fam_Error = OK;
 			result = new_position;
 
 			break;
