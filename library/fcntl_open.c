@@ -184,17 +184,15 @@ open(const char *path_name, int open_flag, ... /* mode_t mode */ )
 	}
 	else if (Strnicmp(path_name,"NIL:",4) != SAME && FLAG_IS_SET(open_flag,O_CREAT))
 	{
-		if(FLAG_IS_SET(open_flag,O_EXCL))
+		open_mode = MODE_READWRITE;
+
+		PROFILE_OFF();
+		lock = Lock((STRPTR)path_name,SHARED_LOCK);
+		PROFILE_ON();
+
+		if(lock != ZERO)
 		{
-			LONG error;
-
-			SHOWMSG("checking if the file to create already exists");
-
-			PROFILE_OFF();
-			lock = Lock((STRPTR)path_name,SHARED_LOCK);
-			PROFILE_ON();
-
-			if(lock != ZERO)
+			if(FLAG_IS_SET(open_flag,O_EXCL))
 			{
 				SHOWMSG("the file already exists");
 
@@ -202,37 +200,7 @@ open(const char *path_name, int open_flag, ... /* mode_t mode */ )
 				goto out;
 			}
 
-			error = IoErr();
-
-			if(error == ERROR_OBJECT_WRONG_TYPE)
-			{
-				SHOWMSG("there's something not a directory on the path");
-
-				__set_errno(ENOTDIR);
-				goto out;
-			}
-			else if (error != ERROR_OBJECT_NOT_FOUND && error != ERROR_ACTION_NOT_KNOWN)
-			{
-				SHOWMSG("error accessing the object");
-
-				__set_errno(__translate_io_error_to_errno(IoErr()));
-				goto out;
-			}
-
-			SHOWMSG("the object does not already exist");
-		}
-
-		open_mode = MODE_READWRITE;
-
-		if(FLAG_IS_SET(open_flag,O_TRUNC))
-		{
-			SHOWMSG("checking if the file to create already exists");
-
-			PROFILE_OFF();
-			lock = Lock((STRPTR)path_name,SHARED_LOCK);
-			PROFILE_ON();
-
-			if(lock != ZERO)
+			if(FLAG_IS_SET(open_flag,O_TRUNC))
 			{
 				LONG status;
 
@@ -242,17 +210,12 @@ open(const char *path_name, int open_flag, ... /* mode_t mode */ )
 
 				if(status == DOSFALSE)
 				{
-					SHOWMSG("could not examine the object");
-
 					__set_errno(__translate_io_error_to_errno(IoErr()));
 					goto out;
 				}
 
-				/* We can open only files, but never directories. */
 				if(fib->fib_DirEntryType >= 0)
 				{
-					SHOWMSG("can't open a directory");
-
 					__set_errno(EISDIR);
 					goto out;
 				}
@@ -260,45 +223,40 @@ open(const char *path_name, int open_flag, ... /* mode_t mode */ )
 				if(FLAG_IS_SET(fib->fib_Protection,FIBF_WRITE) ||
 				   FLAG_IS_SET(fib->fib_Protection,FIBF_DELETE))
 				{
-					SHOWMSG("this object is not write enabled");
-
 					__set_errno(EACCES);
 					goto out;
 				}
 
 				open_mode = MODE_NEWFILE;
-
-				PROFILE_OFF();
-
-				UnLock(lock);
-				lock = ZERO;
-
-				PROFILE_ON();
 			}
-			else
+
+			PROFILE_OFF();
+			UnLock(lock);
+			PROFILE_ON();
+
+			lock = ZERO;
+		}
+		else
+		{
+			LONG error = IoErr();
+
+			if((open_flag & (O_EXCL|O_TRUNC)) != 0)
 			{
-				LONG error;
-
-				error = IoErr();
-
 				if(error == ERROR_OBJECT_WRONG_TYPE)
 				{
-					SHOWMSG("there's something not a directory on the path");
-
 					__set_errno(ENOTDIR);
 					goto out;
 				}
-				else if (error != ERROR_OBJECT_NOT_FOUND && error != ERROR_ACTION_NOT_KNOWN)
+				if(error != ERROR_OBJECT_NOT_FOUND && error != ERROR_ACTION_NOT_KNOWN)
 				{
-					SHOWMSG("error accessing the object");
-
-					__set_errno(__translate_io_error_to_errno(IoErr()));
+					__set_errno(__translate_io_error_to_errno(error));
 					goto out;
 				}
 			}
-		}
 
-		create_new_file = TRUE;
+			/* The close hook must only adjust permissions on new files. */
+			create_new_file = (error == ERROR_OBJECT_NOT_FOUND);
+		}
 	}
 	else
 	{
@@ -334,6 +292,18 @@ open(const char *path_name, int open_flag, ... /* mode_t mode */ )
 			PROFILE_ON();
 		}
 
+		goto out;
+	}
+
+	/* MODE_OLDFILE must not create a missing path. Truncate an existing
+	   regular file through its open handle instead. */
+	if(access_mode != O_RDONLY &&
+	   FLAG_IS_SET(open_flag,O_TRUNC) && FLAG_IS_CLEAR(open_flag,O_CREAT) &&
+	   ExamineFH(handle,fib) &&
+	   fib->fib_DirEntryType < 0 && fib->fib_DirEntryType != ST_PIPEFILE &&
+	   SetFileSize(handle,0,OFFSET_BEGINNING) == SEEK_ERROR)
+	{
+		__set_errno(__translate_io_error_to_errno(IoErr()));
 		goto out;
 	}
 
@@ -430,7 +400,22 @@ open(const char *path_name, int open_flag, ... /* mode_t mode */ )
 		SHOWMSG("appending; seeking to end of file");
 
 		PROFILE_OFF();
-		Seek(handle,0,OFFSET_END);
+		SetIoErr(OK);
+		if(Seek(handle,0,OFFSET_END) != SEEK_ERROR || IoErr() == OK)
+		{
+			LONG position;
+
+			SetIoErr(OK);
+			position = Seek(handle,0,OFFSET_CURRENT);
+			if(position != SEEK_ERROR || IoErr() == OK)
+				fd->fd_Position = (ULONG)position;
+			else
+				CLEAR_FLAG(fd->fd_Flags,FDF_CACHE_POSITION);
+		}
+		else
+		{
+			CLEAR_FLAG(fd->fd_Flags,FDF_CACHE_POSITION);
+		}
 		PROFILE_ON();
 
 		SET_FLAG(fd->fd_Flags,FDF_APPEND);
