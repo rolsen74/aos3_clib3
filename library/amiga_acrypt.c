@@ -65,8 +65,6 @@ ACrypt(UBYTE * buffer, const UBYTE * password, const UBYTE * user)
 	assert( buffer != NULL && password != NULL && user != NULL );
 
 	SHOWPOINTER(buffer);
-	SHOWSTRING(password);
-	SHOWSTRING(user);
 
 	if(buffer == NULL || password == NULL || user == NULL)
 	{
@@ -98,8 +96,6 @@ ACrypt(UBYTE * buffer, const UBYTE * password, const UBYTE * user)
 	}
 
 	buffer[OSIZE-1] = '\0';
-
-	SHOWSTRING(buffer);
 
 	result = buffer;
 
