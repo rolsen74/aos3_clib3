@@ -32,14 +32,24 @@
  */
 
 #ifndef _WCTYPE_HEADERS_H
-#include <wctype.h>
+#include "wctype_headers.h"
 #endif /* _WCTYPE_HEADERS_H */
+
+#include <string.h>
 
 /****************************************************************************/
 
 wctrans_t
 wctrans(const char *property)
 {
-	/* ZZZ unimplemented */
+	if(property != NULL)
+	{
+		if(strcmp(property, "tolower") == 0)
+			return(__WCTRANS_TOLOWER);
+
+		if(strcmp(property, "toupper") == 0)
+			return(__WCTRANS_TOUPPER);
+	}
+
 	return(0);
 }
