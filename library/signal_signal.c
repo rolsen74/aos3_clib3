@@ -39,7 +39,7 @@
 
 void (*signal(int sig, void (* handler)(int)))(int)
 {
-	int table_entry = sig - SIGABRT;
+	int table_entry;
 	void (*result)(int) = SIG_ERR;
 
 	ENTER();
@@ -55,6 +55,7 @@ void (*signal(int sig, void (* handler)(int)))(int)
 		goto out;
 	}
 
+	table_entry = sig - SIGABRT;
 	result = (void (*)(int))__signal_handler_table[table_entry];
 
 	__signal_handler_table[table_entry] = (signal_handler_t)handler;
