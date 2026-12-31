@@ -52,28 +52,34 @@ fpathconf(int file_descriptor,int name)
 {
 	struct FileHandle *fh;
 	BPTR default_file;
-	int error = 0;
 	long ret = -1;
 	struct fd *fd;
 
 	ENTER();
 
+	__stdio_lock();
+
 	fd = __get_file_descriptor(file_descriptor);
 	if(fd == NULL)
 	{
-		error = EINVAL;
+		__set_errno(EBADF);
 		goto out;
 	}
+
+	__fd_lock(fd);
 
 	if(FLAG_IS_SET(fd->fd_Flags,FDF_IS_SOCKET))
 	{
-		error = EBADF;
+		__set_errno(EBADF);
 		goto out;
 	}
 
-	error = __get_default_file(file_descriptor,&default_file);
-	if(error != 0)
+	default_file = __resolve_fd_file(fd);
+	if(default_file == ZERO)
+	{
+		__set_errno(EBADF);
 		goto out;
+	}
 
 	fh = BADDR(default_file);
 
@@ -81,8 +87,9 @@ fpathconf(int file_descriptor,int name)
 
  out:
 
-	if(ret == -1 && error != 0)
-		__set_errno(error);
+	__fd_unlock(fd);
+
+	__stdio_unlock();
 
 	RETURN(ret);
 	return(ret);
