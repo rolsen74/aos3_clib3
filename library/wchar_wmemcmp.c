@@ -42,6 +42,15 @@
 int
 wmemcmp(const wchar_t *ptr1, const wchar_t *ptr2, size_t len)
 {
-	for (; len && *ptr1==*ptr2; len--, ptr1++, ptr2++);
-	return len ? *ptr1-*ptr2 : 0;
+	while(len > 0)
+	{
+		if(*ptr1 != *ptr2)
+			return(*ptr1 < *ptr2 ? -1 : 1);
+
+		ptr1++;
+		ptr2++;
+		len--;
+	}
+
+	return(0);
 }
