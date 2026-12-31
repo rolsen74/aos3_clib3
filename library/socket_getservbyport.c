@@ -31,12 +31,6 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#ifndef _STDLIB_NULL_POINTER_CHECK_H
-#include "stdlib_null_pointer_check.h"
-#endif /* _STDLIB_NULL_POINTER_CHECK_H */
-
-/****************************************************************************/
-
 #if defined(SOCKET_SUPPORT)
 
 /****************************************************************************/
@@ -54,26 +48,11 @@ getservbyport(int port, const char *proto)
 
 	ENTER();
 
-	assert(proto != NULL);
 	assert(__SocketBase != NULL);
-
-	#if defined(CHECK_FOR_NULL_POINTERS)
-	{
-		if(proto == NULL)
-		{
-			SHOWMSG("invalid parameters");
-
-			__set_errno(EFAULT);
-			goto out;
-		}
-	}
-	#endif /* CHECK_FOR_NULL_POINTERS */
 
 	PROFILE_OFF();
 	result = __getservbyport(port,(char *)proto);
 	PROFILE_ON();
-
- out:
 
 	if(__check_abort_enabled)
 		__check_abort();
