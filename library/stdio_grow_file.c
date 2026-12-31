@@ -47,7 +47,7 @@ int
 __grow_file_size(struct fd * fd,int num_bytes)
 {
 	unsigned char * aligned_buffer;
-	unsigned char * buffer;
+	unsigned char * buffer = NULL;
 	struct FileHandle * fh;
 	D_S(struct InfoData,id);
 	LONG block_size;
@@ -55,14 +55,19 @@ __grow_file_size(struct fd * fd,int num_bytes)
 	int buffer_size;
 	int size;
 	LONG seek_position;
-	off_t position;
-	off_t current_position;
+	ULONG current_position;
 	int alignment_skip;
 	int result = ERROR;
 
 	assert( fd != NULL );
 
 	D(("we have to grow the file by %ld bytes",num_bytes));
+
+	if(num_bytes <= 0)
+	{
+		result = OK;
+		goto out;
+	}
 
 	block_size = 0;
 
@@ -76,7 +81,7 @@ __grow_file_size(struct fd * fd,int num_bytes)
 
 	PROFILE_ON();
 
-	if(block_size < 512)
+	if(block_size < 512 || block_size > INT_MAX / 8)
 		block_size = 512;
 
 	/* We have to fill up the file with zero bytes.
@@ -105,6 +110,7 @@ __grow_file_size(struct fd * fd,int num_bytes)
 	memset(aligned_buffer,0,(size_t)buffer_size);
 
 	PROFILE_OFF();
+	SetIoErr(OK);
 	seek_position = Seek(fd->fd_File,0,OFFSET_END);
 	PROFILE_ON();
 
@@ -114,13 +120,18 @@ __grow_file_size(struct fd * fd,int num_bytes)
 		goto out;
 	}
 
-	position = (off_t)seek_position;
-
 	PROFILE_OFF();
+	SetIoErr(OK);
 	seek_position = Seek(fd->fd_File,0,OFFSET_CURRENT);
 	PROFILE_ON();
 
-	current_position = (off_t)seek_position;
+	if(seek_position == SEEK_ERROR && IoErr() != OK)
+	{
+		SHOWMSG("could not determine the new file position");
+		goto out;
+	}
+
+	current_position = (ULONG)seek_position;
 
 	/* Try to make the first write access align the file position
 	 * to a block offset. Subsequent writes will then access the
@@ -147,13 +158,18 @@ __grow_file_size(struct fd * fd,int num_bytes)
 		alignment_skip = 0;
 
 		PROFILE_OFF();
+		SetIoErr(OK);
 		bytes_written = Write(fd->fd_File,aligned_buffer,size);
 		PROFILE_ON();
 
-		if(bytes_written != size)
+		if(bytes_written <= 0 || bytes_written > size)
+		{
+			if(IoErr() == OK)
+				SetIoErr(ERROR_DISK_FULL);
 			goto out;
+		}
 
-		num_bytes -= size;
+		num_bytes -= bytes_written;
 	}
 
 	SHOWMSG("all done.");
@@ -163,7 +179,12 @@ __grow_file_size(struct fd * fd,int num_bytes)
  out:
 
 	if(buffer != NULL)
+	{
+		LONG error = IoErr();
+
 		free(buffer);
+		SetIoErr(error);
+	}
 
 	return(result);
 }
