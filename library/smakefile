@@ -440,6 +440,56 @@ LIB_C_OBJS4 = \
 	sas_cxv.o \
 	sas_profile.o
 
+LIB_C_OBJS5 = \
+	wchar_mbsrtowcs.o \
+	wchar_putwc.o \
+	wchar_putwchar.o \
+	wchar_ungetwc.o \
+	wchar_wcrtomb.o \
+	wchar_wcscat.o \
+	wchar_wcschr.o \
+	wchar_wcscmp.o \
+	wchar_wcscoll.o \
+	wchar_wcscpy.o \
+	wchar_wcscspn.o \
+	wchar_wcsftime.o \
+	wchar_wcslen.o \
+	wchar_wcsncat.o \
+	wchar_wcsncmp.o \
+	wchar_wcsncpy.o \
+	wchar_wcspbrk.o \
+	wchar_wcsrtombs.o \
+	wchar_wcsspn.o \
+	wchar_wcstok.o \
+	wchar_wcstol.o \
+	wchar_wcstoul.o \
+	wchar_wcsxfrm.o \
+	wchar_wctob.o \
+	wchar_wmemchr.o \
+	wchar_wmemcmp.o \
+	wchar_wmemcpy.o \
+	wchar_wmemmove.o \
+	wchar_wmemset.o \
+	wchar_wscoll.o \
+	wctype_iswalnum.o \
+	wctype_iswalpha.o \
+	wctype_iswblank.o \
+	wctype_iswcntrl.o \
+	wctype_iswctype.o \
+	wctype_iswdigit.o \
+	wctype_iswgraph.o \
+	wctype_iswlower.o \
+	wctype_iswprint.o \
+	wctype_iswpunc.o \
+	wctype_iswspace.o \
+	wctype_iswupper.o \
+	wctype_iswxdigit.o \
+	wctype_towctrans.o \
+	wctype_towlower.o \
+	wctype_towupper.o \
+	wctype_wctrans.o \
+	wctype_wctype.o
+
 LIB_UNIX_OBJS = \
 	unix.lib_rev.uo \
 	dirent_closedir.uo \
@@ -714,6 +764,7 @@ LIB_MATH_OBJS = \
 	stdlib_strtod.mo \
 	stdlib_strtof.mo \
 	time_difftime.mo \
+	wchar_wcstod.mo \
 	sas_cxv52.o \
 	sas_cxv54.o \
 	sas_cxferr.o
@@ -972,12 +1023,16 @@ c3.lib : $(LIB_C_OBJS3)
 c4.lib : $(LIB_C_OBJS4)
 	@date to $@
 
-c.lib : c1.lib c2.lib c3.lib c4.lib
+c5.lib : $(LIB_C_OBJS5)
+	@date to $@
+
+c.lib : c1.lib c2.lib c3.lib c4.lib c5.lib
 	@-delete >NIL: $@ T:$@
 	oml T:$@ add $(LIB_C_OBJS1)
 	oml T:$@ add $(LIB_C_OBJS2)
 	oml T:$@ add $(LIB_C_OBJS3)
 	oml T:$@ add $(LIB_C_OBJS4)
+	oml T:$@ add $(LIB_C_OBJS5)
 	@copy buf=0 clone T:$@ $@
 	@delete >NIL: T:$@
 
