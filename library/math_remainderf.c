@@ -68,12 +68,9 @@ remainderf(float x, float p)
 	hp &= 0x7fffffff;
 	hx &= 0x7fffffff;
 
-    /* purge off exception values */
-	if(hp==0) return (x*p)/(x*p);	 	/* p = 0 */
-	if((hx>=0x7f800000)||			/* x not finite */
-	  ((hp>0x7f800000)))			/* p is NaN */
-	    return (x*p)/(x*p);
-
+    /* Share NaN propagation and domain handling with fmodf. */
+	if(hx>=0x7f800000 || hp>=0x7f800000 || hp==0)
+		return fmodf(x,p);
 
 	if (hp<=0x7effffff) x = fmodf(x,p+p);	/* now x < 2p */
 	if ((hx-hp)==0) return zero*x;
