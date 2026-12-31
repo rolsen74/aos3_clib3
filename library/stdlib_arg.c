@@ -147,6 +147,8 @@ ARG_CONSTRUCTOR(arg_init)
 		   how long it is, stripping a trailing line
 		   feed and blank spaces if necessary. */
 		arg_str = (const unsigned char *)GetArgStr();
+		if(arg_str == NULL)
+			arg_str = (const unsigned char *)"";
 
 		while(is_space(*arg_str))
 			arg_str++;
