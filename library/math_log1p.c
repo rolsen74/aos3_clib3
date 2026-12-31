@@ -71,6 +71,9 @@ log1p(double x)
 	volatile double u;	/* so GCC never optimizes it away */
 	LONG k,hx,hu=0.0,ax;
 
+	/* Keep negative NaNs out of the signed domain comparison below. */
+	if(isnan(x))
+		return x;
 	GET_HIGH_WORD(hx,x);
 	ax = hx&0x7fffffff;
 
