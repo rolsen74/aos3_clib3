@@ -31,16 +31,12 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#include <string.h>
+#include <limits.h>
 
 /****************************************************************************/
 
 #include <proto/exec.h>
 #include <clib/alib_protos.h>
-
-/****************************************************************************/
-
-#include "debug.h"
 
 /****************************************************************************/
 
@@ -59,12 +55,11 @@ CreateExtIO(CONST struct MsgPort * port, LONG io_size)
 {
 	struct IORequest * result = NULL;
 
-	assert( port != NULL && io_size > 0 );
-
-	if(port == NULL || io_size < (LONG)sizeof(*result))
+	/* Exec records the allocation size in a UWORD message length. */
+	if(port == NULL || io_size < (LONG)sizeof(*result) || io_size > (LONG)USHRT_MAX)
 		goto out;
 
-	result = CreateIORequest(port,(ULONG)io_size);
+	result = CreateIORequest((struct MsgPort *)port,(ULONG)io_size);
 
  out:
 
