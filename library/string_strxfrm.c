@@ -47,10 +47,75 @@
 
 /****************************************************************************/
 
+/* StrConvert reports the bytes it placed in the buffer, excluding the
+   terminator. Use spare capacity to distinguish a complete key from a
+   truncated one or one that fits exactly. */
+STATIC size_t
+get_collation_key(struct Locale *locale,char *dest,const char *src,size_t len)
+{
+	DECLARE_LOCALEBASE();
+	char local_buffer[64];
+	char *allocated = NULL;
+	char *key;
+	size_t capacity;
+	size_t result;
+
+	assert( LocaleBase != NULL );
+
+	if(len >= sizeof(local_buffer))
+	{
+		key = dest;
+		capacity = len;
+	}
+	else
+	{
+		key = local_buffer;
+		capacity = sizeof(local_buffer);
+	}
+
+	while(TRUE)
+	{
+		char *next;
+
+		result = StrConvert(locale,(STRPTR)src,key,capacity,SC_COLLATE1);
+		if(result < capacity-1)
+		{
+			if(key != dest && result < len)
+				memcpy(dest,key,result+1);
+			break;
+		}
+
+		if(capacity > (size_t)-1 / 2)
+		{
+			__set_errno(EOVERFLOW);
+			result = (size_t)-1;
+			break;
+		}
+
+		capacity *= 2;
+		next = realloc(allocated,capacity);
+		if(next == NULL)
+		{
+			__set_errno(ENOMEM);
+			result = (size_t)-1;
+			break;
+		}
+
+		allocated = next;
+		key = allocated;
+	}
+
+	if(allocated != NULL)
+		free(allocated);
+
+	return(result);
+}
+
+/****************************************************************************/
+
 size_t
 strxfrm(char *dest, const char *src, size_t len)
 {
-	DECLARE_LOCALEBASE();
 	size_t result = 0;
 
 	ENTER();
@@ -59,11 +124,9 @@ strxfrm(char *dest, const char *src, size_t len)
 	SHOWSTRING(src);
 	SHOWVALUE(len);
 
-	assert( src != NULL );
-
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
-		if(src == NULL)
+		if(src == NULL || (len != 0 && dest == NULL))
 		{
 			SHOWMSG("invalid parameters");
 
@@ -73,40 +136,17 @@ strxfrm(char *dest, const char *src, size_t len)
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
+	assert( src != NULL && (len == 0 || dest != NULL) );
+
 	__locale_lock();
 
 	if(__locale_table[LC_COLLATE] != NULL)
 	{
-		assert( LocaleBase != NULL );
-
-		result = StrConvert(__locale_table[LC_COLLATE],(STRPTR)src,dest,len,SC_COLLATE1);
+		result = get_collation_key(__locale_table[LC_COLLATE],dest,src,len);
 	}
 	else
 	{
-		if(len > 0 && dest != NULL)
-		{
-			char c;
-
-			result = 0;
-
-			while((c = (*src++)) != '\0')
-			{
-				result++;
-
-				if(len > 0)
-				{
-					len--;
-
-					(*dest++) = c;
-				}
-			}
-
-			(*dest) = '\0';
-		}
-		else
-		{
-			result = strlen(src);
-		}
+		result = strlcpy(dest,src,len);
 	}
 
 	__locale_unlock();
