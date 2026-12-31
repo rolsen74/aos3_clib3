@@ -541,7 +541,7 @@ STATIC CONST struct LibraryInitTable lib_init_table =
 /* The library loader looks for this marker in the memory
    the library code and data will occupy. It is responsible
    setting up the Library base data structure. */
-struct Resident LibTag =
+CONST struct Resident LibTag =
 {
 	RTC_MATCHWORD,					/* Marker value. */
 	(struct Resident *)&LibTag,		/* This points back to itself. */

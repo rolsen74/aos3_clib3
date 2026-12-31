@@ -35,7 +35,18 @@ WARNINGS = \
 	-Wall -W -Wshadow -Wpointer-arith -Wsign-compare -Wmissing-prototypes \
 	-Wundef -Wbad-function-cast -Wmissing-declarations -Wconversion
 
-CC = gcc
+HOST ?= $(shell uname)
+ifeq ($(HOST),)
+  HOST = AmigaOS
+endif
+
+ifeq ($(HOST),AmigaOS)
+  CC = gcc
+  STRIP = strip
+else
+  CC = m68k-amigaos-gcc
+  STRIP = m68k-amigaos-strip
+endif
 CPU = -m68000
 OPTIONS = -DNDEBUG
 OPTIMIZE = -O
@@ -43,12 +54,16 @@ DEBUG = -g
 
 ###############################################################################
 
-CFLAGS = $(WARNINGS) $(OPTIMIZE) $(DEBUG) $(CPU) $(OPTIONS) -I. -I/V/include
+CPPFLAGS += -I../include
+CFLAGS = $(WARNINGS) $(OPTIMIZE) $(DEBUG) $(CPU) $(OPTIONS)
 
 ###############################################################################
 
 OBJS = \
 	lib_base.o lib_user.o
+
+# The library starts with its executable error stub, before the resident tag.
+lib_base.o: CFLAGS += -fno-toplevel-reorder
 
 ###############################################################################
 
@@ -59,9 +74,9 @@ LIBS = -lc -lamiga
 all: skeleton.library
 
 skeleton.library: $(OBJS)
-	$(CC) -o $@.debug $(OBJS) $(CFLAGS) -Wl,--cref,-M,-Map=$@.map \
+	$(CC) -o $@.debug $(OBJS) $(CFLAGS) $(LDFLAGS) -Wl,--cref,-M,-Map=$@.map \
 		-nostartfiles -nostdlib $(LIBS)
-	strip --strip-all -o $@ $@.debug
+	$(STRIP) --strip-all -o $@ $@.debug
 
 ###############################################################################
 
