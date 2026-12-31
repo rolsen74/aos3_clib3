@@ -46,11 +46,16 @@ ttyname(int file_descriptor)
 {
 	static char tty_file_name[_POSIX_TTY_NAME_MAX];
 	char * result = NULL;
+	int error;
 
 	ENTER();
 
-	if(ttyname_r(file_descriptor,tty_file_name,sizeof(tty_file_name)) != 0)
+	error = ttyname_r(file_descriptor,tty_file_name,sizeof(tty_file_name));
+	if(error != 0)
+	{
+		__set_errno(error);
 		goto out;
+	}
 
 	result = tty_file_name;
 
