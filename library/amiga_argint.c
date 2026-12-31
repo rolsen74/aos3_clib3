@@ -53,7 +53,7 @@ ArgInt(CONST_STRPTR *tt,CONST_STRPTR entry,LONG default_val)
 {
 	STRPTR str;
 
-	if(tt != NULL && IconBase != NULL && ((str = (STRPTR)FindToolType((STRPTR *)tt,(STRPTR)entry))) != NULL)
+	if(tt != NULL && IconBase != NULL && ((str = (STRPTR)FindToolType((void *)tt,(STRPTR)entry))) != NULL)
 		StrToLong(str,&default_val);
 
 	return(default_val);
