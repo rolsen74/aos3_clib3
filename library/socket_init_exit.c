@@ -98,7 +98,7 @@ BOOL NOCOMMON __thread_safe_errno_h_errno;
    the library will also be the one will eventually call the hook function.
    You can key off this in your own __set_errno() or __set_h_errno()
    functions, setting a Process-specific set of variables. */
-STATIC LONG ASM
+STATIC ULONG ASM
 error_hook_function(
 	REG(a0, struct Hook *			unused_hook),
 	REG(a2, APTR					unused_reserved),
@@ -120,8 +120,8 @@ error_hook_function(
 STATIC struct Hook error_hook =
 {
 	{ NULL, NULL },
-	(HOOKFUNC)error_hook_function,
-	(HOOKFUNC)NULL,
+	(ULONG (*)())error_hook_function,
+	NULL,
 	NULL
 };
 
