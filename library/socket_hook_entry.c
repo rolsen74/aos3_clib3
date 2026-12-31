@@ -127,6 +127,8 @@ __socket_hook_entry(
 					PROFILE_OFF();
 
 					result = __CloseSocket(fd->fd_Socket);
+					if(result < 0)
+						fam->fam_Error = __get_errno();
 
 					PROFILE_ON();
 				}
