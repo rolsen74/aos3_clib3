@@ -54,7 +54,6 @@ getprotobyname(const char *name)
 
 	ENTER();
 
-	assert(name != NULL);
 	assert(__SocketBase != NULL);
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
@@ -68,6 +67,8 @@ getprotobyname(const char *name)
 		}
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
+
+	assert(name != NULL);
 
 	PROFILE_OFF();
 	result = __getprotobyname((char *)name);
