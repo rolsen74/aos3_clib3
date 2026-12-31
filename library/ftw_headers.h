@@ -63,4 +63,11 @@
 
 /****************************************************************************/
 
+typedef int (*ftw_callback)(const char *,const struct stat *,int);
+typedef int (*nftw_callback)(const char *,const struct stat *,int,struct FTW *);
+
+extern int __ftw_walk(const char *path,ftw_callback simple,nftw_callback extended,int fd_limit,int flags);
+
+/****************************************************************************/
+
 #endif /* _FTW_HEADERS_H */

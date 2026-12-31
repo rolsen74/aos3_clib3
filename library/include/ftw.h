@@ -79,7 +79,7 @@ enum
 
 /* Flags for nftw() */
 #define	FTW_PHYS		(1L<<0)
-#define	FTW_MOUNT		(1L<<1)		/* Currently unsupported. */
+#define	FTW_MOUNT		(1L<<1)		/* Stay on the starting filesystem. */
 #define	FTW_DEPTH		(1L<<2)
 #define	FTW_CHDIR		(1L<<3)
 #define	FTW_ALL_FLAGS	(0x0000000f)
@@ -95,8 +95,8 @@ struct FTW
 
 /****************************************************************************/
 
-extern int ftw(const char *path,int (*func)(const char *,const struct stat *,int),int depth);
-extern int nftw(const char *path,int (*func)(const char *,const struct stat *,int,struct FTW *),int depth,int flags);
+extern int ftw(const char *path,int (*func)(const char *,const struct stat *,int),int fd_limit);
+extern int nftw(const char *path,int (*func)(const char *,const struct stat *,int,struct FTW *),int fd_limit,int flags);
 
 /****************************************************************************/
 

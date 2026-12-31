@@ -50,268 +50,305 @@
 
 /****************************************************************************/
 
-static int
-walk(const char *path,int (*func)(const char *,const struct stat *,int,struct FTW *),const int depth,int level,const int flags,const int base,int * const prune)
+struct walk_name
 {
-	int result = OK;
-	DIR *dp;
-	struct dirent *de;
-	struct stat st;
-	char *next_name;
-	char *old_cwd = 0;
-	int type;
-	int old_length;
-	int errtmp;
-	struct FTW extra_info;
-	int stat_result;
+	struct walk_name *next;
+	char name[1];
+};
 
-	ENTER();
+struct walk_directory
+{
+	const struct walk_directory *parent;
+	dev_t device;
+	ino_t inode;
+};
 
-	SHOWSTRING(path);
-	SHOWPOINTER(func);
-	SHOWVALUE(depth);
-	SHOWVALUE(level);
-	SHOWVALUE(flags);
+struct walk_context
+{
+	ftw_callback simple;
+	nftw_callback extended;
+	int flags;
+	dev_t root_device;
+};
+
+/****************************************************************************/
+
+/* Retain directory names before descending. This holds at most one DIR
+   open regardless of the path depth or the caller's descriptor limit. */
+static int
+read_names(DIR *directory,struct walk_name **names)
+{
+	struct walk_name **tail = names;
+	struct dirent *entry;
+
+	for(;;)
+	{
+		size_t length;
+		struct walk_name *name;
+
+		__set_errno(0);
+		entry = readdir(directory);
+		if(entry == NULL)
+			return(__get_errno() == 0 ? OK : ERROR);
+
+		if(strcmp(entry->d_name,".") == 0 || strcmp(entry->d_name,"..") == 0)
+			continue;
+
+		length = strlen(entry->d_name);
+		name = malloc(sizeof(*name) + length);
+		if(name == NULL)
+			return(ERROR);
+
+		name->next = NULL;
+		memcpy(name->name,entry->d_name,length + 1);
+		*tail = name;
+		tail = &name->next;
+	}
+}
+
+/****************************************************************************/
+
+static int
+visit(const struct walk_context *context,const char *path,const struct stat *info,
+	int type,struct FTW *where)
+{
+	if(context->extended != NULL)
+		return(context->extended(path,info,type,where));
+
+	return(context->simple(path,info,type));
+}
+
+/****************************************************************************/
+
+static int
+walk(struct walk_context *context,const char *path,int base,int level,
+	const struct walk_directory *parent,int *prune)
+{
+	const char *lookup = path;
+	struct walk_directory current;
+	struct walk_name *names = NULL;
+	DIR *directory = NULL;
+	struct stat info;
+	struct FTW where;
+	char *old_cwd = NULL;
+	char *child_path = NULL;
+	int changed_directory = FALSE;
+	int status,type;
+	int result = ERROR;
+	int error;
 
 	if(__check_abort_enabled)
 		__check_abort();
 
-	if(level > depth)
-		goto out;
+	if(level > 0 && FLAG_IS_SET(context->flags,FTW_CHDIR))
+		lookup = path + base;
 
-	if(FLAG_IS_SET(flags,FTW_PHYS))
-		stat_result = lstat(path,&st);
+	memset(&info,0,sizeof(info));
+	if(FLAG_IS_SET(context->flags,FTW_PHYS))
+		status = lstat(lookup,&info);
 	else
-		stat_result = stat(path,&st);
+		status = stat(lookup,&info);
 
-	if(stat_result == OK)
+	if(status != OK)
 	{
-		if (S_ISLNK(st.st_mode)) /* Should only be possible if lstat() is used. */
-		{
-			type = FTW_SL;
-		}
-		else if (S_ISDIR(st.st_mode))
-		{
-			if(FLAG_IS_SET(st.st_mode,S_IRUSR))
-				type = FTW_D;	/* Directory */
-			else
-				type = FTW_DNR;	/* Directory No Read-permission */
-		}
-		else if (S_ISREG(st.st_mode))
-		{
-			type = FTW_F; /* File */
-		}
+		error = __get_errno();
+		if(error != ENOENT && error != EACCES && error != ELOOP)
+			return(ERROR);
+
+		if(context->extended != NULL && error == ENOENT &&
+		   FLAG_IS_CLEAR(context->flags,FTW_PHYS) &&
+		   lstat(lookup,&info) == OK && S_ISLNK(info.st_mode))
+			type = FTW_SLN;
 		else
+			type = FTW_NS;
+	}
+	else if(context->extended != NULL && S_ISLNK(info.st_mode))
+		type = FTW_SL;
+	else
+		type = S_ISDIR(info.st_mode) ? FTW_D : FTW_F;
+
+	if(status == OK)
+	{
+		if(level == 0)
+			context->root_device = info.st_dev;
+		else if(FLAG_IS_SET(context->flags,FTW_MOUNT) && info.st_dev != context->root_device)
+			return(OK);
+	}
+
+	where.base = base;
+	where.level = level;
+	where.quit = 0;
+
+	if(type != FTW_D)
+	{
+		result = visit(context,path,&info,type,&where);
+		goto out;
+	}
+
+	current.parent = parent;
+	current.device = info.st_dev;
+	current.inode = info.st_ino;
+
+	/* stat() follows directory links. Do not descend into an ancestor. */
+	if(current.inode != 0 || current.device != 0)
+	{
+		for(; parent != NULL; parent = parent->parent)
+			if(parent->device == current.device && parent->inode == current.inode)
+				return(OK);
+	}
+
+	directory = opendir(lookup);
+	if(directory == NULL)
+	{
+		if(__get_errno() == EACCES)
+			result = visit(context,path,&info,FTW_DNR,&where);
+		goto out;
+	}
+
+	if(FLAG_IS_CLEAR(context->flags,FTW_DEPTH))
+	{
+		result = visit(context,path,&info,FTW_D,&where);
+		if(result != OK || where.quit != 0)
+			goto out;
+	}
+	result = ERROR;
+
+	if(FLAG_IS_SET(context->flags,FTW_CHDIR))
+	{
+		old_cwd = malloc(PATH_MAX + 1);
+		if(old_cwd == NULL || getcwd(old_cwd,PATH_MAX + 1) == NULL || chdir(lookup) != OK)
+			goto out;
+
+		changed_directory = TRUE;
+	}
+
+	result = read_names(directory,&names);
+	error = __get_errno();
+	if(closedir(directory) != OK && result == OK)
+	{
+		result = ERROR;
+		error = __get_errno();
+	}
+	directory = NULL;
+	__set_errno(error);
+
+	if(result == OK && names != NULL)
+	{
+		size_t length = strlen(path);
+
+		child_path = malloc(length + NAME_MAX + 2);
+		if(child_path == NULL)
 		{
-			/* Skip */
+			result = ERROR;
 			goto out;
 		}
-	}
-	else
-	{
-		if(FLAG_IS_CLEAR(flags,FTW_PHYS) && lstat(path,&st) == OK)
-			type = FTW_SLN;	/* Broken link. */
-		else
-			type = FTW_NS;	/* No Stat */
-	}
 
-	extra_info.quit		= 0;
-	extra_info.base		= base;
-	extra_info.level	= level;
+		memcpy(child_path,path,length);
+		if(length != 0 && path[length - 1] != ':' && path[length - 1] != '/')
+			child_path[length++] = '/';
 
-	if(type == FTW_D)
-	{
-		old_length = strlen(path);
-
-		if(FLAG_IS_CLEAR(flags,FTW_DEPTH))
-			result = (*func)(path,&st,type,&extra_info);
-
-		if(extra_info.quit == 0)
+		while(names != NULL)
 		{
-			dp = opendir(path);	/* Also takes care of Unix->Amiga pathname conversion. */
-			if(dp == NULL)
-			{
-				result = ERROR;
-				goto out;
-			}
+			struct walk_name *name = names;
+			int child_prune = 0;
 
-			if(FLAG_IS_SET(flags,FTW_CHDIR)) /* Change to directory before traversing. */
-			{
-				old_cwd = malloc(old_length + NAME_MAX);
-				if(old_cwd == NULL)
-				{
-					__set_errno(ENOMEM);
+			names = name->next;
+			strcpy(child_path + length,name->name);
+			free(name);
 
-					result = ERROR;
-					goto out;
-				}
-
-				getcwd(old_cwd,old_length + NAME_MAX);
-				chdir(path);
-			}
-
-			next_name = malloc(old_length + NAME_MAX + 2); /* Allocate new for each recursive step to handle extremely long path names. */
-			if(next_name == NULL)
-			{
-				__set_errno(ENOMEM);
-
-				result = ERROR;
-				goto out;
-			}
-
-			strcpy(next_name,path);
-			if(old_length > 0 && next_name[old_length - 1] != ':' && next_name[old_length - 1] != '/')
-				next_name[old_length++] = '/';
-
-			while((result == 0) && (de = readdir(dp)) != NULL)
-			{
-				strlcpy(&next_name[old_length],de->d_name,NAME_MAX + 2);
-
-				result = walk(next_name,func,depth,level + 1,flags,old_length,prune);
-				if((*prune) != 0)
-				{
-					(*prune) = 0;
-					break;
-				}
-			}
-
-			errtmp = __get_errno();
-
-			closedir(dp);
-
-			__set_errno(errtmp);
-
-			free(next_name);
-
-			if((result == 0) && FLAG_IS_SET(flags,FTW_DEPTH))
-				result = (*func)(path,&st,FTW_DP,&extra_info);
+			result = walk(context,child_path,(int)length,level + 1,&current,&child_prune);
+			if(result != OK || child_prune)
+				break;
 		}
-
-		if(extra_info.quit == FTW_PRUNE) /* Abort traversal of current directory. */
-			(*prune) = 1;
-	}
-	else
-	{
-		result = (*func)(path,&st,type,&extra_info);
 	}
 
  out:
 
-	if(old_cwd != NULL)
+	error = __get_errno();
+
+	if(directory != NULL)
+		closedir(directory);
+
+	if(changed_directory && chdir(old_cwd) != OK && result == OK)
 	{
-		errtmp = __get_errno();
-
-		chdir(old_cwd); /* Restore (pop) old directory. */
-		free(old_cwd);
-
-		__set_errno(errtmp);
+		result = ERROR;
+		error = __get_errno();
 	}
 
-	RETURN(result);
-	return(result);
-}
-
-/****************************************************************/
-
-static int
-index_of_end_part(const char *path)
-{
-	int result = OK;
-	int i;
-
-	i = strlen(path) - 1;
-	while(i-- > 0)
+	while(names != NULL)
 	{
-		if(path[i] == '/' || path[i] == ':')
-		{
-			result = i + 1;
-			break;
-		}
+		struct walk_name *name = names;
+		names = name->next;
+		free(name);
 	}
+	free(old_cwd);
+	free(child_path);
+	__set_errno(error);
+
+	if(result == OK && type == FTW_D && FLAG_IS_SET(context->flags,FTW_DEPTH))
+		result = visit(context,path,&info,FTW_DP,&where);
+
+	if(FLAG_IS_SET(where.quit,FTW_PRUNE))
+		*prune = 1;
 
 	return(result);
 }
 
-/****************************************************************/
+/****************************************************************************/
 
 int
-nftw(const char *path,int (*func)(const char *,const struct stat *,int,struct FTW *),int depth,int flags)
+__ftw_walk(const char *path,ftw_callback simple,nftw_callback extended,int fd_limit,int flags)
 {
-	char *base;
-	int len;
-	int base_index;
+	struct walk_context context;
+	char *trimmed = NULL;
+	size_t length,base;
 	int prune = 0;
-	int result = ERROR;
+	int result,error;
 
-	ENTER();
-
-	SHOWSTRING(path);
-	SHOWPOINTER(func);
-	SHOWVALUE(depth);
-	SHOWVALUE(flags);
-
-	if(path == NULL)
+	if(path == NULL || (simple == NULL && extended == NULL))
 	{
-		SHOWMSG("NULL pathname to nftw().");
 		__set_errno(EFAULT);
-		goto out;
+		return(ERROR);
 	}
 
-	if(func == NULL)
+	if(fd_limit <= 0 || (flags & ~FTW_ALL_FLAGS) != 0)
 	{
-		SHOWMSG("No function supplied.");
-		__set_errno(EFAULT);
-		goto out;
-	}
-
-	if(depth < 0)
-	{
-		SHOWMSG("Invalid depth.\n");
 		__set_errno(EINVAL);
-		goto out;
+		return(ERROR);
 	}
 
-	if((flags & ~FTW_ALL_FLAGS) != 0)
+	length = strlen(path);
+	if(length > 1 && path[length - 1] == '/' && path[length - 2] != '/')
 	{
-		SHOWMSG("Bogus flags.");
+		trimmed = strdup(path);
+		if(trimmed == NULL)
+			return(ERROR);
 
-		__set_errno(EINVAL);
-		goto out;
+		trimmed[--length] = '\0';
+		path = trimmed;
 	}
 
-	/* Make sure the path never ends with '/' unless used to indicate parent directory. */
+	base = length;
+	while(base > 0 && path[base - 1] != '/' && path[base - 1] != ':')
+		base--;
+	if(base == length && base > 0)
+		base--;
 
-	len = strlen(path);
-	if(len > 1 && path[len - 1] == '/' && path[len - 2] != '/')
-	{
-		int error;
-
-		base = strdup(path);
-		if(base == NULL)
-		{
-			__set_errno(ENOMEM);
-			goto out;
-		}
-
-		base[len - 1] = '\0';
-
-		base_index = index_of_end_part(base);
-
-		result = walk(base,func,depth,0,flags,base_index,&prune);
-
-		error = __get_errno();
-		free(base);
-		__set_errno(error);
-	}
-	else
-	{
-		base_index = index_of_end_part(path);
-
-		result = walk(path,func,depth,0,flags,base_index,&prune);
-	}
-
- out:
-
-	RETURN(result);
+	context.simple = simple;
+	context.extended = extended;
+	context.flags = flags;
+	context.root_device = 0;
+	result = walk(&context,path,(int)base,0,NULL,&prune);
+	error = __get_errno();
+	free(trimmed);
+	__set_errno(error);
 	return(result);
+}
+
+/****************************************************************************/
+
+int
+nftw(const char *path,int (*func)(const char *,const struct stat *,int,struct FTW *),int fd_limit,int flags)
+{
+	return(__ftw_walk(path,NULL,func,fd_limit,flags));
 }
