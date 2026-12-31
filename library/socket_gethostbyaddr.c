@@ -58,7 +58,6 @@ gethostbyaddr(const void *addr, socklen_t len, int type)
 	SHOWVALUE(len);
 	SHOWVALUE(type);
 
-	assert(addr != NULL);
 	assert(__SocketBase != NULL);
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
@@ -72,6 +71,8 @@ gethostbyaddr(const void *addr, socklen_t len, int type)
 		}
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
+
+	assert(addr != NULL);
 
 	PROFILE_OFF();
 	result = __gethostbyaddr((STRPTR)addr,len,type);
