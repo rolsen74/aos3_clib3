@@ -38,8 +38,43 @@
 /****************************************************************************/
 
 size_t
-mbsrtowcs(wchar_t *pwcs, const char **src, size_t n, mbstate_t *ps)
+mbsrtowcs(wchar_t *pwcs,const char **src,size_t n,mbstate_t *ps)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	const unsigned char *s;
+	size_t count = 0;
+
+	if(src == NULL)
+	{
+		__set_errno(EFAULT);
+		return((size_t)-1);
+	}
+
+	s = (const unsigned char *)(*src);
+	if(s == NULL)
+		return(0);
+
+	if(pwcs == NULL)
+		return(strlen(*src));
+
+	while(count < n)
+	{
+		unsigned char c = (*s++);
+
+		pwcs[count] = (wchar_t)c;
+		if(c == 0)
+		{
+			(*src) = NULL;
+			if(ps != NULL)
+				(*ps) = 0;
+			return(count);
+		}
+
+		count++;
+	}
+
+	(*src) = (const char *)s;
+	if(count != 0 && ps != NULL)
+		(*ps) = 0;
+
+	return(count);
 }
