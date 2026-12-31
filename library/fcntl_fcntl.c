@@ -35,6 +35,8 @@
 #include "fcntl_headers.h"
 #endif /* _FCNTL_HEADERS_H */
 
+#include <stdint.h>
+
 /****************************************************************************/
 
 /* The following is not part of the ISO 'C' (1994) standard. */
@@ -59,10 +61,6 @@ fcntl(int file_descriptor, int cmd, ... /* int arg */ )
 
 	SHOWVALUE(file_descriptor);
 	SHOWVALUE(cmd);
-
-	assert( file_descriptor >= 0 && file_descriptor < __num_fd );
-	assert( __fd[file_descriptor] != NULL );
-	assert( FLAG_IS_SET(__fd[file_descriptor]->fd_Flags,FDF_IN_USE) );
 
 	if(__check_abort_enabled)
 		__check_abort();
@@ -107,7 +105,11 @@ fcntl(int file_descriptor, int cmd, ... /* int arg */ )
 			l = va_arg(arg,struct flock *);
 			va_end(arg);
 
-			assert( l != NULL );
+			if(l == NULL)
+			{
+				__set_errno(EFAULT);
+				goto out;
+			}
 
 			if(l->l_type < F_RDLCK || l->l_type > F_WRLCK)
 			{
@@ -140,13 +142,21 @@ fcntl(int file_descriptor, int cmd, ... /* int arg */ )
 
 			SHOWMSG("cmd=F_GETFL");
 
+			if(FLAG_IS_SET(fd->fd_Flags,FDF_READ|FDF_WRITE))
+				result = O_RDWR;
+			else if(FLAG_IS_SET(fd->fd_Flags,FDF_WRITE))
+				result = O_WRONLY;
+			else
+				result = O_RDONLY;
+
+			if(FLAG_IS_SET(fd->fd_Flags,FDF_APPEND))
+				SET_FLAG(result,O_APPEND);
+
 			if(FLAG_IS_SET(fd->fd_Flags,FDF_NON_BLOCKING))
 				SET_FLAG(result,O_NONBLOCK);
 
 			if(FLAG_IS_SET(fd->fd_Flags,FDF_ASYNC_IO))
 				SET_FLAG(result,O_ASYNC);
-
-			result = OK;
 
 			break;
 
@@ -207,6 +217,11 @@ fcntl(int file_descriptor, int cmd, ... /* int arg */ )
 					CLEAR_FLAG(fd->fd_Flags,FDF_ASYNC_IO);
 			}
 
+			if(FLAG_IS_SET(flags,O_APPEND))
+				SET_FLAG(fd->fd_Flags,FDF_APPEND);
+			else
+				CLEAR_FLAG(fd->fd_Flags,FDF_APPEND);
+
 			result = OK;
 
 			break;
@@ -219,7 +234,7 @@ fcntl(int file_descriptor, int cmd, ... /* int arg */ )
 			fdbase = va_arg(arg, int);
 			va_end(arg);
 
-			if(fdbase < 0)
+			if(fdbase < 0 || fdbase == INT_MAX || (size_t)fdbase >= SIZE_MAX / sizeof(*__fd))
 			{
 				__set_errno(EINVAL);
 				goto out;
@@ -235,13 +250,6 @@ fcntl(int file_descriptor, int cmd, ... /* int arg */ )
 			/* Guaranteed to have enough here */
 			do
 			{
-				__stdio_unlock();
-
-				if(__check_abort_enabled)
-					__check_abort();
-
-				__stdio_lock();
-
 				for(i = fdbase ; i < __num_fd ; i++)
 				{
 					if(FLAG_IS_CLEAR(__fd[i]->fd_Flags,FDF_IN_USE))
