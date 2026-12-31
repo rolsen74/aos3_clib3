@@ -50,24 +50,50 @@
 double
 remquo(double x,double y,int * quo)
 {
-  int signx, signy, signres;
-  int mswx;
-  int mswy;
-  double x_over_y;
+	double dividend,divisor,other_half;
+	int bit,bits,x_negative;
 
-  GET_HIGH_WORD(mswx, x);
-  GET_HIGH_WORD(mswy, y);
+	*quo = 0;
+	if(!isfinite(x) || !isfinite(y) || y == 0.0)
+		return remainder(x,y);
 
-  signx = (mswx & 0x80000000) >> 31;
-  signy = (mswy & 0x80000000) >> 31;
+	x_negative = signbit(x);
+	dividend = fabs(x);
+	divisor = fabs(y);
+	bits = 0;
 
-  signres = (signx ^ signy) ? -1 : 1;
+	/* Removing multiples of 128 leaves the low seven quotient bits. */
+	if(divisor <= DBL_MAX/128.0)
+		dividend = fmod(dividend,128.0*divisor);
 
-  x_over_y = fabs(x / y);
+	/* Subtract the largest fitting multiple first to keep each step exact. */
+	for(bit = 1; bit < 64 && divisor <= dividend &&
+	     divisor <= dividend-divisor; bit <<= 1)
+		divisor += divisor;
 
-  *quo = signres * (lrint(x_over_y) & 0x7f);
+	for(; bit != 0; bit >>= 1)
+	{
+		if(dividend >= divisor)
+		{
+			dividend -= divisor;
+			bits |= bit;
+		}
+		if(bit > 1)
+			divisor *= 0.5;
+	}
 
-  return remainder(x,y);
+	/* Select the nearest quotient, choosing an even quotient on ties. */
+	other_half = divisor-dividend;
+	if(dividend > other_half || (dividend == other_half && (bits & 1)))
+	{
+		dividend -= divisor;
+		bits = (bits+1) & 127;
+	}
+
+	*quo = (x_negative != signbit(y)) ? -bits : bits;
+	if(dividend == 0.0)
+		return copysign(0.0,x);
+	return x_negative ? -dividend : dividend;
 }
 
 /****************************************************************************/
