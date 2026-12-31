@@ -56,7 +56,6 @@ strncasecmp(const char * _s1, const char * _s2,size_t n)
 	int result = 0;
 
 	assert( s1 != NULL && s2 != NULL );
-	assert( (int)n >= 0 );
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
@@ -72,8 +71,8 @@ strncasecmp(const char * _s1, const char * _s2,size_t n)
 	{
 		while(n-- > 0)
 		{
-			c1 = toupper(*s1++);
-			c2 = toupper(*s2++);
+			c1 = tolower(*s1++);
+			c2 = tolower(*s2++);
 
 			if(c1 == c2)
 			{
