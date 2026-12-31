@@ -40,7 +40,8 @@
 int
 __flush_all_files(int buffer_mode)
 {
-	int result;
+	int result = OK;
+	int error = OK;
 	int i;
 
 	__stdio_lock();
@@ -53,19 +54,18 @@ __flush_all_files(int buffer_mode)
 		   (buffer_mode < 0 || (__iob[i]->iob_Flags & IOBF_BUFFER_MODE) == (ULONG)buffer_mode) && 
 		   __iob_write_buffer_is_valid(__iob[i]))
 		{
-			if(__flush_iob_write_buffer(__iob[i]) < 0)
+			if(__flush_iob_write_buffer(__iob[i]) < 0 && result == OK)
 			{
 				result = ERROR;
-				goto out;
+				error = __get_errno();
 			}
 		}
 	}
 
-	result = OK;
-
- out:
-
 	__stdio_unlock();
+
+	if(result == ERROR)
+		__set_errno(error);
 
 	return(result);
 }
