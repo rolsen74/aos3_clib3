@@ -115,11 +115,14 @@ __time_delay(unsigned long seconds,unsigned long microseconds)
 
 		while(TRUE)
 		{
+			ULONG break_signals;
+
 			PROFILE_OFF();
 			signals = Wait(signals_to_wait_for);
 			PROFILE_ON();
 
-			if(FLAG_IS_SET(signals,__break_signal_mask))
+			break_signals = signals & __break_signal_mask;
+			if(break_signals != 0 && __check_abort_enabled)
 			{
 				ULONG seconds_now;
 
@@ -128,7 +131,9 @@ __time_delay(unsigned long seconds,unsigned long microseconds)
 
 				WaitIO((struct IORequest *)__timer_request);
 
-				SetSignal(__break_signal_mask,__break_signal_mask);
+				/* A signal handler can leave nonlocally or start another delay. */
+				__timer_busy = FALSE;
+				SetSignal(break_signals,break_signals);
 				__check_abort();
 
 				/* Now figure out how many seconds have elapsed and
@@ -141,7 +146,7 @@ __time_delay(unsigned long seconds,unsigned long microseconds)
 				if(seconds_now < seconds_then)
 					result = seconds_then - seconds_now;
 
-				break;
+				goto out;
 			}
 
 			if(FLAG_IS_SET(signals,timer_signal))
@@ -153,6 +158,8 @@ __time_delay(unsigned long seconds,unsigned long microseconds)
 
 		__timer_busy = FALSE;
 	}
+
+ out:
 
 	RETURN(result);
 	return(result);
