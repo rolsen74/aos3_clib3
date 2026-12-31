@@ -115,10 +115,14 @@ call_main(void)
 		if(GetVar("_echo",value_str,sizeof(value_str),GVF_GLOBAL_ONLY) > 0 && StrToLong(value_str,&value) > 0 && value != 0)
 		{
 			struct Process * this_process = (struct Process *)FindTask(NULL);
-			UBYTE * arg_str = GetArgStr();
-			size_t arg_str_len = strlen(arg_str);
+			const char * arg_str = (const char *)GetArgStr();
+			size_t arg_str_len;
 			UBYTE * arg_str_copy;
 			UBYTE current_dir_name[256];
+
+			if(arg_str == NULL)
+				arg_str = "";
+			arg_str_len = strlen(arg_str);
 
 			#if defined(__amigaos4__)
 			{
@@ -133,7 +137,7 @@ call_main(void)
 
 			if(arg_str_copy != NULL && NameFromLock(this_process->pr_CurrentDir,current_dir_name,sizeof(current_dir_name)))
 			{
-				strcpy(arg_str_copy,arg_str);
+				strcpy((char *)arg_str_copy,arg_str);
 
 				while(arg_str_len > 0 && arg_str_copy[arg_str_len-1] <= ' ')
 					arg_str_copy[--arg_str_len] = '\0';
@@ -283,6 +287,9 @@ close_libraries(VOID)
 /****************************************************************************/
 
 STATIC VOID ASM
+#if defined(__GNUC__)
+__attribute__((used))
+#endif
 detach_cleanup(REG(d0, LONG UNUSED unused_return_code),REG(d1, BPTR segment_list))
 {
 	#if NOT defined(__amigaos4__)
@@ -306,6 +313,34 @@ detach_cleanup(REG(d0, LONG UNUSED unused_return_code),REG(d1, BPTR segment_list
 
 	close_libraries();
 }
+
+/****************************************************************************/
+
+#if defined(__GNUC__) && defined(__m68k__) && (defined(SMALL_DATA) || defined(SMALL_DATA32))
+extern int detach_entry(void) __asm__(".Ldetach_entry");
+extern void detach_exit(void) __asm__(".Ldetach_exit");
+
+/* DOS calls these directly, bypassing the startup code that establishes A4. */
+asm(
+	"\t.text\n"
+	"\t.p2align 1\n"
+	".Ldetach_entry:\n"
+	"\tmove.l %a4,-(%sp)\n"
+	"\tjsr _geta4\n"
+	"\tjsr _call_main\n"
+	"\tmove.l (%sp)+,%a4\n"
+	"\trts\n"
+	".Ldetach_exit:\n"
+	"\tmove.l %a4,-(%sp)\n"
+	"\tjsr _geta4\n"
+	"\tjsr _detach_cleanup\n"
+	"\tmove.l (%sp)+,%a4\n"
+	"\trts\n"
+);
+#else
+#define detach_entry call_main
+#define detach_exit detach_cleanup
+#endif
 
 /****************************************************************************/
 
@@ -408,6 +443,13 @@ _main(void)
 
 	old_window_pointer_valid = TRUE;
 
+	/* Application callbacks can exit before call_main establishes its frame. */
+	if(setjmp(__exit_jmp_buf) != 0)
+	{
+		return_code = __exit_value;
+		goto out;
+	}
+
 	/* If a callback was provided which can fill us in on which
 	   minimum stack size should be used, invoke it now and
 	   store its result in the global __stack_size variable. */
@@ -454,20 +496,23 @@ _main(void)
 			unsigned int stack_size;
 			APTR new_stack;
 
-			/* Make the stack size a multiple of 32 bytes. */
+			/* Round up to 32 bytes and reserve the stack pointer margin. */
+			if(__stack_size > UINT_MAX - 63U)
+				goto restore_priority;
+
 			stack_size = 32 + ((__stack_size + 31UL) & ~31UL);
 
 			/* Allocate the stack swapping data structure
 			   and the stack space separately. */
 			stk = AllocVec(sizeof(*stk),MEMF_PUBLIC|MEMF_ANY);
 			if(stk == NULL)
-				goto out;
+				goto restore_priority;
 
 			new_stack = AllocMem(stack_size,MEMF_PUBLIC|MEMF_ANY);
 			if(new_stack == NULL)
 			{
 				FreeVec(stk);
-				goto out;
+				goto restore_priority;
 			}
 
 			/* Fill in the lower and upper bounds, then take care of
@@ -494,6 +539,7 @@ _main(void)
 			return_code = call_main();
 		}
 
+ restore_priority:
 		/* Restore the task priority. */
 		SetTaskPri((struct Task *)this_process,old_priority);
 	}
@@ -509,6 +555,9 @@ _main(void)
 		   currently executing in. This works only if the program is
 		   not reentrant and has not been launched from Workbench. */
 
+		if(cli == NULL || !GetProgramName(program_name,(LONG)sizeof(program_name)))
+			goto out;
+
 		stack_size = __stack_size;
 
 		if(stack_size < current_stack_size)
@@ -516,8 +565,6 @@ _main(void)
 
 		if(stack_size < cli->cli_DefaultStack * sizeof(LONG))
 			stack_size = cli->cli_DefaultStack * sizeof(LONG);
-
-		GetProgramName(program_name,(LONG)sizeof(program_name));
 
 		i = 0;
 
@@ -549,7 +596,7 @@ _main(void)
 		if(((struct Library *)DOSBase)->lib_Version >= 50)
 		{
 			tags[i].	ti_Tag	= NP_Seglist;
-			tags[i++].	ti_Data	= (ULONG)cli->cli_Module;;
+			tags[i++].	ti_Data	= (ULONG)cli->cli_Module;
 			tags[i].	ti_Tag	= NP_FreeSeglist;
 			tags[i++].	ti_Data	= TRUE;
 		}
