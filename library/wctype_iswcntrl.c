@@ -32,15 +32,13 @@
  */
 
 #ifndef _WCTYPE_HEADERS_H
-#include <wctype.h>
+#include "wctype_headers.h"
 #endif /* _WCTYPE_HEADERS_H */
-
-#include <ctype.h>
 
 /****************************************************************************/
 
 int
 iswcntrl(wint_t c)
 {
-	return iscntrl(c);
+	return(__WCTYPE_IS_BYTE(c) && (iscntrl)((int)c));
 }
