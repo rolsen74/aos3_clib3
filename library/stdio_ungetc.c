@@ -51,6 +51,9 @@ ungetc(int c,FILE *stream)
 
 	assert( stream != NULL );
 
+	if(c == EOF)
+		return(EOF);
+
 	if(__check_abort_enabled)
 		__check_abort();
 
@@ -95,18 +98,6 @@ ungetc(int c,FILE *stream)
 		goto out;
 	}
 
-	/* Pushing back an EOF is forbidden. */
-	if(c == EOF)
-	{
-		SHOWMSG("cannot push back an EOF");
-
-		SET_FLAG(file->iob_Flags,IOBF_ERROR);
-
-		__set_errno(EINVAL);
-
-		goto out;
-	}
-
 	/* Get rid of the write buffer, if it's still around. */
 	if(__iob_write_buffer_is_valid(file) > 0 && __flush_iob_write_buffer(file) < 0)
 	{
@@ -120,19 +111,24 @@ ungetc(int c,FILE *stream)
 	 */
 	if(file->iob_BufferPosition == 0)
 	{
-		SHOWMSG("no room to push back");
+		if(file->iob_BufferReadBytes == file->iob_BufferSize ||
+		   FLAG_IS_SET(file->iob_Flags,IOBF_PUSHBACK))
+			goto out;
 
-		SET_FLAG(file->iob_Flags,IOBF_ERROR);
+		if(file->iob_BufferReadBytes > 0)
+			memmove(&file->iob_Buffer[1],file->iob_Buffer,file->iob_BufferReadBytes);
 
-		__set_errno(ENOBUFS);
-
-		goto out;
+		file->iob_BufferReadBytes++;
+		SET_FLAG(file->iob_Flags,IOBF_PUSHBACK);
+	}
+	else
+	{
+		file->iob_BufferPosition--;
 	}
 
 	CLEAR_FLAG(file->iob_Flags,IOBF_EOF_REACHED);
 
-	/* Replace the character just read. */
-	file->iob_Buffer[--file->iob_BufferPosition] = c;
+	file->iob_Buffer[file->iob_BufferPosition] = (unsigned char)c;
 
 	/* Clamp the result to an unsigned 8 bit value. */
 	result = (c & 255);
