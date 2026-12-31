@@ -41,11 +41,12 @@
 
 /****************************************************************************/
 
-/* ZZZ unimplemented */
+/* Floating-point environment access is not implemented. */
 int
 fesetexceptflag(const fexcept_t *flagp,int excepts)
 {
-	return(0);
+	(void)flagp;
+	return((excepts & FE_ALL_EXCEPT) == 0 ? 0 : -1);
 }
 
 /****************************************************************************/
