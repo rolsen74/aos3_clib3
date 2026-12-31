@@ -35,11 +35,39 @@
 #include "wchar_headers.h"
 #endif /* _WCHAR_HEADERS_H */
 
+#include "locale_headers.h"
+#include "wchar_convert.h"
+
 /****************************************************************************/
 
 int
 wcscoll(const wchar_t *ws1, const wchar_t *ws2)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	char buffer1[128], buffer2[128];
+	char *narrow1, *narrow2;
+	int result = 0;
+
+	__locale_lock();
+
+	if(__locale_table[LC_COLLATE] == NULL)
+		result = wcscmp(ws1,ws2);
+	else
+	{
+		narrow1 = __wchar_narrow(ws1,buffer1,sizeof(buffer1),1);
+		if(narrow1 != NULL)
+		{
+			narrow2 = __wchar_narrow(ws2,buffer2,sizeof(buffer2),1);
+			if(narrow2 != NULL)
+			{
+				result = strcoll(narrow1,narrow2);
+				if(narrow2 != buffer2)
+					free(narrow2);
+			}
+			if(narrow1 != buffer1)
+				free(narrow1);
+		}
+	}
+
+	__locale_unlock();
+	return(result);
 }
