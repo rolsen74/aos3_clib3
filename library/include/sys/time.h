@@ -59,6 +59,10 @@ extern "C" {
    structure and try to get by with this definition. Sometimes it works,
    sometimes it doesn't. Not sure if there really is a good solution for
    this problem... */
+#if defined(_TIMEVAL_DEFINED)
+#define __TIMEVAL_ALREADY_DEFINED
+#endif
+
 #if !defined(__TIMEVAL_ALREADY_DEFINED) && !defined(__USE_CLIB2_TIMEVAL)
 
 /****************************************************************************/
@@ -84,8 +88,10 @@ extern "C" {
 #include <devices/timer.h>
 #endif /* DEVICES_TIMER_H */
 
-/* Assume that the 'struct timeval' definition is now in place. */
+/* The newer Classic NDK can suppress its legacy struct timeval. */
+#if !defined(__USE_NEW_TIMEVAL__) || defined(_TIMEVAL_DEFINED)
 #define __TIMEVAL_ALREADY_DEFINED
+#endif
 
 /****************************************************************************/
 
