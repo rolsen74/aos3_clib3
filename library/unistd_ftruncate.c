@@ -56,10 +56,6 @@ ftruncate(int file_descriptor, off_t length)
 	SHOWVALUE(file_descriptor);
 	SHOWVALUE(length);
 
-	assert( file_descriptor >= 0 && file_descriptor < __num_fd );
-	assert( __fd[file_descriptor] != NULL );
-	assert( FLAG_IS_SET(__fd[file_descriptor]->fd_Flags,FDF_IN_USE) );
-
 	if(__check_abort_enabled)
 		__check_abort();
 
@@ -123,14 +119,19 @@ ftruncate(int file_descriptor, off_t length)
 		/* Remember where we started. */
 		if(NOT initial_position_valid)
 		{
+			SetIoErr(OK);
 			initial_position = Seek(fd->fd_File,0,OFFSET_CURRENT);
 			if(initial_position == SEEK_ERROR && IoErr() != OK)
+			{
+				__set_errno(__translate_io_error_to_errno(IoErr()));
 				goto out;
+			}
 
 			initial_position_valid = TRUE;
 		}
 
 		/* Careful: seek to a position where the file can be safely truncated. */
+		SetIoErr(OK);
 		if(Seek(fd->fd_File,length,OFFSET_BEGINNING) == SEEK_ERROR && IoErr() != OK)
 		{
 			D(("could not move to file offset %ld",length));
@@ -164,14 +165,19 @@ ftruncate(int file_descriptor, off_t length)
 		/* Remember where we started. */
 		if(NOT initial_position_valid)
 		{
+			SetIoErr(OK);
 			initial_position = Seek(fd->fd_File,0,OFFSET_CURRENT);
 			if(initial_position == SEEK_ERROR && IoErr() != OK)
+			{
+				__set_errno(__translate_io_error_to_errno(IoErr()));
 				goto out;
+			}
 
 			initial_position_valid = TRUE;
 		}
 
 		/* Move to what should be the end of the file. */
+		SetIoErr(OK);
 		if(Seek(fd->fd_File,current_file_size,OFFSET_BEGINNING) == SEEK_ERROR && IoErr() != OK)
 		{
 			D(("could not move to file offset %ld",current_file_size));
@@ -198,7 +204,23 @@ ftruncate(int file_descriptor, off_t length)
 	/* ftruncate() may change the size of the file, but it may
 	   not change the current file position. */
 	if(initial_position_valid)
-		Seek(fd->fd_File,initial_position,OFFSET_CURRENT);
+	{
+		SetIoErr(OK);
+		if(Seek(fd->fd_File,initial_position,OFFSET_BEGINNING) == SEEK_ERROR && IoErr() != OK)
+		{
+			CLEAR_FLAG(fd->fd_Flags,FDF_CACHE_POSITION);
+
+			if(result == OK)
+			{
+				__set_errno(__translate_io_error_to_errno(IoErr()));
+				result = ERROR;
+			}
+		}
+		else
+		{
+			fd->fd_Position = (ULONG)initial_position;
+		}
+	}
 
 	__fd_unlock(fd);
 
