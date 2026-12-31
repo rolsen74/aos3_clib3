@@ -41,14 +41,16 @@
 
 /****************************************************************************/
 
-float
+int __gtsf2(float x,float y);
+
+int
 __gtsf2(float x,float y)
 {
-	float result;
+	ULONG x_word,y_word;
 
-	result = IEEESPCmp(x,y);
-
-	return(result);
+	GET_FLOAT_WORD(x_word,x);
+	GET_FLOAT_WORD(y_word,y);
+	return(__compare_ieee_words(x_word,0,y_word,0,0x7f800000U,-1));
 }
 
 /****************************************************************************/
