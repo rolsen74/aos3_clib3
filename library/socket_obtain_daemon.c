@@ -65,8 +65,6 @@ struct _DaemonMessage
 BOOL
 __obtain_daemon_message(VOID)
 {
-	BOOL success = FALSE;
-
 	if(Cli() != NULL && NOT __detach && __check_daemon_startup)
 	{
 		struct _DaemonMessage * dm;
@@ -113,93 +111,85 @@ __obtain_daemon_message(VOID)
 
 		if(dm != NULL && TypeOfMem(dm) != 0 && TypeOfMem(((char *)dm) + sizeof(*dm)-1) != 0)
 		{
-			struct SignalSemaphore * lock;
-			int daemon_socket;
-			struct fd * fd;
-			int sockfd;
+			struct SignalSemaphore * locks[STDERR_FILENO+1] = { NULL };
+			int sockets[STDERR_FILENO+1];
 			int i;
+
+			for(i = STDIN_FILENO ; i <= STDERR_FILENO ; i++)
+				sockets[i] = -1;
 
 			SHOWMSG("we have a daemon message; this is a server");
 
-			/* Try to grab that socket and attach is to the three
-			   standard I/O streams. */
-
+			/* Acquire every socket and lock before rebinding the streams. */
 			PROFILE_OFF();
-			daemon_socket = __ObtainSocket(dm->dm_ID,dm->dm_Family,dm->dm_Type,0);
+			sockets[STDIN_FILENO] = __ObtainSocket(dm->dm_ID,dm->dm_Family,dm->dm_Type,0);
 			PROFILE_ON();
 
-			if(daemon_socket == -1)
-			{
-				__show_error("Network server streams could not be initialized.");
-				goto out;
-			}
+			if(sockets[STDIN_FILENO] == -1)
+				goto cleanup;
 
-			SHOWVALUE(daemon_socket);
-
-			/* Shut down the three standard I/O streams. */
-			for(i = STDIN_FILENO ; i <= STDERR_FILENO ; i++)
-				close(i);
-
-			/* The standard I/O streams are no longer attached to a console. */
-			__no_standard_io = TRUE;
-
-			/* Put the socket into the three standard I/O streams. */
 			for(i = STDIN_FILENO ; i <= STDERR_FILENO ; i++)
 			{
 				#if defined(__THREAD_SAFE)
 				{
-					lock = __create_semaphore();
-					if(lock == NULL)
-						goto out;
-				}
-				#else
-				{
-					lock = NULL;
+					locks[i] = __create_semaphore();
+					if(locks[i] == NULL)
+						goto cleanup;
 				}
 				#endif /* __THREAD_SAFE */
 
-				fd = __fd[i];
-
-				assert( fd != NULL && FLAG_IS_CLEAR(fd->fd_Flags,FDF_IN_USE) );
-
-				if(i == STDIN_FILENO)
-				{
-					sockfd = daemon_socket;
-				}
-				else
+				if(i != STDIN_FILENO)
 				{
 					PROFILE_OFF();
-					sockfd = __Dup2Socket(daemon_socket,-1);
+					sockets[i] = __Dup2Socket(sockets[STDIN_FILENO],-1);
 					PROFILE_ON();
 
-					if(sockfd == -1)
-					{
-						SHOWMSG("could not duplicate daemon socket");
-
-						#if defined(__THREAD_SAFE)
-						{
-							__delete_semaphore(lock);
-						}
-						#endif /* __THREAD_SAFE */
-
-						__show_error("Network server streams could not be initialized.");
-						goto out;
-					}
+					if(sockets[i] == -1)
+						goto cleanup;
 				}
-
-				__initialize_fd(fd,__socket_hook_entry,(BPTR)sockfd,FDF_IN_USE | FDF_IS_SOCKET | FDF_READ | FDF_WRITE,lock);
 			}
 
-			/* This program now runs as an internet superserver client (daemon). */
+			for(i = STDIN_FILENO ; i <= STDERR_FILENO ; i++)
+			{
+				struct fd * fd;
+
+				close(i);
+				fd = __fd[i];
+				assert( fd != NULL && FLAG_IS_CLEAR(fd->fd_Flags,FDF_IN_USE) );
+
+				__initialize_fd(fd,__socket_hook_entry,(BPTR)sockets[i],FDF_IN_USE | FDF_IS_SOCKET | FDF_READ | FDF_WRITE,locks[i]);
+			}
+
+			/* The standard I/O streams are no longer attached to a console. */
+			__no_standard_io = TRUE;
 			__is_daemon = TRUE;
+
+			return(TRUE);
+
+		 cleanup:
+
+			for(i = STDIN_FILENO ; i <= STDERR_FILENO ; i++)
+			{
+				if(sockets[i] != -1)
+				{
+					PROFILE_OFF();
+					__CloseSocket(sockets[i]);
+					PROFILE_ON();
+				}
+
+				#if defined(__THREAD_SAFE)
+				{
+					__delete_semaphore(locks[i]);
+				}
+				#endif /* __THREAD_SAFE */
+			}
+
+			__show_error("Network server streams could not be initialized.");
+			return(FALSE);
 		}
 	}
 
-	success = TRUE;
-
- out:
-
-	return(success);
+	return(TRUE);
 }
 
 /****************************************************************************/
