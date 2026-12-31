@@ -53,42 +53,25 @@
 
 /****************************************************************************/
 
-#define	SQRT_FLT_MAX	1.84467429742e+19  /* 0x5f7fffff */
-
 float
-hypotf(float x, float y)
+hypotf(float x,float y)
 {
-	float a=x,b=y,t1,t2,w;
-	LONG j,ha,hb;
+	int x_class = __fpclassify_float(x);
+	int y_class = __fpclassify_float(y);
+	float result;
 
-	if (isunordered(x,y))
-		return (x-x)/(y-y);
-	if (!isfinite(x) || !isfinite(y)) {
-		__set_errno(ERANGE);
-		return __get_huge_valf();
-	}
+	if(x_class == FP_INFINITE || y_class == FP_INFINITE)
+		return(__inff());
+	if(x_class == FP_NAN)
+		return(x);
+	if(y_class == FP_NAN)
+		return(y);
 
-	GET_FLOAT_WORD(ha,x);
-	ha &= 0x7fffffff;
-	GET_FLOAT_WORD(hb,y);
-	hb &= 0x7fffffff;
-	if(hb < ha) {a=y;b=x;j=ha; ha=hb;hb=j;} else {a=x;b=y;}
-	SET_FLOAT_WORD(a,ha);	/* a <- |a| */
-	SET_FLOAT_WORD(b,hb);	/* b <- |b| */
-	t1 = (a > 0) ? (a/b) : 0;
-	if ((t1 >= SQRT_FLT_MAX) && isfinite(x) && isfinite(y)) {
+	/* The double exponent range contains every finite float norm. */
+	result = (float)hypot((double)x,(double)y);
+	if(__fpclassify_float(result) == FP_INFINITE)
 		__set_errno(ERANGE);
-		return __get_huge_valf();
-	}
-	t1 *= t1;
-	t2 = sqrtf(++t1);
-	if ((t2 > 1) && (b >= FLT_MAX)) {
-		__set_errno(ERANGE);
-		return __get_huge_valf();
-	}
-	w = t2 * b;
-
-	       return w;
+	return(result);
 }
 
 /****************************************************************************/
