@@ -182,16 +182,14 @@ __translate_amiga_to_unix_path_name(char const ** name_ptr,struct name_translati
 		/* If necessary, add and translate the volume name found above. */
 		if(volume_name != NULL)
 		{
-			/* Check if the complete path will fit. This assumes the worst
-			   case scenario. */
-			if(1 + volume_name_len + 1 + replace_len > max_unix_len)
-			{
-				__set_errno(ENAMETOOLONG);
-				goto out;
-			}
-
 			if(volume_name_len > 0)
 			{
+				if(1 + volume_name_len + (replace_len > 0 ? 1 + replace_len : 0) > max_unix_len)
+				{
+					__set_errno(ENAMETOOLONG);
+					goto out;
+				}
+
 				if(replace_len > 0)
 				{
 					/* Add the volume name in front of the path. */
@@ -234,7 +232,7 @@ __translate_amiga_to_unix_path_name(char const ** name_ptr,struct name_translati
 					/* If we found the absolute path name portion, use it. */
 					if(path_prefix_len > 0)
 					{
-						if(path_prefix_len + 1 + replace_len > max_unix_len)
+						if(path_prefix_len + (replace_len > 0 ? 1 + replace_len : 0) > max_unix_len)
 						{
 							__set_errno(ENAMETOOLONG);
 							goto out;
@@ -257,6 +255,12 @@ __translate_amiga_to_unix_path_name(char const ** name_ptr,struct name_translati
 				if(path_prefix_len == 0)
 				{
 					/* The ':foo' path gets translated into '/foo'. */
+					if(1 + replace_len > max_unix_len)
+					{
+						__set_errno(ENAMETOOLONG);
+						goto out;
+					}
+
 					memmove(&replace[1],replace,(size_t)(replace_len+1));
 					replace[0] = '/';
 				}
@@ -266,7 +270,7 @@ __translate_amiga_to_unix_path_name(char const ** name_ptr,struct name_translati
 
 	name = replace;
 
-	assert( strlen(name) < (size_t)max_unix_len );
+	assert( strlen(name) <= (size_t)max_unix_len );
 
 	nti->original_name = (char *)(*name_ptr);
 	(*name_ptr) = name;
