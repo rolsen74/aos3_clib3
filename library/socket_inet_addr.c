@@ -56,7 +56,6 @@ inet_addr(const char *addr)
 
 	SHOWSTRING(addr);
 
-	assert(addr != NULL);
 	assert(__SocketBase != NULL);
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
@@ -70,6 +69,8 @@ inet_addr(const char *addr)
 		}
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
+
+	assert(addr != NULL);
 
 	PROFILE_OFF();
 	result = __inet_addr((char *)addr);
