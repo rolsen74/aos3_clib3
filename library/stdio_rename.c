@@ -125,6 +125,45 @@ rename(const char *oldname,const char *newname)
 				goto out;
 			}
 
+			/* DOS may report an existing destination for two spellings
+			   of the same object. Never delete that object. */
+			{
+				BPTR source = Lock((STRPTR)oldname,SHARED_LOCK);
+				BPTR destination = ZERO;
+				LONG same = LOCK_DIFFERENT;
+
+				if(source != ZERO)
+				{
+					destination = Lock((STRPTR)newname,SHARED_LOCK);
+					if(destination != ZERO)
+						same = SameLock(source,destination);
+				}
+
+				if(source == ZERO || destination == ZERO)
+					error = IoErr();
+
+				UnLock(destination);
+				UnLock(source);
+
+				if(source == ZERO || destination == ZERO)
+				{
+					__set_errno(__translate_access_io_error_to_errno(error));
+					goto out;
+				}
+
+				if(same == LOCK_SAME)
+				{
+					result = OK;
+					goto out;
+				}
+
+				if(same == LOCK_DIFFERENT)
+				{
+					__set_errno(EXDEV);
+					goto out;
+				}
+			}
+
 			SHOWMSG("deleting the target file and renaming the source file");
 
 			/* ZZZ there should be a safer solution for this */
@@ -133,7 +172,7 @@ rename(const char *oldname,const char *newname)
 			{
 				SHOWMSG("couldn't delete the file");
 
-				__set_errno(__translate_io_error_to_errno(error));
+				__set_errno(__translate_access_io_error_to_errno(IoErr()));
 				goto out;
 			}
 
