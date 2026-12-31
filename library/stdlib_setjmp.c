@@ -35,138 +35,73 @@
 
 /****************************************************************************/
 
-#if defined(SMALL_DATA)
-#define A4(x) "a4@(" #x ":W)"
-#elif defined(SMALL_DATA32)
-#define A4(x) "a4@(" #x ":L)"
-#else
-#define A4(x) #x
-#endif /* SMALL_DATA */
+#if defined(__mc68020__) || defined(__mc68030__) || defined(__mc68040__) || defined(__mc68060__)
+#define SAVE_FP_REGISTERS 1
+#endif
+
+#if defined(__mc68000__) || defined(SAVE_FP_REGISTERS)
 
 /****************************************************************************/
 
-#if defined(__mc68020__)
+/* A 68k jmp_buf starts with the return address. The integer registers
+   occupy bytes 4 through 63, followed by the optional FP register image. */
+asm(
+	"\t.text\n"
+	"\t.p2align 1\n"
+	"\t.globl _setjmp\n"
+	"_setjmp:\n"
+	"\tmove.l %a0,-(%sp)\n"
+	"\tmove.l (8,%sp),%a0\n"
+	"\tmove.l (4,%sp),(%a0)\n"
+	"\tmovem.l %d1-%d7/%a0-%a6,(4,%a0)\n"
+	"\tmove.l (%sp)+,(32,%a0)\n"
+	"\tmove.l %sp,(60,%a0)\n"
+#if defined(SAVE_FP_REGISTERS)
+	/* ExecBase at address 4, AttnFlags low byte at offset 297.
+	   Either the 68881 or the native 68040 FPU supports FMOVEM. */
+	"\tmove.l 4,%a1\n"
+	"\tbtst #4,(297,%a1)\n"
+	"\tbne .Lsetjmp_save_fp\n"
+	"\tbtst #6,(297,%a1)\n"
+	"\tbeq .Lsetjmp_saved\n"
+	".Lsetjmp_save_fp:\n"
+	/* fmovem.x %fp0-%fp7,(64,%a0), which LLVM MC cannot assemble. */
+	"\t.short 0xf228,0xf0ff,64\n"
+	".Lsetjmp_saved:\n"
+#endif /* SAVE_FP_REGISTERS */
+	"\tmoveq #0,%d0\n"
+	"\trts\n"
+);
 
 /****************************************************************************/
 
-asm("																				\n\
-																					\n\
-AFB_68881 = 4																		\n\
-AttnFlags = 297																		\n\
-																					\n\
-	.text																			\n\
-	.even																			\n\
-																					\n\
-	.globl	_setjmp																	\n\
-																					\n\
-_setjmp:																			\n\
-																					\n\
-	movel	a0,sp@-						| save A0									\n\
-	moveal	sp@(8),a0					| (struct __jmp_buf *) env					\n\
-	movel	sp@(4),a0@					| remember the return address				\n\
-	moveml	d1-a6,a0@(4:W)				| save all registers, except for D0 and A7	\n\
-	movel	sp@+,a0@(32:W)				| put the old A0 where it belongs			\n\
-	movel	sp,a0@(60:W)				| put the old A7 where it belongs			\n\
-																					\n\
-	moveal	"A4(_SysBase)",a1														\n\
-	btst	#AFB_68881,a1@(AttnFlags:W)	| is there an FPU installed?				\n\
-	beq		l0							| skip the following if not					\n\
-																					\n\
-	fmovemx	fp0-fp7,a0@(64:W)			| save all floating point registers			\n\
-																					\n\
-l0:	moveq	#0,d0						| always return 0							\n\
-	rts																				\n\
-																					\n\
-");
-
-/****************************************************************************/
-
-asm("																							\n\
-																								\n\
-AFB_68881 = 4																					\n\
-AttnFlags = 297																					\n\
-																								\n\
-	.text																						\n\
-	.even																						\n\
-																								\n\
-	.globl	_longjmp																			\n\
-																								\n\
-_longjmp:																						\n\
-																								\n\
-	moveal	sp@(4),a0					| (struct __jmp_buf *) env								\n\
-	movel	sp@(8),d0					| (int) status											\n\
-																								\n\
-	tstl	d0																					\n\
-	bne		l1							| skip the following if result is non-zero				\n\
-																								\n\
-	moveq	#1,d0						| make sure that the result is always non-zero			\n\
-																								\n\
-l1:	moveal	"A4(_SysBase)",a1																	\n\
-	btst	#AFB_68881,a1@(AttnFlags:W)	| is there an FPU installed?							\n\
-	beq		l2							| skip the following if not								\n\
-																								\n\
-	fmovemx	a0@(64:W),fp0-fp7			| restore all floating point registers					\n\
-																								\n\
-l2:	moveml	a0@(4:W),d1-d7				| restore all data registers							\n\
-	moveml	a0@(36:W),a1-a7				| restore almost all address registers, except for A0	\n\
-	movel	a0@,sp@						| restore A0											\n\
-	moveal	a0@(32:W),a0				| and return to the address setjmp() was called from	\n\
-	rts																							\n\
-																								\n\
-");
-
-/****************************************************************************/
-
-#elif defined(__mc68000__) 
-
-/****************************************************************************/
-
-asm("																	\n\
-																		\n\
-	.text																\n\
-	.even																\n\
-																		\n\
-	.globl	_setjmp														\n\
-																		\n\
-_setjmp:																\n\
-																		\n\
-	movel	a0,sp@-			| save A0									\n\
-	moveal	sp@(8),a0		| (struct __jmp_buf *) env					\n\
-	movel	sp@(4),a0@		| remember the return address				\n\
-	moveml	d1-a6,a0@(4:W)	| save all registers, except for D0 and A7	\n\
-	movel	sp@+,a0@(32:W)	| put the old A0 where it belongs			\n\
-	movel	sp,a0@(60:W)	| put the old A7 where it belongs			\n\
-	moveq	#0,d0			| always return 0							\n\
-	rts																	\n\
-																		\n\
-");
-
-/****************************************************************************/
-
-asm("																				\n\
-																					\n\
-	.text																			\n\
-	.even																			\n\
-																					\n\
-	.globl	_longjmp																\n\
-																					\n\
-_longjmp:																			\n\
-																					\n\
-	moveal	sp@(4),a0		| (struct __jmp_buf *) env								\n\
-	movel	sp@(8),d0		| (int) status											\n\
-																					\n\
-	tstl	d0																		\n\
-	bne		l1				| skip the following if result is non-zero				\n\
-																					\n\
-	moveq	#1,d0			| make sure that the result is always non-zero			\n\
-																					\n\
-l1:	moveml	a0@(4:W),d1-d7	| restore all data registers							\n\
-	moveml	a0@(36:W),a1-a7	| restore almost all address registers, except for A0	\n\
-	movel	a0@,sp@			| restore A0											\n\
-	moveal	a0@(32:W),a0	| and return to the address setjmp() was called from	\n\
-	rts																				\n\
-																					\n\
-");
+asm(
+	"\t.text\n"
+	"\t.p2align 1\n"
+	"\t.globl _longjmp\n"
+	"_longjmp:\n"
+	"\tmove.l (4,%sp),%a0\n"
+	"\tmove.l (8,%sp),%d0\n"
+	"\tbne .Llongjmp_status\n"
+	"\tmoveq #1,%d0\n"
+	".Llongjmp_status:\n"
+#if defined(SAVE_FP_REGISTERS)
+	"\tmove.l 4,%a1\n"
+	"\tbtst #4,(297,%a1)\n"
+	"\tbne .Llongjmp_restore_fp\n"
+	"\tbtst #6,(297,%a1)\n"
+	"\tbeq .Llongjmp_restored\n"
+	".Llongjmp_restore_fp:\n"
+	/* fmovem.x (64,%a0),%fp0-%fp7. */
+	"\t.short 0xf228,0xd0ff,64\n"
+	".Llongjmp_restored:\n"
+#endif /* SAVE_FP_REGISTERS */
+	"\tmovem.l (4,%a0),%d1-%d7\n"
+	"\tmovem.l (36,%a0),%a1-%a7\n"
+	"\tmove.l (%a0),(%sp)\n"
+	"\tmove.l (32,%a0),%a0\n"
+	"\trts\n"
+);
 
 /****************************************************************************/
 
