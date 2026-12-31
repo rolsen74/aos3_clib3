@@ -46,6 +46,7 @@
 char *
 fgets(char *s,int n,FILE *stream)
 {
+	struct iob * file = (struct iob *)stream;
 	char * result = s;
 	int c;
 
@@ -92,9 +93,6 @@ fgets(char *s,int n,FILE *stream)
 		goto out;
 	}
 
-	/* So that we can tell error and 'end of file' conditions apart. */
-	clearerr(stream);
-
 	/* One off for the terminating '\0'. */
 	n--;
 
@@ -103,7 +101,7 @@ fgets(char *s,int n,FILE *stream)
 		c = __getc(stream);
 		if(c == EOF)
 		{
-			if(ferror(stream))
+			if(FLAG_IS_CLEAR(file->iob_Flags,IOBF_EOF_REACHED))
 			{
 				/* Just to be on the safe side. */
 				(*s) = '\0';
