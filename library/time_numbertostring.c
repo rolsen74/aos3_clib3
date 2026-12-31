@@ -51,8 +51,10 @@ __number_to_string(
 	assert( string != NULL && max_len >= min_len );
 
 	/* One off for the terminating NUL. */
-	if(max_len > 0)
-		max_len--;
+	if(max_len == 0)
+		return(string);
+
+	max_len--;
 
 	len = 0;
 
