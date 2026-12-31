@@ -57,7 +57,10 @@ __fill_iob_read_buffer(struct iob * file)
 	if((file->iob_Flags & IOBF_BUFFER_MODE) == IOBF_BUFFER_MODE_LINE)
 	{
 		if(__flush_all_files(IOBF_BUFFER_MODE_LINE) < 0)
+		{
+			SET_FLAG(file->iob_Flags,IOBF_ERROR);
 			goto out;
+		}
 	}
 
 	SHOWMSG("calling the hook");
@@ -85,6 +88,7 @@ __fill_iob_read_buffer(struct iob * file)
 
 	file->iob_BufferReadBytes	= num_bytes_read;
 	file->iob_BufferPosition	= 0;
+	CLEAR_FLAG(file->iob_Flags,IOBF_PUSHBACK);
 
 	SHOWVALUE(file->iob_BufferReadBytes);
 
