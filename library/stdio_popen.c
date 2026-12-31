@@ -79,12 +79,9 @@ pclose(FILE *stream)
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
-	fclose(stream);
-
-	/* ZZZ we actually could catch the program's termination code
-	 * by passing an exit function address to SystemTags() below.
-	 */
-	result = OK;
+	/* SystemTags() launches asynchronously and does not provide the
+	 * child's exit status here. Preserve any error closing the stream. */
+	result = fclose(stream);
 
  out:
 
