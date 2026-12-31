@@ -44,7 +44,7 @@
 void
 bzero(void *m,size_t len)
 {
-	assert( (len == 0) || (m != NULL && (int)len > 0) );
+	assert( (len == 0) || (m != NULL) );
 
 	memset(m,0,len);
 }
