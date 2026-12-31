@@ -53,7 +53,6 @@ readv(int file_descriptor,const struct iovec *iov,int vec_count)
 	ssize_t result = EOF;
 	struct file_action_message msg;
 	ssize_t total_num_bytes_read;
-	ssize_t part_num_bytes_read;
 	ssize_t num_bytes_read;
 	struct fd * fd = NULL;
 	int i;
@@ -85,12 +84,12 @@ readv(int file_descriptor,const struct iovec *iov,int vec_count)
 	/* Check for overflow. An expensive test, but better to do it here than in the read loop. */
 	for(i = 0, total_num_bytes_read = 0 ; i < vec_count ; i++)
 	{
-		total_num_bytes_read += iov[i].iov_len;
-		if(total_num_bytes_read < 0) /* Rollover. */
+		if(iov[i].iov_len > (size_t)(SSIZE_MAX - total_num_bytes_read))
 		{
 			__set_errno(EINVAL);
 			goto out;
 		}
+		total_num_bytes_read += iov[i].iov_len;
 	}
 
 	fd = __get_file_descriptor(file_descriptor);
@@ -102,46 +101,41 @@ readv(int file_descriptor,const struct iovec *iov,int vec_count)
 
 	__fd_lock(fd);
 
+	if(FLAG_IS_CLEAR(fd->fd_Flags,FDF_READ))
+	{
+		__set_errno(EBADF);
+		goto out;
+	}
+
 	total_num_bytes_read = 0;
-	part_num_bytes_read = 0;
 
-	i = 0;
-
-	while(i < vec_count) /* XXX: Should this loop be locked? */
+	for(i = 0 ; i < vec_count ; i++)
 	{
 		if(__check_abort_enabled)
 			__check_abort();
 
-		if(iov[i].iov_len > 0)
-		{
-			msg.fam_Action	= file_action_read;
-			msg.fam_Data	= (char *)iov[i].iov_base + part_num_bytes_read;
-			msg.fam_Size	= iov[i].iov_len - part_num_bytes_read;
+		if(iov[i].iov_len == 0)
+			continue;
 
-			num_bytes_read = (*fd->fd_Action)(fd,&msg);
-			if(num_bytes_read == EOF)
+		msg.fam_Action	= file_action_read;
+		msg.fam_Data	= iov[i].iov_base;
+		msg.fam_Size	= iov[i].iov_len;
+
+		num_bytes_read = (*fd->fd_Action)(fd,&msg);
+		if(num_bytes_read == EOF)
+		{
+			if(total_num_bytes_read == 0)
 			{
 				__set_errno(msg.fam_Error);
 				goto out;
 			}
 
-			/* End of file reached? */
-			if(num_bytes_read == 0)
-				break;
-
-			total_num_bytes_read += num_bytes_read;
-
-			part_num_bytes_read += num_bytes_read;
-			if((size_t)part_num_bytes_read < iov[i].iov_len)
-			{
-				/* Avoid busy-waiting for more data here? */
-				continue;
-			}
+			break;
 		}
 
-		part_num_bytes_read = 0;
-
-		i++;
+		total_num_bytes_read += num_bytes_read;
+		if((size_t)num_bytes_read < iov[i].iov_len)
+			break;
 	}
 
 	result = total_num_bytes_read;
