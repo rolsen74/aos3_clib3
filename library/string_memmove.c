@@ -325,7 +325,7 @@ memmove(void *dest, const void * src, size_t len)
 {
 	void * result = dest;
 
-	assert( (len == 0) || (dest != NULL && src != NULL && (int)len > 0) );
+	assert( len == 0 || (dest != NULL && src != NULL) );
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
@@ -351,10 +351,25 @@ memmove(void *dest, const void * src, size_t len)
 
 /****************************************************************************/
 
+#include <stdint.h>
+
+/* Copy words without imposing an effective type on the caller's objects. */
+#if defined(__GNUC__) && defined(M68020)
+typedef unsigned long copy_word __attribute__((__may_alias__, __aligned__(1)));
+#elif defined(__GNUC__)
+typedef unsigned long copy_word __attribute__((__may_alias__));
+#else
+typedef unsigned long copy_word;
+#endif
+
 INLINE STATIC VOID
-__memmove(unsigned char * to,unsigned char * from,size_t len)
+__memmove(unsigned char * to,const unsigned char * from,size_t len)
 {
-	if(from < to && to < from + len)
+	uintptr_t to_addr = (uintptr_t)to;
+	uintptr_t from_addr = (uintptr_t)from;
+	uintptr_t distance = to_addr >= from_addr ? to_addr - from_addr : from_addr - to_addr;
+
+	if(to_addr > from_addr && distance < len)
 	{
 		to		+= len;
 		from	+= len;
@@ -365,8 +380,6 @@ __memmove(unsigned char * to,unsigned char * from,size_t len)
 		 */
 		if(len > 4 * sizeof(long))
 		{
-			size_t distance;
-
 			/* Try to align both source and destination to an even address. */
 			if(IS_UNALIGNED(to) && IS_UNALIGNED(from))
 			{
@@ -389,16 +402,14 @@ __memmove(unsigned char * to,unsigned char * from,size_t len)
 			 * than a long word, don't dive into the copying routine below since
 			 * the overlapping copying may clobber data.
 			 */
-			distance = (size_t)(to - from);
-
 			/* If both source and destination are aligned to addresses which are
 			 * multiples of four and there is still enough data left to be copied,
 			 * try to move it in larger chunks.
 			 */
 			if(distance >= sizeof(long) && len >= sizeof(long) && IS_LONG_ALIGNED(to) && IS_LONG_ALIGNED(from))
 			{
-				unsigned long * _to		= (unsigned long *)to;
-				unsigned long * _from	= (unsigned long *)from;
+				copy_word * _to		= (copy_word *)to;
+				const copy_word * _from	= (const copy_word *)from;
 
 				/* An unrolled transfer loop, which shifts 32 bytes per iteration. */
 				while(len >= 8 * sizeof(long))
@@ -448,7 +459,7 @@ __memmove(unsigned char * to,unsigned char * from,size_t len)
 				}		
 
 				to		= (unsigned char *)_to;
-				from	= (unsigned char *)_from;
+				from	= (const unsigned char *)_from;
 			}
 		}
 
@@ -464,8 +475,6 @@ __memmove(unsigned char * to,unsigned char * from,size_t len)
 		 */
 		if(len > 4 * sizeof(long))
 		{
-			size_t distance;
-
 			/* Try to align both source and destination to an even address. */
 			if(IS_UNALIGNED(to) && IS_UNALIGNED(from))
 			{
@@ -488,19 +497,14 @@ __memmove(unsigned char * to,unsigned char * from,size_t len)
 			 * than a long word, don't dive into the copying routine below since
 			 * the overlapping copying may clobber data.
 			 */
-			if(to >= from)
-				distance = (size_t)(to - from);
-			else
-				distance = (size_t)(from - to);
-
 			/* If both source and destination are aligned to addresses which are
 			 * multiples of four and there is still enough data left to be copied,
 			 * try to move it in larger chunks.
 			 */
 			if(distance >= sizeof(long) && len >= sizeof(long) && IS_LONG_ALIGNED(to) && IS_LONG_ALIGNED(from))
 			{
-				unsigned long * _to		= (unsigned long *)to;
-				unsigned long * _from	= (unsigned long *)from;
+				copy_word * _to		= (copy_word *)to;
+				const copy_word * _from	= (const copy_word *)from;
 
 				/* An unrolled transfer loop, which shifts 32 bytes per iteration. */
 				while(len >= 8 * sizeof(long))
@@ -550,7 +554,7 @@ __memmove(unsigned char * to,unsigned char * from,size_t len)
 				}		
 
 				to		= (unsigned char *)_to;
-				from	= (unsigned char *)_from;
+				from	= (const unsigned char *)_from;
 			}
 		}
 
@@ -567,7 +571,7 @@ memmove(void *dest, const void * src, size_t len)
 {
 	void * result = dest;
 
-	assert( (len == 0) || (dest != NULL && src != NULL && (int)len > 0) );
+	assert( len == 0 || (dest != NULL && src != NULL) );
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
@@ -602,7 +606,7 @@ memmove(void *dest, const void * src, size_t len)
 		}
 		#else
 		{
-			__memmove((unsigned char *)to,(unsigned char *)from,len);
+			__memmove((unsigned char *)to,(const unsigned char *)from,len);
 		}
 		#endif
 	}
