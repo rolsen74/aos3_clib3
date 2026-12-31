@@ -56,8 +56,6 @@ DoMethodA(Object * obj,Msg msg)
 	SHOWPOINTER(obj);
 	SHOWPOINTER(msg);
 
-	assert(obj != NULL);
-
 	if(obj != NULL)
 	{
 		Class * cl;
@@ -85,8 +83,6 @@ DoMethod(Object *obj, ULONG method_id, ...)
 
 	SHOWPOINTER(obj);
 	SHOWVALUE(method_id);
-
-	assert( obj != NULL );
 
 	if(obj != NULL)
 		result = DoMethodA(obj,(Msg)&method_id);
