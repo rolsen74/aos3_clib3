@@ -83,7 +83,7 @@ asm(
 	"___log10:\n"
 	"\n"
 	"\tmovel\ta6,sp@-\n"
-	"\tmovel\t" A4(_MathIeeeDoubBasBase) ",a6\n"
+	"\tmovel\t" A4(_MathIeeeDoubTransBase) ",a6\n"
 	"\tmoveml\tsp@(8),d0/d1\n"
 	"\tjsr\t\ta6@(-126:W)\n"
 	"\tmovel\tsp@+,a6\n"
@@ -184,20 +184,27 @@ __log10(double x)
 double
 log10(double x)
 {
-	double result;
+	ULONG high, low, magnitude;
 
-	if(x > 0)
+	EXTRACT_WORDS(high,low,x);
+	magnitude = high & 0x7fffffffU;
+	if(magnitude > 0x7ff00000U || (magnitude == 0x7ff00000U && low != 0))
 	{
-		result = __log10(x);
+		SET_HIGH_WORD(x,high | 0x00080000U);
+		return x;
 	}
-	else
+	if((magnitude | low) == 0)
 	{
 		__set_errno(ERANGE);
-
-		result = -__inf();
+		return -__inf();
+	}
+	if(high & 0x80000000U)
+	{
+		__set_errno(EDOM);
+		return nan("");
 	}
 
-	return(result);
+	return __log10(x);
 }
 
 /****************************************************************************/
