@@ -72,8 +72,17 @@ extern "C" {
 #define	RLIM_DATA	4
 #define	RLIM_FSIZE	5
 #define	RLIM_NOFILE	6
-#define	RLIM_OFILE	RLIMIT_NOFILE
+#define	RLIM_OFILE	RLIM_NOFILE
 #define	RLIM_STACK	7
+
+#define RLIMIT_AS      RLIM_AS
+#define RLIMIT_CORE    RLIM_CORE
+#define RLIMIT_CPU     RLIM_CPU
+#define RLIMIT_DATA    RLIM_DATA
+#define RLIMIT_FSIZE   RLIM_FSIZE
+#define RLIMIT_NOFILE  RLIM_NOFILE
+#define RLIMIT_OFILE   RLIM_NOFILE
+#define RLIMIT_STACK   RLIM_STACK
 
 /****************************************************************************/
 
