@@ -59,11 +59,9 @@ __vasprintf_hook_entry(
 	struct file_action_message *	fam)
 {
 	int result = EOF;
-	int num_bytes_left;
-	int num_bytes;
+	LONG required;
 
 	assert( fam != NULL && string_iob != NULL );
-	assert( fam->fam_Action == file_action_write );
 
 	if(fam->fam_Action != file_action_write)
 	{
@@ -71,14 +69,27 @@ __vasprintf_hook_entry(
 		goto out;
 	}
 
-	if(string_iob->iob_StringPosition + fam->fam_Size > string_iob->iob_StringSize)
+	if(fam->fam_Size < 0 || fam->fam_Size > LONG_MAX - string_iob->iob_StringPosition)
+	{
+		fam->fam_Error = EOVERFLOW;
+		goto out;
+	}
+
+	if(fam->fam_Size == 0)
+	{
+		result = 0;
+		goto out;
+	}
+
+	required = string_iob->iob_StringPosition + fam->fam_Size;
+	if(required > string_iob->iob_StringSize)
 	{
 		const int granularity = 64;
 
 		size_t new_size;
 		char * buffer;
 
-		new_size = string_iob->iob_StringPosition + fam->fam_Size + granularity;
+		new_size = required <= LONG_MAX - granularity ? required + granularity : required;
 
 		buffer = __malloc(new_size,string_iob->iob_File,string_iob->iob_Line);
 		if(buffer == NULL)
@@ -89,7 +100,7 @@ __vasprintf_hook_entry(
 
 		if(string_iob->iob_String != NULL)
 		{
-			memmove(buffer,string_iob->iob_String,(size_t)string_iob->iob_StringSize);
+			memmove(buffer,string_iob->iob_String,(size_t)string_iob->iob_StringPosition);
 
 			__free(string_iob->iob_String,string_iob->iob_File,string_iob->iob_Line);
 		}
@@ -100,19 +111,12 @@ __vasprintf_hook_entry(
 
 	assert( string_iob->iob_StringPosition <= string_iob->iob_StringSize );
 
-	num_bytes_left = string_iob->iob_StringSize - string_iob->iob_StringPosition;
-
-	num_bytes = fam->fam_Size;
-	if(num_bytes > num_bytes_left)
-		num_bytes = num_bytes_left;
-
-	assert( num_bytes >= 0 );
 	assert( fam->fam_Data != NULL );
 
-	memmove(&string_iob->iob_String[string_iob->iob_StringPosition],fam->fam_Data,(size_t)num_bytes);
-	string_iob->iob_StringPosition += num_bytes;
+	memmove(&string_iob->iob_String[string_iob->iob_StringPosition],fam->fam_Data,(size_t)fam->fam_Size);
+	string_iob->iob_StringPosition = required;
 
-	result = num_bytes;
+	result = fam->fam_Size;
 
  out:
 
