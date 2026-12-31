@@ -59,8 +59,6 @@ ivln10     =  4.3429449201e-01, /* 0x3ede5bd9 */
 log10_2hi  =  3.0102920532e-01, /* 0x3e9a2080 */
 log10_2lo  =  7.9034151668e-07; /* 0x355427db */
 
-static const float zero   =  0.0;
-
 float
 log10f(float x)
 {
@@ -69,15 +67,26 @@ log10f(float x)
 
 	GET_FLOAT_WORD(hx,x);
 
+	if((hx & 0x7fffffffU) > 0x7f800000U) {
+	    SET_FLOAT_WORD(x,hx | 0x00400000U);
+	    return x;
+	}
+	if(hx == 0x7f800000L)
+	    return x;
+
         k=0;
         if (hx < 0x00800000) {                  /* x < 2**-126  */
-            if ((hx&0x7fffffff)==0)
-                return -two25/zero;             /* log(+-0)=-inf */
-            if (hx<0) return (x-x)/zero;        /* log(-#) = NaN */
+	    if ((hx&0x7fffffff)==0) {
+	        __set_errno(ERANGE);
+	        return -__inff();
+	    }
+	    if (hx<0) {
+	        __set_errno(EDOM);
+	        return nanf("");
+	    }
             k -= 25; x *= two25; /* subnormal number, scale up x */
 	    GET_FLOAT_WORD(hx,x);
         }
-	if (hx >= 0x7f800000) return x+x;
 	k += (hx>>23)-127;
 	i  = ((ULONG)k&0x80000000U)>>31;
         hx = (hx&0x007fffff)|((0x7f-i)<<23);
