@@ -44,7 +44,7 @@
 void
 bcopy(const void *src,void *dest,size_t len)
 {
-	assert( (len == 0) || (src != NULL && dest != NULL && (int)len > 0) );
+	assert( (len == 0) || (src != NULL && dest != NULL) );
 
 	memmove(dest,src,len);
 }
