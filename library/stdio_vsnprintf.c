@@ -61,7 +61,7 @@ vsnprintf(char *buffer,size_t size,const char *format,va_list arg)
 	SHOWSTRING(format);
 	SHOWPOINTER(arg);
 
-	assert( format != NULL && arg != NULL && (int)size >= 0 );
+	assert( format != NULL && arg != NULL );
 
 	if(__check_abort_enabled)
 		__check_abort();
@@ -77,6 +77,12 @@ vsnprintf(char *buffer,size_t size,const char *format,va_list arg)
 		}
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
+
+	if(size > INT_MAX)
+	{
+		__set_errno(EOVERFLOW);
+		goto out;
+	}
 
 	__initialize_iob(&string_iob,__vsnprintf_hook_entry,
 		NULL,
