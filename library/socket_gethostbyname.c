@@ -56,7 +56,6 @@ gethostbyname(const char *name)
 
 	SHOWSTRING(name);
 
-	assert(name != NULL);
 	assert(__SocketBase != NULL);
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
@@ -70,6 +69,8 @@ gethostbyname(const char *name)
 		}
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
+
+	assert(name != NULL);
 
 	PROFILE_OFF();
 	result = __gethostbyname((STRPTR)name);
