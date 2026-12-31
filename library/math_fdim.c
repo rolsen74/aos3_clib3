@@ -46,6 +46,11 @@ fdim(double x,double y)
 {
 	double result;
 
+	if(isnan(x))
+		return(x);
+	if(isnan(y))
+		return(y);
+
 	if(x > y)
 		result = x - y;
 	else
