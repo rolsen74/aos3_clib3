@@ -35,11 +35,32 @@
 #include "wchar_headers.h"
 #endif /* _WCHAR_HEADERS_H */
 
+#include "wchar_convert.h"
+
 /****************************************************************************/
+
+#if defined(USE_64_BIT_INTS)
 
 long long
 wcstoll(const wchar_t *str, wchar_t **ptr, int base)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	const wchar_uint_t negative_limit = (wchar_uint_t)(-(LLONG_MIN + 1)) + 1;
+	wchar_uint_t value;
+	int negative;
+	int overflow;
+
+	value = __wchar_parse_integer(str,ptr,base,LLONG_MAX,negative_limit,&negative,&overflow);
+
+	if(overflow)
+	{
+		__set_errno(ERANGE);
+		return(negative ? LLONG_MIN : LLONG_MAX);
+	}
+
+	if(negative)
+		return(value == negative_limit ? LLONG_MIN : -(long long)value);
+
+	return((long long)value);
 }
+
+#endif /* USE_64_BIT_INTS */
