@@ -41,11 +41,11 @@
 
 /****************************************************************************/
 
-/* ZZZ unimplemented */
+/* Floating-point environment access is not implemented. */
 int
 fegetround(void)
 {
-	return(0);
+	return(-1);
 }
 
 /****************************************************************************/
