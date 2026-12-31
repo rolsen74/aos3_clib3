@@ -32,17 +32,13 @@
  */
 
 #ifndef _WCTYPE_HEADERS_H
-#include <wctype.h>
+#include "wctype_headers.h"
 #endif /* _WCTYPE_HEADERS_H */
 
-#include <ctype.h>
-
 /****************************************************************************/
-
-/* Implementation based on musl */
 
 int
 iswblank(wint_t c)
 {
-	return isblank(c);
+	return(__WCTYPE_IS_BYTE(c) && (isblank)((int)c));
 }
