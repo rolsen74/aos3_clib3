@@ -60,8 +60,6 @@ __realloc(void *ptr,size_t size,const char * file,int line)
 	SHOWPOINTER(ptr);
 	SHOWVALUE(size);
 
-	assert( (int)size >= 0 );
-
 	if(ptr == NULL)
 	{
 		D(("calling malloc(%ld)",size));
