@@ -51,7 +51,15 @@ __grow_fd_table(int max_fd)
 	int result = ERROR;
 
 	if(max_fd == 0)
+	{
+		if(__num_fd > INT_MAX - granularity)
+		{
+			__set_errno(ENOMEM);
+			goto out;
+		}
+
 		new_num_fd = __num_fd + granularity;
+	}
 	else
 		new_num_fd = max_fd;
 
@@ -59,6 +67,12 @@ __grow_fd_table(int max_fd)
 	{
 		struct fd ** new_fd;
 		int i;
+
+		if((size_t)new_num_fd > (size_t)-1 / sizeof(*new_fd))
+		{
+			__set_errno(ENOMEM);
+			goto out;
+		}
 
 		new_fd = malloc(sizeof(*new_fd) * new_num_fd);
 		if(new_fd == NULL)
