@@ -68,7 +68,12 @@
 #define tr_node		Request
 #define tr_time		Time
 
-#endif /* __NEW_TIMEVAL_DEFINITION_USED__ */
+#elif defined(__TIME_TYPES_DEFINED__) && defined(__USE_NEW_TIMEVAL__)
+
+#define timeval		TimeVal
+#define timerequest	TimeRequest
+
+#endif
 
 /****************************************************************************/
 
@@ -100,19 +105,13 @@ DoTimer(struct timeval *tv,LONG unit,LONG command)
 	}
 	#else
 	{
-		mp = AllocVec(sizeof(*mp),MEMF_ANY|MEMF_PUBLIC|MEMF_CLEAR);
+		/* Keep the timer completion separate from the task's reserved signals. */
+		mp = CreateMsgPort();
 		if(mp == NULL)
 		{
 			error = IOERR_OPENFAIL;
 			goto out;
 		}
-
-		mp->mp_Node.ln_Type	= NT_MSGPORT;
-		mp->mp_Flags		= PA_SIGNAL;
-		mp->mp_SigBit		= SIGB_SINGLE;
-		mp->mp_SigTask		= FindTask(NULL);
-
-		NewList(&mp->mp_MsgList);
 	}
 	#endif /* __amigaos4__ */
 
@@ -127,9 +126,12 @@ DoTimer(struct timeval *tv,LONG unit,LONG command)
 	if(error != 0)
 		goto out;
 
-	tr->tr_node.io_Command	= command;
-	tr->tr_time.tv_secs		= tv->tv_secs;
-	tr->tr_time.tv_micro	= tv->tv_micro;
+	tr->tr_node.io_Command = command;
+	if(command != TR_GETSYSTIME)
+	{
+		tr->tr_time.tv_secs = tv->tv_secs;
+		tr->tr_time.tv_micro = tv->tv_micro;
+	}
 
 	SetSignal(0,(1UL << mp->mp_SigBit));
 
@@ -155,7 +157,8 @@ DoTimer(struct timeval *tv,LONG unit,LONG command)
 	}
 	#else
 	{
-		FreeVec(mp);
+		if(mp != NULL)
+			DeleteMsgPort(mp);
 	}
 	#endif /* __amigaos4__ */
 
