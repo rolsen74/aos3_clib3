@@ -60,11 +60,30 @@
 #include "macros.h"
 #endif /* _MACROS_H */
 
+#ifndef _STDLIB_PROTOS_H
+#include "stdlib_protos.h"
+#endif /* _STDLIB_PROTOS_H */
+
+/****************************************************************************/
+
 #ifndef _DEBUG_H
 #include "debug.h"
 #endif /* _DEBUG_H */
 
 /****************************************************************************/
+
+/* The block routines read and write objects of arbitrary declared types. */
+#if defined(__GNUC__) && (__GNUC__ > 3 || (__GNUC__ == 3 && __GNUC_MINOR__ >= 3))
+typedef unsigned short string_word __attribute__((__may_alias__));
+#if defined(M68020)
+typedef unsigned long string_longword __attribute__((__may_alias__, __aligned__(1)));
+#else
+typedef unsigned long string_longword __attribute__((__may_alias__));
+#endif /* M68020 */
+#else
+typedef unsigned short string_word;
+typedef unsigned long string_longword;
+#endif
 
 /* Address is neither aligned to a word or long word boundary. */
 #define IS_UNALIGNED(a) ((((unsigned long)(a)) & 1) != 0)
