@@ -74,10 +74,10 @@ __wildcard_quote_parameter(unsigned int parameter)
 
 	/* Can we mark this parameter as quoted or do we need more
 	   room in the buffer? */
-	num_bytes = (parameter + 7) / 8;
-	if(num_bytes >= quote_vector_size)
+	num_bytes = parameter / 8 + 1;
+	if(num_bytes > quote_vector_size)
 	{
-		size_t new_quote_vector_size = quote_vector_size + 8;
+		size_t new_quote_vector_size = ((num_bytes + 7) / 8) * 8;
 		UBYTE * new_quote_vector;
 
 		/* Allocate a larger buffer. */
@@ -93,7 +93,7 @@ __wildcard_quote_parameter(unsigned int parameter)
 	}
 
 	assert( quote_vector != NULL );
-	assert( num_bytes < quote_vector_size );
+	assert( num_bytes <= quote_vector_size );
 
 	quote_vector[parameter / 8] |= 1 << (7 - (parameter % 8));
 
@@ -107,6 +107,7 @@ __wildcard_quote_parameter(unsigned int parameter)
 /****************************************************************************/
 
 static struct AnchorPath * anchor;
+static BOOL anchor_matching;
 
 /****************************************************************************/
 
@@ -116,7 +117,8 @@ CLIB_DESTRUCTOR(__wildcard_expand_exit)
 
 	if(anchor != NULL)
 	{
-		MatchEnd(anchor);
+		if(anchor_matching)
+			MatchEnd(anchor);
 
 		#if defined(__amigaos4__)
 		{
@@ -230,7 +232,7 @@ __wildcard_expand_init(void)
 		match_made = FALSE;
 
 		/* Check if the string is quoted. Quoted strings are never expanded. */
-		if(i > 0 && (quote_vector == NULL || (quote_vector[i / 8] & (1 << (7 - (i % 8)))) == 0))
+		if(i > 0 && ((size_t)(i / 8) >= quote_vector_size || (quote_vector[i / 8] & (1 << (7 - (i % 8)))) == 0))
 		{
 			size_t arg_len,star_count,j;
 			char last_c;
@@ -300,6 +302,7 @@ __wildcard_expand_init(void)
 				LONG rc;
 
 				rc = MatchFirst(arg,ap);
+				anchor_matching = TRUE;
 
 				while(TRUE)
 				{
@@ -365,6 +368,7 @@ __wildcard_expand_init(void)
 				}
 
 				MatchEnd(ap);
+				anchor_matching = FALSE;
 			}
 		}
 
@@ -479,7 +483,11 @@ __wildcard_expand_init(void)
 
 	if(ap != NULL)
 	{
-		MatchEnd(ap);
+		if(anchor_matching)
+		{
+			MatchEnd(ap);
+			anchor_matching = FALSE;
+		}
 
 		#if defined(__amigaos4__)
 		{
