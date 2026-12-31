@@ -72,24 +72,24 @@ extern double __floor(double x);
 
 /****************************************************************************/
 
-asm("
-
-	.text
-	.even
-
-	.globl	_MathIeeeDoubBasBase
-	.globl	___floor
-
-___floor:
-
-	movel	a6,sp@-
-	movel	"A4(_MathIeeeDoubBasBase)",a6
-	moveml	sp@(8),d0/d1
-	jsr		a6@(-90:W)
-	movel	sp@+,a6
-	rts
-
-");
+asm(
+	"\n"
+	"\t.text\n"
+	"\t.even\n"
+	"\n"
+	"\t.globl\t_MathIeeeDoubBasBase\n"
+	"\t.globl\t___floor\n"
+	"\n"
+	"___floor:\n"
+	"\n"
+	"\tmovel\ta6,sp@-\n"
+	"\tmovel\t" A4(_MathIeeeDoubBasBase) ",a6\n"
+	"\tmoveml\tsp@(8),d0/d1\n"
+	"\tjsr\t\ta6@(-90:W)\n"
+	"\tmovel\tsp@+,a6\n"
+	"\trts\n"
+	"\n"
+);
 
 /****************************************************************************/
 

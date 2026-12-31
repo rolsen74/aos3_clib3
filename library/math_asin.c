@@ -72,24 +72,24 @@ double __asin(double x);
 
 /****************************************************************************/
 
-asm("
-
-	.text
-	.even
-
-	.globl	_MathIeeeDoubTransBase
-	.globl	___asin
-
-___asin:
-
-	movel	a6,sp@-
-	movel	"A4(_MathIeeeDoubTransBase)",a6
-	moveml	sp@(8),d0/d1
-	jsr		a6@(-114:W)
-	movel	sp@+,a6
-	rts
-
-");
+asm(
+	"\n"
+	"\t.text\n"
+	"\t.even\n"
+	"\n"
+	"\t.globl\t_MathIeeeDoubTransBase\n"
+	"\t.globl\t___asin\n"
+	"\n"
+	"___asin:\n"
+	"\n"
+	"\tmovel\ta6,sp@-\n"
+	"\tmovel\t" A4(_MathIeeeDoubTransBase) ",a6\n"
+	"\tmoveml\tsp@(8),d0/d1\n"
+	"\tjsr\t\ta6@(-114:W)\n"
+	"\tmovel\tsp@+,a6\n"
+	"\trts\n"
+	"\n"
+);
 
 /****************************************************************************/
 

@@ -124,6 +124,13 @@ WARNINGS = \
 INCLUDES = -Iinclude -I. -Inetinclude
 #OPTIONS = -fno-builtin -fno-common -DDEBUG
  OPTIONS = -fno-builtin -fno-common -DNDEBUG
+
+# Supported by the modern GNU Hunk linker and LLD. Legacy linkers can
+# still generate the library's constructor lists from stabs records.
+HUNK_LISTS ?= 1
+ifeq ($(HUNK_LISTS),1)
+OPTIONS += -DCLIB2_HUNK_LISTS
+endif
 #OPTIONS = -fno-builtin -fno-common -DNDEBUG -D__THREAD_SAFE
 #OPTIONS = -fno-builtin -fno-common -D__MEM_DEBUG
 #OPTIONS = -fno-builtin -fno-common -DDEBUG -D__MEM_DEBUG -DNO_INLINE_STDARG

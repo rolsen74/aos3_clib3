@@ -45,34 +45,34 @@
 
 /****************************************************************************/
 
-asm("
-
-	.text
-	.even
-
-	.globl	___modsi3
-
-| D1.L = D0.L % D1.L signed
-
-___modsi3:
-
-	moveml	sp@(4:W),d0/d1
-	jbsr	___divsi4
-	movel	d1,d0
-	rts
-
-	.globl	___divsi3
-	.globl	___UtilityBase
-
-| D0.L = D0.L / D1.L signed
-
-___divsi3:
-	moveml	sp@(4:W),d0/d1
-___divsi4:
-	movel	"A4(___UtilityBase)",a0
-	jmp		a0@(-150:W)
-
-");
+asm(
+	"\n"
+	"\t.text\n"
+	"\t.even\n"
+	"\n"
+	"\t.globl\t___modsi3\n"
+	"\n"
+	"| D1.L = D0.L % D1.L signed\n"
+	"\n"
+	"___modsi3:\n"
+	"\n"
+	"\tmoveml\tsp@(4:W),d0/d1\n"
+	"\tjbsr\t___divsi4\n"
+	"\tmovel\td1,d0\n"
+	"\trts\n"
+	"\n"
+	"\t.globl\t___divsi3\n"
+	"\t.globl\t___UtilityBase\n"
+	"\n"
+	"| D0.L = D0.L / D1.L signed\n"
+	"\n"
+	"___divsi3:\n"
+	"\tmoveml\tsp@(4:W),d0/d1\n"
+	"___divsi4:\n"
+	"\tmovel\t" A4(___UtilityBase) ",a0\n"
+	"\tjmp\t\ta0@(-150:W)\n"
+	"\n"
+);
 
 /****************************************************************************/
 

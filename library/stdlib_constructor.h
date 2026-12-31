@@ -78,19 +78,41 @@
 	STATIC VOID (*__##name##_dtor)(VOID) __attribute__((used,section(".dtors._" #pri))) = name##_dtor; \
 	STATIC VOID name##_dtor(VOID)
 
+#elif defined(CLIB2_HUNK_LISTS)
+
+struct private_function
+{
+	void (*function)(void);
+	int priority;
+};
+
+/* The Hunk linker sorts these sections by name between the start and end
+   markers. Keep the private tables writable for the startup priority sort. */
+#define CONSTRUCTOR(name,pri) \
+	STATIC VOID __ctor_##name(VOID); \
+	STATIC struct private_function __init_##name \
+		__attribute__((used,section(".dlist___INIT_LIST__.1"))) = { __ctor_##name, pri }; \
+	STATIC VOID __ctor_##name(VOID)
+
+#define DESTRUCTOR(name,pri) \
+	STATIC VOID __dtor_##name(VOID); \
+	STATIC struct private_function __exit_##name \
+		__attribute__((used,section(".dlist___EXIT_LIST__.1"))) = { __dtor_##name, pri }; \
+	STATIC VOID __dtor_##name(VOID)
+
 #else
 
 #define CONSTRUCTOR(name,pri) \
 	asm(".stabs \"___INIT_LIST__\",22,0,0,___ctor_" #name); \
 	asm(".stabs \"___INIT_LIST__\",20,0,0," #pri); \
-	VOID __ctor_##name##(VOID); \
-	VOID __ctor_##name##(VOID)
+	VOID __ctor_##name(VOID); \
+	VOID __ctor_##name(VOID)
 
 #define DESTRUCTOR(name,pri) \
 	asm(".stabs \"___EXIT_LIST__\",22,0,0,___dtor_" #name); \
 	asm(".stabs \"___EXIT_LIST__\",20,0,0," #pri); \
-	VOID __dtor_##name##(VOID); \
-	VOID __dtor_##name##(VOID)
+	VOID __dtor_##name(VOID); \
+	VOID __dtor_##name(VOID)
 
 #endif /* __amigaos4__ */
 

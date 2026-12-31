@@ -35,26 +35,26 @@
 
 /****************************************************************************/
 
-asm("
-
-h_SubEntry = 12
-
-	.text
-	.even
-
-	.globl	_HookEntry
-
-_HookEntry:
-
-	movel	a1,sp@-
-	movel	a2,sp@-
-	movel	a0,sp@-
-	movel	a0@(h_SubEntry:W),a0
-	jsr		a0@
-	lea		sp@(12:W),sp
-	rts
-
-");
+asm(
+	"\n"
+	"h_SubEntry = 12\n"
+	"\n"
+	"\t.text\n"
+	"\t.even\n"
+	"\n"
+	"\t.globl\t_HookEntry\n"
+	"\n"
+	"_HookEntry:\n"
+	"\n"
+	"\tmovel\ta1,sp@-\n"
+	"\tmovel\ta2,sp@-\n"
+	"\tmovel\ta0,sp@-\n"
+	"\tmovel\ta0@(h_SubEntry:W),a0\n"
+	"\tjsr\t\ta0@\n"
+	"\tlea\t\tsp@(12:W),sp\n"
+	"\trts\n"
+	"\n"
+);
 
 /****************************************************************************/
 

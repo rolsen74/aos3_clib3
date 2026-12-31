@@ -47,136 +47,136 @@
 
 /****************************************************************************/
 
-asm("
-	.text
-	.even
-
-	.globl	___bcopy
-
-___bcopy:
-
-	moveml	sp@(4),a0-a1
-	movel	sp@(12),d0
-
-	movew	a0,d1			| Make sure that A0 is long word aligned.
-	andiw	#3,d1
-	beq		already_aligned
-
-	notw	d1				| This may de-align A1, but that's life.
-	andiw	#3,d1
-
-align_loop:
-
-	moveb	a0@+,a1@+		| Move from one to four bytes to long
-	subql	#1,d0			| word align A0.
-	dbeq	d1,align_loop
-	beq		done
-
-already_aligned:
-
-	movew	d0,d1
-	andiw	#511,d1
-	movew	d1,sp@-
-	moveq	#9,d1
-	lsrl	d1,d0
-	beq		no_big_chunks_to_move
-
-	moveml	d2-d7/a2-a6,sp@-
-	swap	d0
-	movew	d0,sp@-
-	swap	d0
-	bra		move_big_chunk_end
-
-move_big_chunk:
-
-	moveml	a0@+,d1-d7/a2-a6
-	moveml	d1-d7/a2-a6,a1@
-	moveml	a0@+,d1-d7/a2-a6
-	moveml	d1-d7/a2-a6,a1@(48)
-	moveml	a0@+,d1-d7/a2-a6
-	moveml	d1-d7/a2-a6,a1@(96)
-	moveml	a0@+,d1-d7/a2-a6
-	moveml	d1-d7/a2-a6,a1@(144)
-	moveml	a0@+,d1-d7/a2-a6
-	moveml	d1-d7/a2-a6,a1@(192)
-	moveml	a0@+,d1-d7/a2-a6
-	moveml	d1-d7/a2-a6,a1@(240)
-	moveml	a0@+,d1-d7/a2-a6
-	moveml	d1-d7/a2-a6,a1@(288)
-	moveml	a0@+,d1-d7/a2-a6
-	moveml	d1-d7/a2-a6,a1@(336)
-	moveml	a0@+,d1-d7/a2-a6
-	moveml	d1-d7/a2-a6,a1@(384)
-	moveml	a0@+,d1-d7/a2-a6
-	moveml	d1-d7/a2-a6,a1@(432)
-	moveml	a0@+,d1-d7/a2
-	moveml	d1-d7/a2,a1@(480)
-	addaw	#512,a1
-
-move_big_chunk_end:
-
-	dbf		d0,move_big_chunk
-	subqw	#1,sp@
-	bge		move_big_chunk
-
-	addqw	#2,sp
-
-	moveml	sp@+,d2-d7/a2-a6
-
-no_big_chunks_to_move:
-
-	movew	sp@+,d0
-
-	movew	d0,d1
-	lsrw	#5,d1			| D1 now holds numbytes / 32 and
-	andiw	#31,d0			| D0 holds numbytes % 32.
-
-	bra	move_eight_longs_end
-
-move_eight_longs:
-
-	movel	a0@+,a1@+
-	movel	a0@+,a1@+
-	movel	a0@+,a1@+
-	movel	a0@+,a1@+
-	movel	a0@+,a1@+
-	movel	a0@+,a1@+
-	movel	a0@+,a1@+
-	movel	a0@+,a1@+
-
-move_eight_longs_end:
-
-	dbf		d1,move_eight_longs
-
-	movew	d0,d1
-	lsrw	#2,d1			| D1 now holds numbytes / 4 and
-
-	bra		move_long_end
-
-move_long:
-
-	movel	a0@+,a1@+
-
-move_long_end:
-
-	dbf		d1,move_long
-
-	andiw	#3,d0			| D0 holds numbytes % 4.
-	bra		move_byte_end
-
-move_byte:
-
-	moveb	a0@+,a1@+
-
-move_byte_end:
-
-	dbf		d0,move_byte
-
-done:
-
-	rts
-
-");
+asm(
+	"\t.text\n"
+	"\t.even\n"
+	"\n"
+	"\t.globl\t___bcopy\n"
+	"\n"
+	"___bcopy:\n"
+	"\n"
+	"\tmoveml\tsp@(4),a0-a1\n"
+	"\tmovel\tsp@(12),d0\n"
+	"\n"
+	"\tmovew\ta0,d1\t\t\t| Make sure that A0 is long word aligned.\n"
+	"\tandiw\t#3,d1\n"
+	"\tbeq\t\talready_aligned\n"
+	"\n"
+	"\tnotw\td1\t\t\t\t| This may de-align A1, but that's life.\n"
+	"\tandiw\t#3,d1\n"
+	"\n"
+	"align_loop:\n"
+	"\n"
+	"\tmoveb\ta0@+,a1@+\t\t| Move from one to four bytes to long\n"
+	"\tsubql\t#1,d0\t\t\t| word align A0.\n"
+	"\tdbeq\td1,align_loop\n"
+	"\tbeq\t\tdone\n"
+	"\n"
+	"already_aligned:\n"
+	"\n"
+	"\tmovew\td0,d1\n"
+	"\tandiw\t#511,d1\n"
+	"\tmovew\td1,sp@-\n"
+	"\tmoveq\t#9,d1\n"
+	"\tlsrl\td1,d0\n"
+	"\tbeq\t\tno_big_chunks_to_move\n"
+	"\n"
+	"\tmoveml\td2-d7/a2-a6,sp@-\n"
+	"\tswap\td0\n"
+	"\tmovew\td0,sp@-\n"
+	"\tswap\td0\n"
+	"\tbra\t\tmove_big_chunk_end\n"
+	"\n"
+	"move_big_chunk:\n"
+	"\n"
+	"\tmoveml\ta0@+,d1-d7/a2-a6\n"
+	"\tmoveml\td1-d7/a2-a6,a1@\n"
+	"\tmoveml\ta0@+,d1-d7/a2-a6\n"
+	"\tmoveml\td1-d7/a2-a6,a1@(48)\n"
+	"\tmoveml\ta0@+,d1-d7/a2-a6\n"
+	"\tmoveml\td1-d7/a2-a6,a1@(96)\n"
+	"\tmoveml\ta0@+,d1-d7/a2-a6\n"
+	"\tmoveml\td1-d7/a2-a6,a1@(144)\n"
+	"\tmoveml\ta0@+,d1-d7/a2-a6\n"
+	"\tmoveml\td1-d7/a2-a6,a1@(192)\n"
+	"\tmoveml\ta0@+,d1-d7/a2-a6\n"
+	"\tmoveml\td1-d7/a2-a6,a1@(240)\n"
+	"\tmoveml\ta0@+,d1-d7/a2-a6\n"
+	"\tmoveml\td1-d7/a2-a6,a1@(288)\n"
+	"\tmoveml\ta0@+,d1-d7/a2-a6\n"
+	"\tmoveml\td1-d7/a2-a6,a1@(336)\n"
+	"\tmoveml\ta0@+,d1-d7/a2-a6\n"
+	"\tmoveml\td1-d7/a2-a6,a1@(384)\n"
+	"\tmoveml\ta0@+,d1-d7/a2-a6\n"
+	"\tmoveml\td1-d7/a2-a6,a1@(432)\n"
+	"\tmoveml\ta0@+,d1-d7/a2\n"
+	"\tmoveml\td1-d7/a2,a1@(480)\n"
+	"\taddaw\t#512,a1\n"
+	"\n"
+	"move_big_chunk_end:\n"
+	"\n"
+	"\tdbf\t\td0,move_big_chunk\n"
+	"\tsubqw\t#1,sp@\n"
+	"\tbge\t\tmove_big_chunk\n"
+	"\n"
+	"\taddqw\t#2,sp\n"
+	"\n"
+	"\tmoveml\tsp@+,d2-d7/a2-a6\n"
+	"\n"
+	"no_big_chunks_to_move:\n"
+	"\n"
+	"\tmovew\tsp@+,d0\n"
+	"\n"
+	"\tmovew\td0,d1\n"
+	"\tlsrw\t#5,d1\t\t\t| D1 now holds numbytes / 32 and\n"
+	"\tandiw\t#31,d0\t\t\t| D0 holds numbytes % 32.\n"
+	"\n"
+	"\tbra\tmove_eight_longs_end\n"
+	"\n"
+	"move_eight_longs:\n"
+	"\n"
+	"\tmovel\ta0@+,a1@+\n"
+	"\tmovel\ta0@+,a1@+\n"
+	"\tmovel\ta0@+,a1@+\n"
+	"\tmovel\ta0@+,a1@+\n"
+	"\tmovel\ta0@+,a1@+\n"
+	"\tmovel\ta0@+,a1@+\n"
+	"\tmovel\ta0@+,a1@+\n"
+	"\tmovel\ta0@+,a1@+\n"
+	"\n"
+	"move_eight_longs_end:\n"
+	"\n"
+	"\tdbf\t\td1,move_eight_longs\n"
+	"\n"
+	"\tmovew\td0,d1\n"
+	"\tlsrw\t#2,d1\t\t\t| D1 now holds numbytes / 4 and\n"
+	"\n"
+	"\tbra\t\tmove_long_end\n"
+	"\n"
+	"move_long:\n"
+	"\n"
+	"\tmovel\ta0@+,a1@+\n"
+	"\n"
+	"move_long_end:\n"
+	"\n"
+	"\tdbf\t\td1,move_long\n"
+	"\n"
+	"\tandiw\t#3,d0\t\t\t| D0 holds numbytes % 4.\n"
+	"\tbra\t\tmove_byte_end\n"
+	"\n"
+	"move_byte:\n"
+	"\n"
+	"\tmoveb\ta0@+,a1@+\n"
+	"\n"
+	"move_byte_end:\n"
+	"\n"
+	"\tdbf\t\td0,move_byte\n"
+	"\n"
+	"done:\n"
+	"\n"
+	"\trts\n"
+	"\n"
+);
 
 /****************************************************************************/
 

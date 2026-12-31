@@ -141,16 +141,39 @@ typedef void (*func_ptr)(void);
 
 /****************************************************************************/
 
+#ifdef CLIB2_HUNK_LISTS
+#include "stdlib_constructor.h"
+
+extern struct private_function __INIT_LIST__[];
+extern struct private_function __EXIT_LIST__[];
+
+static size_t
+count_private_functions(const struct private_function *functions)
+{
+	size_t i = 0;
+	while(functions[i].function != NULL)
+		i++;
+	return i;
+}
+
+static ULONG
+count_functions(const func_ptr *functions)
+{
+	ULONG i = 0;
+	while(functions[i] != NULL)
+		i++;
+	return i;
+}
+#else
 struct private_function
 {
 	func_ptr	function;
 	int			priority;
 };
 
-/****************************************************************************/
-
 extern func_ptr __INIT_LIST__[];
 extern func_ptr __EXIT_LIST__[];
+#endif
 
 /****************************************************************************/
 
@@ -201,33 +224,41 @@ sort_private_functions(struct private_function * base, size_t count)
 static void
 call_init_functions(void)
 {
+#ifdef CLIB2_HUNK_LISTS
+	struct private_function *init_functions = &__INIT_LIST__[1];
+	struct private_function *exit_functions = &__EXIT_LIST__[1];
+	LONG num_init_functions = count_private_functions(init_functions);
+	LONG num_exit_functions = count_private_functions(exit_functions);
+#else
+	struct private_function *init_functions = (struct private_function *)&__INIT_LIST__[1];
+	struct private_function *exit_functions = (struct private_function *)&__EXIT_LIST__[1];
 	LONG num_init_functions = (LONG)(__INIT_LIST__[0]) / 2;
 	LONG num_exit_functions = (LONG)(__EXIT_LIST__[0]) / 2;
+#endif
 
 	ENTER();
 
 	SHOWVALUE(num_init_functions);
 
 	if(num_init_functions > 1)
-		sort_private_functions((struct private_function *)&__INIT_LIST__[1],num_init_functions);
+		sort_private_functions(init_functions,num_init_functions);
 
 	SHOWVALUE(num_exit_functions);
 
 	if(num_exit_functions > 1)
-		sort_private_functions((struct private_function *)&__EXIT_LIST__[1],num_exit_functions);
+		sort_private_functions(exit_functions,num_exit_functions);
 
 	if(num_init_functions > 0)
 	{
-		struct private_function * t = (struct private_function *)&__INIT_LIST__[1];
 		LONG i,j;
 
 		for(j = 0 ; j < num_init_functions ; j++)
 		{
 			i = num_init_functions - (j + 1);
 
-			D(("calling init function #%ld, 0x%08lx",i,t[i].function));
+			D(("calling init function #%ld, 0x%08lx",i,init_functions[i].function));
 
-			(*t[i].function)();
+			(*init_functions[i].function)();
 		}
 	}
 
@@ -241,7 +272,13 @@ call_init_functions(void)
 static void
 call_exit_functions(void)
 {
+#ifdef CLIB2_HUNK_LISTS
+	struct private_function *exit_functions = &__EXIT_LIST__[1];
+	LONG num_exit_functions = count_private_functions(exit_functions);
+#else
+	struct private_function *exit_functions = (struct private_function *)&__EXIT_LIST__[1];
 	LONG num_exit_functions = (LONG)(__EXIT_LIST__[0]) / 2;
+#endif
 
 	ENTER();
 
@@ -249,16 +286,15 @@ call_exit_functions(void)
 	{
 		STATIC LONG j = 0;
 
-		struct private_function * t = (struct private_function *)&__EXIT_LIST__[1];
 		LONG i;
 
 		while(j++ < num_exit_functions)
 		{
 			i = j - 1;
 
-			D(("calling exit function #%ld, 0x%08lx",i,t[i].function));
+			D(("calling exit function #%ld, 0x%08lx",i,exit_functions[i].function));
 
-			(*t[i].function)();
+			(*exit_functions[i].function)();
 		}
 	}
 
@@ -270,7 +306,11 @@ call_exit_functions(void)
 static void
 call_constructors(void)
 {
+#ifdef CLIB2_HUNK_LISTS
+	ULONG num_ctors = count_functions(&__CTOR_LIST__[1]);
+#else
 	ULONG num_ctors = (ULONG)__CTOR_LIST__[0];
+#endif
 	ULONG i;
 
 	ENTER();
@@ -293,7 +333,11 @@ call_constructors(void)
 static void
 call_destructors(void)
 {
+#ifdef CLIB2_HUNK_LISTS
+	ULONG num_dtors = count_functions(&__DTOR_LIST__[1]);
+#else
 	ULONG num_dtors = (ULONG)__DTOR_LIST__[0];
+#endif
 	static ULONG i;
 
 	ENTER();

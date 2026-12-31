@@ -310,209 +310,209 @@ _StrcpyN(STRPTR destination,STRPTR source,LONG length)
 /****************************************************************************/
 
 /* struct Environment * a0,APTR block a1,LONG d0 */
-asm("
-
-	.text
-	.even
-
-	.globl	__FreeSpace
-
-__FreeSpace:
-
-	moveal	sp@(4),a0
-	moveal	sp@(8),a1
-	movel	sp@(12),d0
-
-	movel	a6,sp@-
-	moveal	"A4(_RexxSysBase)",a6
-	jsr		a6@(-120)
-	moveal	sp@+,a6
-
-	rts
-
-");
+asm(
+	"\n"
+	"\t.text\n"
+	"\t.even\n"
+	"\n"
+	"\t.globl\t__FreeSpace\n"
+	"\n"
+	"__FreeSpace:\n"
+	"\n"
+	"\tmoveal\tsp@(4),a0\n"
+	"\tmoveal\tsp@(8),a1\n"
+	"\tmovel\tsp@(12),d0\n"
+	"\n"
+	"\tmovel\ta6,sp@-\n"
+	"\tmoveal\t" A4(_RexxSysBase) ",a6\n"
+	"\tjsr\t\ta6@(-120)\n"
+	"\tmoveal\tsp@+,a6\n"
+	"\n"
+	"\trts\n"
+	"\n"
+);
 
 /****************************************************************************/
 
 /* struct Environment * a0,LONG d0 : APTR d0 */
-asm("
-
-	.text
-	.even
-
-	.globl	__GetSpace
-
-__GetSpace:
-
-	moveal	sp@(4),a0
-	movel	sp@(8),d0
-
-	movel	a6,sp@-
-	moveal	"A4(_RexxSysBase)",a6
-	jsr		a6@(-114)
-	moveal	sp@+,a6
-
-	rts
-
-");
+asm(
+	"\n"
+	"\t.text\n"
+	"\t.even\n"
+	"\n"
+	"\t.globl\t__GetSpace\n"
+	"\n"
+	"__GetSpace:\n"
+	"\n"
+	"\tmoveal\tsp@(4),a0\n"
+	"\tmovel\tsp@(8),d0\n"
+	"\n"
+	"\tmovel\ta6,sp@-\n"
+	"\tmoveal\t" A4(_RexxSysBase) ",a6\n"
+	"\tjsr\t\ta6@(-114)\n"
+	"\tmoveal\tsp@+,a6\n"
+	"\n"
+	"\trts\n"
+	"\n"
+);
 
 /****************************************************************************/
 
 /* STRPTR a0 : LONG d0, LONG d1 */
-asm("
-
-	.text
-	.even
-
-	.globl	__IsSymbol
-
-__IsSymbol:
-
-	moveal	sp@(4),a0
-
-	movel	a6,sp@-
-	moveal	"A4(_RexxSysBase)",a6
-	jsr		a6@(-102)
-	moveal	sp@+,a6
-
-	moveal	sp@(8),a1
-	movel	d1,a1@
-
-	rts
-
-");
+asm(
+	"\n"
+	"\t.text\n"
+	"\t.even\n"
+	"\n"
+	"\t.globl\t__IsSymbol\n"
+	"\n"
+	"__IsSymbol:\n"
+	"\n"
+	"\tmoveal\tsp@(4),a0\n"
+	"\n"
+	"\tmovel\ta6,sp@-\n"
+	"\tmoveal\t" A4(_RexxSysBase) ",a6\n"
+	"\tjsr\t\ta6@(-102)\n"
+	"\tmoveal\tsp@+,a6\n"
+	"\n"
+	"\tmoveal\tsp@(8),a1\n"
+	"\tmovel\td1,a1@\n"
+	"\n"
+	"\trts\n"
+	"\n"
+);
 
 /****************************************************************************/
 
 /* struct RexxTask * a0 : struct Environment * a0 */
-asm("
-
-	.text
-	.even
-
-	.globl	__CurrentEnv
-
-__CurrentEnv:
-
-	moveal	sp@(4),a0
-
-	movel	a6,sp@-
-	moveal	"A4(_RexxSysBase)",a6
-	jsr		a6@(-108)
-	moveal	sp@+,a6
-
-	moveal	sp@(8),a1
-	movel	a0,a1@
-
-	rts
-
-");
+asm(
+	"\n"
+	"\t.text\n"
+	"\t.even\n"
+	"\n"
+	"\t.globl\t__CurrentEnv\n"
+	"\n"
+	"__CurrentEnv:\n"
+	"\n"
+	"\tmoveal\tsp@(4),a0\n"
+	"\n"
+	"\tmovel\ta6,sp@-\n"
+	"\tmoveal\t" A4(_RexxSysBase) ",a6\n"
+	"\tjsr\t\ta6@(-108)\n"
+	"\tmoveal\tsp@+,a6\n"
+	"\n"
+	"\tmoveal\tsp@(8),a1\n"
+	"\tmovel\ta0,a1@\n"
+	"\n"
+	"\trts\n"
+	"\n"
+);
 
 /****************************************************************************/
 
 /* struct Environment * a0,struct NexxStr * a1,struct NexxStr * d0,struct Node * d1 : struct NexxStr * a0, LONG d1 */
-asm("
-
-	.text
-	.even
-
-	.globl	__FetchValue
-
-__FetchValue:
-
-	moveal	sp@(4),a0
-	moveal	sp@(8),a1
-	movel	sp@(12),d0
-	movel	sp@(16),d1
-
-	movel	a6,sp@-
-	moveal	"A4(_RexxSysBase)",a6
-	jsr		a6@(-72)
-	moveal	sp@+,a6
-
-	moveal	sp@(20),a1
-	movel	a0,a1@
-	moveal	sp@(24),a1
-	movel	d1,a1@
-
-	rts
-
-");
+asm(
+	"\n"
+	"\t.text\n"
+	"\t.even\n"
+	"\n"
+	"\t.globl\t__FetchValue\n"
+	"\n"
+	"__FetchValue:\n"
+	"\n"
+	"\tmoveal\tsp@(4),a0\n"
+	"\tmoveal\tsp@(8),a1\n"
+	"\tmovel\tsp@(12),d0\n"
+	"\tmovel\tsp@(16),d1\n"
+	"\n"
+	"\tmovel\ta6,sp@-\n"
+	"\tmoveal\t" A4(_RexxSysBase) ",a6\n"
+	"\tjsr\t\ta6@(-72)\n"
+	"\tmoveal\tsp@+,a6\n"
+	"\n"
+	"\tmoveal\tsp@(20),a1\n"
+	"\tmovel\ta0,a1@\n"
+	"\tmoveal\tsp@(24),a1\n"
+	"\tmovel\td1,a1@\n"
+	"\n"
+	"\trts\n"
+	"\n"
+);
 
 /****************************************************************************/
 
 /* struct Environment a0, struct NexxStr *a1, struct NexxStr * d0 : struct Node * d0 */
-asm("
-
-	.text
-	.even
-
-	.globl	__EnterSymbol
-
-__EnterSymbol:
-
-	moveal	sp@(4),a0
-	moveal	sp@(8),a1
-	movel	sp@(12),d0
-
-	movel	a6,sp@-
-	moveal	"A4(_RexxSysBase)",a6
-	jsr		a6@(-66)
-	moveal	sp@+,a6
-
-	rts
-
-");
+asm(
+	"\n"
+	"\t.text\n"
+	"\t.even\n"
+	"\n"
+	"\t.globl\t__EnterSymbol\n"
+	"\n"
+	"__EnterSymbol:\n"
+	"\n"
+	"\tmoveal\tsp@(4),a0\n"
+	"\tmoveal\tsp@(8),a1\n"
+	"\tmovel\tsp@(12),d0\n"
+	"\n"
+	"\tmovel\ta6,sp@-\n"
+	"\tmoveal\t" A4(_RexxSysBase) ",a6\n"
+	"\tjsr\t\ta6@(-66)\n"
+	"\tmoveal\tsp@+,a6\n"
+	"\n"
+	"\trts\n"
+	"\n"
+);
 
 /****************************************************************************/
 
 /* struct Environment *a0, struct NexxStr *a1, struct Node * d0 */
-asm("
-
-	.text
-	.even
-
-	.globl	__SetValue
-
-__SetValue:
-
-	moveal	sp@(4),a0
-	moveal	sp@(8),a1
-	movel	sp@(12),d0
-
-	movel	a6,sp@-
-	moveal	"A4(_RexxSysBase)",a6
-	jsr		a6@(-84)
-	moveal	sp@+,a6
-
-	rts
-
-");
+asm(
+	"\n"
+	"\t.text\n"
+	"\t.even\n"
+	"\n"
+	"\t.globl\t__SetValue\n"
+	"\n"
+	"__SetValue:\n"
+	"\n"
+	"\tmoveal\tsp@(4),a0\n"
+	"\tmoveal\tsp@(8),a1\n"
+	"\tmovel\tsp@(12),d0\n"
+	"\n"
+	"\tmovel\ta6,sp@-\n"
+	"\tmoveal\t" A4(_RexxSysBase) ",a6\n"
+	"\tjsr\t\ta6@(-84)\n"
+	"\tmoveal\tsp@+,a6\n"
+	"\n"
+	"\trts\n"
+	"\n"
+);
 
 /****************************************************************************/
 
 /* STRPTR a0,STRPTR a1,LONG d0 : ULONG d0 */
-asm("
-
-	.text
-	.even
-
-	.globl	__StrcpyN
-
-__StrcpyN:
-
-	moveal	sp@(4),a0
-	moveal	sp@(8),a1
-	movel	sp@(12),d0
-
-	movel	a6,sp@-
-	moveal	"A4(_RexxSysBase)",a6
-	jsr		a6@(-270)
-	moveal	sp@+,a6
-
-	rts
-
-");
+asm(
+	"\n"
+	"\t.text\n"
+	"\t.even\n"
+	"\n"
+	"\t.globl\t__StrcpyN\n"
+	"\n"
+	"__StrcpyN:\n"
+	"\n"
+	"\tmoveal\tsp@(4),a0\n"
+	"\tmoveal\tsp@(8),a1\n"
+	"\tmovel\tsp@(12),d0\n"
+	"\n"
+	"\tmovel\ta6,sp@-\n"
+	"\tmoveal\t" A4(_RexxSysBase) ",a6\n"
+	"\tjsr\t\ta6@(-270)\n"
+	"\tmoveal\tsp@+,a6\n"
+	"\n"
+	"\trts\n"
+	"\n"
+);
 
 /****************************************************************************/
 

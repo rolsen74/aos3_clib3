@@ -500,7 +500,7 @@ get_num_descriptors_used(int num_fds,int * num_socket_used_ptr,int * num_file_us
 /****************************************************************************/
 
 int
-__select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *except_fds,struct timeval *timeout,ULONG * signal_mask_ptr)
+__select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *except_fds,struct timeval *timeout,unsigned long *signal_mask_ptr)
 {
 	fd_set * backup_socket_read_fds = NULL;
 	fd_set * backup_socket_write_fds = NULL;

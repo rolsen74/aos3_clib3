@@ -127,7 +127,7 @@ extern int __socket_hook_entry(struct fd * fd,struct file_action_message * fam);
 extern int __get_h_errno(void);
 extern void __set_h_errno(int new_h_errno);
 extern BOOL __obtain_daemon_message(VOID);
-extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *except_fds,struct timeval *timeout,ULONG * signal_mask_ptr);
+extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *except_fds,struct timeval *timeout,unsigned long *signal_mask_ptr);
 
 /****************************************************************************/
 
@@ -189,6 +189,10 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
 
 #else
 
+/* Socket vectors may overwrite caller-saved registers. Tie d0 inputs to
+ * the result and list other caller-saved arguments as read/write operands
+ * instead of also listing those registers as clobbers.
+ */
 #define __socket(domain, type, protocol) ({ \
   LONG _socket_domain = (domain); \
   LONG _socket_type = (type); \
@@ -201,9 +205,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register LONG __socket_type __asm("d1") = (_socket_type); \
   register LONG __socket_protocol __asm("d2") = (_socket_protocol); \
   __asm volatile ("jsr a6@(-30:W)" \
-  : "=r"(__socket__re) \
-  : "r"(__socket__bn), "r"(__socket_domain), "r"(__socket_type), "r"(__socket_protocol)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__socket__re), "+r"(__socket_type) \
+  : "r"(__socket__bn), "0"(__socket_domain), "r"(__socket_protocol) \
+  : "a0", "a1", "fp0", "fp1", "cc", "memory"); \
   __socket__re; \
   }); \
   _socket__re; \
@@ -221,9 +225,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register struct sockaddr * __bind_name __asm("a0") = (_bind_name); \
   register LONG __bind_namelen __asm("d1") = (_bind_namelen); \
   __asm volatile ("jsr a6@(-36:W)" \
-  : "=r"(__bind__re) \
-  : "r"(__bind__bn), "r"(__bind_sock), "r"(__bind_name), "r"(__bind_namelen)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__bind__re), "+r"(__bind_name), "+r"(__bind_namelen) \
+  : "r"(__bind__bn), "0"(__bind_sock) \
+  : "a1", "fp0", "fp1", "cc", "memory"); \
   __bind__re; \
   }); \
   _bind__re; \
@@ -239,9 +243,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register LONG __listen_sock __asm("d0") = (_listen_sock); \
   register LONG __listen_backlog __asm("d1") = (_listen_backlog); \
   __asm volatile ("jsr a6@(-42:W)" \
-  : "=r"(__listen__re) \
-  : "r"(__listen__bn), "r"(__listen_sock), "r"(__listen_backlog)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__listen__re), "+r"(__listen_backlog) \
+  : "r"(__listen__bn), "0"(__listen_sock) \
+  : "a0", "a1", "fp0", "fp1", "cc", "memory"); \
   __listen__re; \
   }); \
   _listen__re; \
@@ -259,9 +263,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register struct sockaddr * __accept_addr __asm("a0") = (_accept_addr); \
   register LONG * __accept_addrlen __asm("a1") = (_accept_addrlen); \
   __asm volatile ("jsr a6@(-48:W)" \
-  : "=r"(__accept__re) \
-  : "r"(__accept__bn), "r"(__accept_sock), "r"(__accept_addr), "r"(__accept_addrlen)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__accept__re), "+r"(__accept_addr), "+r"(__accept_addrlen) \
+  : "r"(__accept__bn), "0"(__accept_sock) \
+  : "d1", "fp0", "fp1", "cc", "memory"); \
   __accept__re; \
   }); \
   _accept__re; \
@@ -279,9 +283,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register struct sockaddr * __connect_name __asm("a0") = (_connect_name); \
   register LONG __connect_namelen __asm("d1") = (_connect_namelen); \
   __asm volatile ("jsr a6@(-54:W)" \
-  : "=r"(__connect__re) \
-  : "r"(__connect__bn), "r"(__connect_sock), "r"(__connect_name), "r"(__connect_namelen)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__connect__re), "+r"(__connect_name), "+r"(__connect_namelen) \
+  : "r"(__connect__bn), "0"(__connect_sock) \
+  : "a1", "fp0", "fp1", "cc", "memory"); \
   __connect__re; \
   }); \
   _connect__re; \
@@ -305,9 +309,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register struct sockaddr * __sendto_to __asm("a1") = (_sendto_to); \
   register LONG __sendto_tolen __asm("d3") = (_sendto_tolen); \
   __asm volatile ("jsr a6@(-60:W)" \
-  : "=r"(__sendto__re) \
-  : "r"(__sendto__bn), "r"(__sendto_sock), "r"(__sendto_buf), "r"(__sendto_len), "r"(__sendto_flags), "r"(__sendto_to), "r"(__sendto_tolen)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__sendto__re), "+r"(__sendto_buf), "+r"(__sendto_len), "+r"(__sendto_to) \
+  : "r"(__sendto__bn), "0"(__sendto_sock), "r"(__sendto_flags), "r"(__sendto_tolen) \
+  : "fp0", "fp1", "cc", "memory"); \
   __sendto__re; \
   }); \
   _sendto__re; \
@@ -327,9 +331,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register LONG __send_len __asm("d1") = (_send_len); \
   register LONG __send_flags __asm("d2") = (_send_flags); \
   __asm volatile ("jsr a6@(-66:W)" \
-  : "=r"(__send__re) \
-  : "r"(__send__bn), "r"(__send_sock), "r"(__send_buf), "r"(__send_len), "r"(__send_flags)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__send__re), "+r"(__send_buf), "+r"(__send_len) \
+  : "r"(__send__bn), "0"(__send_sock), "r"(__send_flags) \
+  : "a1", "fp0", "fp1", "cc", "memory"); \
   __send__re; \
   }); \
   _send__re; \
@@ -353,9 +357,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register struct sockaddr * __recvfrom_addr __asm("a1") = (_recvfrom_addr); \
   register LONG * __recvfrom_addrlen __asm("a2") = (_recvfrom_addrlen); \
   __asm volatile ("jsr a6@(-72:W)" \
-  : "=r"(__recvfrom__re) \
-  : "r"(__recvfrom__bn), "r"(__recvfrom_sock), "r"(__recvfrom_buf), "r"(__recvfrom_len), "r"(__recvfrom_flags), "r"(__recvfrom_addr), "r"(__recvfrom_addrlen)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__recvfrom__re), "+r"(__recvfrom_buf), "+r"(__recvfrom_len), "+r"(__recvfrom_addr) \
+  : "r"(__recvfrom__bn), "0"(__recvfrom_sock), "r"(__recvfrom_flags), "r"(__recvfrom_addrlen) \
+  : "fp0", "fp1", "cc", "memory"); \
   __recvfrom__re; \
   }); \
   _recvfrom__re; \
@@ -375,9 +379,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register LONG __recv_len __asm("d1") = (_recv_len); \
   register LONG __recv_flags __asm("d2") = (_recv_flags); \
   __asm volatile ("jsr a6@(-78:W)" \
-  : "=r"(__recv__re) \
-  : "r"(__recv__bn), "r"(__recv_sock), "r"(__recv_buf), "r"(__recv_len), "r"(__recv_flags)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__recv__re), "+r"(__recv_buf), "+r"(__recv_len) \
+  : "r"(__recv__bn), "0"(__recv_sock), "r"(__recv_flags) \
+  : "a1", "fp0", "fp1", "cc", "memory"); \
   __recv__re; \
   }); \
   _recv__re; \
@@ -393,9 +397,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register LONG __shutdown_sock __asm("d0") = (_shutdown_sock); \
   register LONG __shutdown_how __asm("d1") = (_shutdown_how); \
   __asm volatile ("jsr a6@(-84:W)" \
-  : "=r"(__shutdown__re) \
-  : "r"(__shutdown__bn), "r"(__shutdown_sock), "r"(__shutdown_how)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__shutdown__re), "+r"(__shutdown_how) \
+  : "r"(__shutdown__bn), "0"(__shutdown_sock) \
+  : "a0", "a1", "fp0", "fp1", "cc", "memory"); \
   __shutdown__re; \
   }); \
   _shutdown__re; \
@@ -417,9 +421,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register APTR __setsockopt_optval __asm("a0") = (_setsockopt_optval); \
   register LONG __setsockopt_optlen __asm("d3") = (_setsockopt_optlen); \
   __asm volatile ("jsr a6@(-90:W)" \
-  : "=r"(__setsockopt__re) \
-  : "r"(__setsockopt__bn), "r"(__setsockopt_sock), "r"(__setsockopt_level), "r"(__setsockopt_optname), "r"(__setsockopt_optval), "r"(__setsockopt_optlen)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__setsockopt__re), "+r"(__setsockopt_level), "+r"(__setsockopt_optval) \
+  : "r"(__setsockopt__bn), "0"(__setsockopt_sock), "r"(__setsockopt_optname), "r"(__setsockopt_optlen) \
+  : "a1", "fp0", "fp1", "cc", "memory"); \
   __setsockopt__re; \
   }); \
   _setsockopt__re; \
@@ -441,9 +445,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register APTR __getsockopt_optval __asm("a0") = (_getsockopt_optval); \
   register LONG * __getsockopt_optlen __asm("a1") = (_getsockopt_optlen); \
   __asm volatile ("jsr a6@(-96:W)" \
-  : "=r"(__getsockopt__re) \
-  : "r"(__getsockopt__bn), "r"(__getsockopt_sock), "r"(__getsockopt_level), "r"(__getsockopt_optname), "r"(__getsockopt_optval), "r"(__getsockopt_optlen)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__getsockopt__re), "+r"(__getsockopt_level), "+r"(__getsockopt_optval), "+r"(__getsockopt_optlen) \
+  : "r"(__getsockopt__bn), "0"(__getsockopt_sock), "r"(__getsockopt_optname) \
+  : "fp0", "fp1", "cc", "memory"); \
   __getsockopt__re; \
   }); \
   _getsockopt__re; \
@@ -461,9 +465,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register struct sockaddr * __getsockname_name __asm("a0") = (_getsockname_name); \
   register LONG * __getsockname_namelen __asm("a1") = (_getsockname_namelen); \
   __asm volatile ("jsr a6@(-102:W)" \
-  : "=r"(__getsockname__re) \
-  : "r"(__getsockname__bn), "r"(__getsockname_sock), "r"(__getsockname_name), "r"(__getsockname_namelen)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__getsockname__re), "+r"(__getsockname_name), "+r"(__getsockname_namelen) \
+  : "r"(__getsockname__bn), "0"(__getsockname_sock) \
+  : "d1", "fp0", "fp1", "cc", "memory"); \
   __getsockname__re; \
   }); \
   _getsockname__re; \
@@ -481,9 +485,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register struct sockaddr * __getpeername_name __asm("a0") = (_getpeername_name); \
   register LONG * __getpeername_namelen __asm("a1") = (_getpeername_namelen); \
   __asm volatile ("jsr a6@(-108:W)" \
-  : "=r"(__getpeername__re) \
-  : "r"(__getpeername__bn), "r"(__getpeername_sock), "r"(__getpeername_name), "r"(__getpeername_namelen)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__getpeername__re), "+r"(__getpeername_name), "+r"(__getpeername_namelen) \
+  : "r"(__getpeername__bn), "0"(__getpeername_sock) \
+  : "d1", "fp0", "fp1", "cc", "memory"); \
   __getpeername__re; \
   }); \
   _getpeername__re; \
@@ -501,9 +505,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register ULONG __IoctlSocket_req __asm("d1") = (_IoctlSocket_req); \
   register APTR __IoctlSocket_argp __asm("a0") = (_IoctlSocket_argp); \
   __asm volatile ("jsr a6@(-114:W)" \
-  : "=r"(__IoctlSocket__re) \
-  : "r"(__IoctlSocket__bn), "r"(__IoctlSocket_sock), "r"(__IoctlSocket_req), "r"(__IoctlSocket_argp)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__IoctlSocket__re), "+r"(__IoctlSocket_req), "+r"(__IoctlSocket_argp) \
+  : "r"(__IoctlSocket__bn), "0"(__IoctlSocket_sock) \
+  : "a1", "fp0", "fp1", "cc", "memory"); \
   __IoctlSocket__re; \
   }); \
   _IoctlSocket__re; \
@@ -518,7 +522,7 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register LONG __CloseSocket_sock __asm("d0") = (_CloseSocket_sock); \
   __asm volatile ("jsr a6@(-120:W)" \
   : "=r"(__CloseSocket__re) \
-  : "r"(__CloseSocket__bn), "r"(__CloseSocket_sock)  \
+  : "r"(__CloseSocket__bn), "0"(__CloseSocket_sock) \
   : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
   __CloseSocket__re; \
   }); \
@@ -543,9 +547,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register struct timeval * __WaitSelect_timeout __asm("a3") = (_WaitSelect_timeout); \
   register ULONG * __WaitSelect_signals __asm("d1") = (_WaitSelect_signals); \
   __asm volatile ("jsr a6@(-126:W)" \
-  : "=r"(__WaitSelect__re) \
-  : "r"(__WaitSelect__bn), "r"(__WaitSelect_nfds), "r"(__WaitSelect_read_fds), "r"(__WaitSelect_write_fds), "r"(__WaitSelect_except_fds), "r"(__WaitSelect_timeout), "r"(__WaitSelect_signals)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__WaitSelect__re), "+r"(__WaitSelect_read_fds), "+r"(__WaitSelect_write_fds), "+r"(__WaitSelect_signals) \
+  : "r"(__WaitSelect__bn), "0"(__WaitSelect_nfds), "r"(__WaitSelect_except_fds), "r"(__WaitSelect_timeout) \
+  : "fp0", "fp1", "cc", "memory"); \
   __WaitSelect__re; \
   }); \
   _WaitSelect__re; \
@@ -561,9 +565,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register ULONG __SetSocketSignals_io_mask __asm("d1") = (_SetSocketSignals_io_mask); \
   register ULONG __SetSocketSignals_urgent_mask __asm("d2") = (_SetSocketSignals_urgent_mask); \
   __asm volatile ("jsr a6@(-132:W)" \
-  : \
-  : "r"(__SetSocketSignals__bn), "r"(__SetSocketSignals_int_mask), "r"(__SetSocketSignals_io_mask), "r"(__SetSocketSignals_urgent_mask)  \
-  : "d0", "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "+r"(__SetSocketSignals_int_mask), "+r"(__SetSocketSignals_io_mask) \
+  : "r"(__SetSocketSignals__bn), "r"(__SetSocketSignals_urgent_mask) \
+  : "a0", "a1", "fp0", "fp1", "cc", "memory"); \
   } \
 })
 
@@ -595,9 +599,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register LONG __ObtainSocket_type __asm("d2") = (_ObtainSocket_type); \
   register LONG __ObtainSocket_protocol __asm("d3") = (_ObtainSocket_protocol); \
   __asm volatile ("jsr a6@(-144:W)" \
-  : "=r"(__ObtainSocket__re) \
-  : "r"(__ObtainSocket__bn), "r"(__ObtainSocket_id), "r"(__ObtainSocket_domain), "r"(__ObtainSocket_type), "r"(__ObtainSocket_protocol)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__ObtainSocket__re), "+r"(__ObtainSocket_domain) \
+  : "r"(__ObtainSocket__bn), "0"(__ObtainSocket_id), "r"(__ObtainSocket_type), "r"(__ObtainSocket_protocol) \
+  : "a0", "a1", "fp0", "fp1", "cc", "memory"); \
   __ObtainSocket__re; \
   }); \
   _ObtainSocket__re; \
@@ -613,9 +617,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register LONG __ReleaseSocket_sock __asm("d0") = (_ReleaseSocket_sock); \
   register LONG __ReleaseSocket_id __asm("d1") = (_ReleaseSocket_id); \
   __asm volatile ("jsr a6@(-150:W)" \
-  : "=r"(__ReleaseSocket__re) \
-  : "r"(__ReleaseSocket__bn), "r"(__ReleaseSocket_sock), "r"(__ReleaseSocket_id)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__ReleaseSocket__re), "+r"(__ReleaseSocket_id) \
+  : "r"(__ReleaseSocket__bn), "0"(__ReleaseSocket_sock) \
+  : "a0", "a1", "fp0", "fp1", "cc", "memory"); \
   __ReleaseSocket__re; \
   }); \
   _ReleaseSocket__re; \
@@ -631,9 +635,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register LONG __ReleaseCopyOfSocket_sock __asm("d0") = (_ReleaseCopyOfSocket_sock); \
   register LONG __ReleaseCopyOfSocket_id __asm("d1") = (_ReleaseCopyOfSocket_id); \
   __asm volatile ("jsr a6@(-156:W)" \
-  : "=r"(__ReleaseCopyOfSocket__re) \
-  : "r"(__ReleaseCopyOfSocket__bn), "r"(__ReleaseCopyOfSocket_sock), "r"(__ReleaseCopyOfSocket_id)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__ReleaseCopyOfSocket__re), "+r"(__ReleaseCopyOfSocket_id) \
+  : "r"(__ReleaseCopyOfSocket__bn), "0"(__ReleaseCopyOfSocket_sock) \
+  : "a0", "a1", "fp0", "fp1", "cc", "memory"); \
   __ReleaseCopyOfSocket__re; \
   }); \
   _ReleaseCopyOfSocket__re; \
@@ -661,9 +665,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register APTR __SetErrnoPtr_errno_ptr __asm("a0") = (_SetErrnoPtr_errno_ptr); \
   register LONG __SetErrnoPtr_size __asm("d0") = (_SetErrnoPtr_size); \
   __asm volatile ("jsr a6@(-168:W)" \
-  : \
-  : "r"(__SetErrnoPtr__bn), "r"(__SetErrnoPtr_errno_ptr), "r"(__SetErrnoPtr_size)  \
-  : "d0", "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "+r"(__SetErrnoPtr_errno_ptr), "+r"(__SetErrnoPtr_size) \
+  : "r"(__SetErrnoPtr__bn) \
+  : "d1", "a1", "fp0", "fp1", "cc", "memory"); \
   } \
 })
 
@@ -676,7 +680,7 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register ULONG __Inet_NtoA_ip __asm("d0") = (_Inet_NtoA_ip); \
   __asm volatile ("jsr a6@(-174:W)" \
   : "=r"(__Inet_NtoA__re) \
-  : "r"(__Inet_NtoA__bn), "r"(__Inet_NtoA_ip)  \
+  : "r"(__Inet_NtoA__bn), "0"(__Inet_NtoA_ip) \
   : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
   __Inet_NtoA__re; \
   }); \
@@ -691,9 +695,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register ULONG __inet_addr__re __asm("d0"); \
   register STRPTR __inet_addr_cp __asm("a0") = (_inet_addr_cp); \
   __asm volatile ("jsr a6@(-180:W)" \
-  : "=r"(__inet_addr__re) \
-  : "r"(__inet_addr__bn), "r"(__inet_addr_cp)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__inet_addr__re), "+r"(__inet_addr_cp) \
+  : "r"(__inet_addr__bn) \
+  : "d1", "a1", "fp0", "fp1", "cc", "memory"); \
   __inet_addr__re; \
   }); \
   _inet_addr__re; \
@@ -708,7 +712,7 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register ULONG __Inet_LnaOf_in __asm("d0") = (_Inet_LnaOf_in); \
   __asm volatile ("jsr a6@(-186:W)" \
   : "=r"(__Inet_LnaOf__re) \
-  : "r"(__Inet_LnaOf__bn), "r"(__Inet_LnaOf_in)  \
+  : "r"(__Inet_LnaOf__bn), "0"(__Inet_LnaOf_in) \
   : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
   __Inet_LnaOf__re; \
   }); \
@@ -724,7 +728,7 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register ULONG __Inet_NetOf_in __asm("d0") = (_Inet_NetOf_in); \
   __asm volatile ("jsr a6@(-192:W)" \
   : "=r"(__Inet_NetOf__re) \
-  : "r"(__Inet_NetOf__bn), "r"(__Inet_NetOf_in)  \
+  : "r"(__Inet_NetOf__bn), "0"(__Inet_NetOf_in) \
   : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
   __Inet_NetOf__re; \
   }); \
@@ -741,9 +745,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register ULONG __Inet_MakeAddr_net __asm("d0") = (_Inet_MakeAddr_net); \
   register ULONG __Inet_MakeAddr_host __asm("d1") = (_Inet_MakeAddr_host); \
   __asm volatile ("jsr a6@(-198:W)" \
-  : "=r"(__Inet_MakeAddr__re) \
-  : "r"(__Inet_MakeAddr__bn), "r"(__Inet_MakeAddr_net), "r"(__Inet_MakeAddr_host)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__Inet_MakeAddr__re), "+r"(__Inet_MakeAddr_host) \
+  : "r"(__Inet_MakeAddr__bn), "0"(__Inet_MakeAddr_net) \
+  : "a0", "a1", "fp0", "fp1", "cc", "memory"); \
   __Inet_MakeAddr__re; \
   }); \
   _Inet_MakeAddr__re; \
@@ -757,9 +761,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register ULONG __inet_network__re __asm("d0"); \
   register STRPTR __inet_network_cp __asm("a0") = (_inet_network_cp); \
   __asm volatile ("jsr a6@(-204:W)" \
-  : "=r"(__inet_network__re) \
-  : "r"(__inet_network__bn), "r"(__inet_network_cp)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__inet_network__re), "+r"(__inet_network_cp) \
+  : "r"(__inet_network__bn) \
+  : "d1", "a1", "fp0", "fp1", "cc", "memory"); \
   __inet_network__re; \
   }); \
   _inet_network__re; \
@@ -773,9 +777,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register struct hostent * __gethostbyname__re __asm("d0"); \
   register STRPTR __gethostbyname_name __asm("a0") = (_gethostbyname_name); \
   __asm volatile ("jsr a6@(-210:W)" \
-  : "=r"(__gethostbyname__re) \
-  : "r"(__gethostbyname__bn), "r"(__gethostbyname_name)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__gethostbyname__re), "+r"(__gethostbyname_name) \
+  : "r"(__gethostbyname__bn) \
+  : "d1", "a1", "fp0", "fp1", "cc", "memory"); \
   __gethostbyname__re; \
   }); \
   _gethostbyname__re; \
@@ -793,9 +797,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register LONG __gethostbyaddr_len __asm("d0") = (_gethostbyaddr_len); \
   register LONG __gethostbyaddr_type __asm("d1") = (_gethostbyaddr_type); \
   __asm volatile ("jsr a6@(-216:W)" \
-  : "=r"(__gethostbyaddr__re) \
-  : "r"(__gethostbyaddr__bn), "r"(__gethostbyaddr_addr), "r"(__gethostbyaddr_len), "r"(__gethostbyaddr_type)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__gethostbyaddr__re), "+r"(__gethostbyaddr_addr), "+r"(__gethostbyaddr_type) \
+  : "r"(__gethostbyaddr__bn), "0"(__gethostbyaddr_len) \
+  : "a1", "fp0", "fp1", "cc", "memory"); \
   __gethostbyaddr__re; \
   }); \
   _gethostbyaddr__re; \
@@ -809,9 +813,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register struct netent * __getnetbyname__re __asm("d0"); \
   register STRPTR __getnetbyname_name __asm("a0") = (_getnetbyname_name); \
   __asm volatile ("jsr a6@(-222:W)" \
-  : "=r"(__getnetbyname__re) \
-  : "r"(__getnetbyname__bn), "r"(__getnetbyname_name)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__getnetbyname__re), "+r"(__getnetbyname_name) \
+  : "r"(__getnetbyname__bn) \
+  : "d1", "a1", "fp0", "fp1", "cc", "memory"); \
   __getnetbyname__re; \
   }); \
   _getnetbyname__re; \
@@ -827,9 +831,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register ULONG __getnetbyaddr_net __asm("d0") = (_getnetbyaddr_net); \
   register LONG __getnetbyaddr_type __asm("d1") = (_getnetbyaddr_type); \
   __asm volatile ("jsr a6@(-228:W)" \
-  : "=r"(__getnetbyaddr__re) \
-  : "r"(__getnetbyaddr__bn), "r"(__getnetbyaddr_net), "r"(__getnetbyaddr_type)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__getnetbyaddr__re), "+r"(__getnetbyaddr_type) \
+  : "r"(__getnetbyaddr__bn), "0"(__getnetbyaddr_net) \
+  : "a0", "a1", "fp0", "fp1", "cc", "memory"); \
   __getnetbyaddr__re; \
   }); \
   _getnetbyaddr__re; \
@@ -845,9 +849,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register STRPTR __getservbyname_name __asm("a0") = (_getservbyname_name); \
   register STRPTR __getservbyname_proto __asm("a1") = (_getservbyname_proto); \
   __asm volatile ("jsr a6@(-234:W)" \
-  : "=r"(__getservbyname__re) \
-  : "r"(__getservbyname__bn), "r"(__getservbyname_name), "r"(__getservbyname_proto)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__getservbyname__re), "+r"(__getservbyname_name), "+r"(__getservbyname_proto) \
+  : "r"(__getservbyname__bn) \
+  : "d1", "fp0", "fp1", "cc", "memory"); \
   __getservbyname__re; \
   }); \
   _getservbyname__re; \
@@ -863,9 +867,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register LONG __getservbyport_port __asm("d0") = (_getservbyport_port); \
   register STRPTR __getservbyport_proto __asm("a0") = (_getservbyport_proto); \
   __asm volatile ("jsr a6@(-240:W)" \
-  : "=r"(__getservbyport__re) \
-  : "r"(__getservbyport__bn), "r"(__getservbyport_port), "r"(__getservbyport_proto)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__getservbyport__re), "+r"(__getservbyport_proto) \
+  : "r"(__getservbyport__bn), "0"(__getservbyport_port) \
+  : "d1", "a1", "fp0", "fp1", "cc", "memory"); \
   __getservbyport__re; \
   }); \
   _getservbyport__re; \
@@ -879,9 +883,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register struct protoent * __getprotobyname__re __asm("d0"); \
   register STRPTR __getprotobyname_name __asm("a0") = (_getprotobyname_name); \
   __asm volatile ("jsr a6@(-246:W)" \
-  : "=r"(__getprotobyname__re) \
-  : "r"(__getprotobyname__bn), "r"(__getprotobyname_name)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__getprotobyname__re), "+r"(__getprotobyname_name) \
+  : "r"(__getprotobyname__bn) \
+  : "d1", "a1", "fp0", "fp1", "cc", "memory"); \
   __getprotobyname__re; \
   }); \
   _getprotobyname__re; \
@@ -896,7 +900,7 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register LONG __getprotobynumber_proto __asm("d0") = (_getprotobynumber_proto); \
   __asm volatile ("jsr a6@(-252:W)" \
   : "=r"(__getprotobynumber__re) \
-  : "r"(__getprotobynumber__bn), "r"(__getprotobynumber_proto)  \
+  : "r"(__getprotobynumber__bn), "0"(__getprotobynumber_proto) \
   : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
   __getprotobynumber__re; \
   }); \
@@ -913,9 +917,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register STRPTR __vsyslog_msg __asm("a0") = (_vsyslog_msg); \
   register APTR __vsyslog_args __asm("a1") = (_vsyslog_args); \
   __asm volatile ("jsr a6@(-258:W)" \
-  : \
-  : "r"(__vsyslog__bn), "r"(__vsyslog_pri), "r"(__vsyslog_msg), "r"(__vsyslog_args)  \
-  : "d0", "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "+r"(__vsyslog_pri), "+r"(__vsyslog_msg), "+r"(__vsyslog_args) \
+  : "r"(__vsyslog__bn) \
+  : "d1", "fp0", "fp1", "cc", "memory"); \
   } \
 })
 
@@ -929,9 +933,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register LONG __Dup2Socket_old_socket __asm("d0") = (_Dup2Socket_old_socket); \
   register LONG __Dup2Socket_new_socket __asm("d1") = (_Dup2Socket_new_socket); \
   __asm volatile ("jsr a6@(-264:W)" \
-  : "=r"(__Dup2Socket__re) \
-  : "r"(__Dup2Socket__bn), "r"(__Dup2Socket_old_socket), "r"(__Dup2Socket_new_socket)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__Dup2Socket__re), "+r"(__Dup2Socket_new_socket) \
+  : "r"(__Dup2Socket__bn), "0"(__Dup2Socket_old_socket) \
+  : "a0", "a1", "fp0", "fp1", "cc", "memory"); \
   __Dup2Socket__re; \
   }); \
   _Dup2Socket__re; \
@@ -949,9 +953,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register struct msghdr * __sendmsg_msg __asm("a0") = (_sendmsg_msg); \
   register LONG __sendmsg_flags __asm("d1") = (_sendmsg_flags); \
   __asm volatile ("jsr a6@(-270:W)" \
-  : "=r"(__sendmsg__re) \
-  : "r"(__sendmsg__bn), "r"(__sendmsg_sock), "r"(__sendmsg_msg), "r"(__sendmsg_flags)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__sendmsg__re), "+r"(__sendmsg_msg), "+r"(__sendmsg_flags) \
+  : "r"(__sendmsg__bn), "0"(__sendmsg_sock) \
+  : "a1", "fp0", "fp1", "cc", "memory"); \
   __sendmsg__re; \
   }); \
   _sendmsg__re; \
@@ -969,9 +973,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register struct msghdr * __recvmsg_msg __asm("a0") = (_recvmsg_msg); \
   register LONG __recvmsg_flags __asm("d1") = (_recvmsg_flags); \
   __asm volatile ("jsr a6@(-276:W)" \
-  : "=r"(__recvmsg__re) \
-  : "r"(__recvmsg__bn), "r"(__recvmsg_sock), "r"(__recvmsg_msg), "r"(__recvmsg_flags)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__recvmsg__re), "+r"(__recvmsg_msg), "+r"(__recvmsg_flags) \
+  : "r"(__recvmsg__bn), "0"(__recvmsg_sock) \
+  : "a1", "fp0", "fp1", "cc", "memory"); \
   __recvmsg__re; \
   }); \
   _recvmsg__re; \
@@ -987,9 +991,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register STRPTR __gethostname_name __asm("a0") = (_gethostname_name); \
   register LONG __gethostname_namelen __asm("d0") = (_gethostname_namelen); \
   __asm volatile ("jsr a6@(-282:W)" \
-  : "=r"(__gethostname__re) \
-  : "r"(__gethostname__bn), "r"(__gethostname_name), "r"(__gethostname_namelen)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__gethostname__re), "+r"(__gethostname_name) \
+  : "r"(__gethostname__bn), "0"(__gethostname_namelen) \
+  : "d1", "a1", "fp0", "fp1", "cc", "memory"); \
   __gethostname__re; \
   }); \
   _gethostname__re; \
@@ -1017,9 +1021,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register LONG __SocketBaseTagList__re __asm("d0"); \
   register struct TagItem * __SocketBaseTagList_tags __asm("a0") = (_SocketBaseTagList_tags); \
   __asm volatile ("jsr a6@(-294:W)" \
-  : "=r"(__SocketBaseTagList__re) \
-  : "r"(__SocketBaseTagList__bn), "r"(__SocketBaseTagList_tags)  \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__SocketBaseTagList__re), "+r"(__SocketBaseTagList_tags) \
+  : "r"(__SocketBaseTagList__bn) \
+  : "d1", "a1", "fp0", "fp1", "cc", "memory"); \
   __SocketBaseTagList__re; \
   }); \
   _SocketBaseTagList__re; \
@@ -1033,9 +1037,9 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   register BOOL __ProcessIsServer__re __asm("d0"); \
   register struct Process * __ProcessIsServer_pr __asm("a0") = (_ProcessIsServer_pr); \
   __asm volatile ("jsr a6@(-690:W)" \
-  : "=r"(__ProcessIsServer__re) \
-  : "r"(__ProcessIsServer__bn), "r"(__ProcessIsServer_pr) \
-  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "=r"(__ProcessIsServer__re), "+r"(__ProcessIsServer_pr) \
+  : "r"(__ProcessIsServer__bn) \
+  : "d1", "a1", "fp0", "fp1", "cc", "memory"); \
   __ProcessIsServer__re; \
   }); \
   _ProcessIsServer__re; \

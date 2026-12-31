@@ -77,7 +77,7 @@ VOID RawPutChar(UBYTE c);
 #define RawMayGetChar() ({ \
   UBYTE _RawMayGetChar__re = \
   ({ \
-  register struct Library * const __RawMayGetChar__bn __asm("a6") = SysBase;\
+  register struct Library * const __RawMayGetChar__bn __asm("a6") = (struct Library *)SysBase;\
   register UBYTE __RawMayGetChar__re __asm("d0"); \
   __asm volatile ("jsr a6@(-510:W)" \
   : "=r"(__RawMayGetChar__re) \
@@ -91,12 +91,12 @@ VOID RawPutChar(UBYTE c);
 #define RawPutChar(c) ({ \
   ULONG _RawPutChar_c = (c); \
   { \
-  register struct Library * const __RawPutChar__bn __asm("a6") = SysBase;\
+  register struct Library * const __RawPutChar__bn __asm("a6") = (struct Library *)SysBase;\
   register ULONG __RawPutChar_c __asm("d0") = (_RawPutChar_c); \
   __asm volatile ("jsr a6@(-516:W)" \
-  : \
-  : "r"(__RawPutChar__bn), "r"(__RawPutChar_c) \
-  : "d0", "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
+  : "+r"(__RawPutChar_c) \
+  : "r"(__RawPutChar__bn) \
+  : "d1", "a0", "a1", "fp0", "fp1", "cc", "memory"); \
   } \
 })
 

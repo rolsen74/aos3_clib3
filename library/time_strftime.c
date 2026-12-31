@@ -602,8 +602,8 @@ strftime(char *s, size_t maxsize, const char *format, const struct tm *tm)
 		}
 		#else
 		{
-			hook.h_Entry	= (HOOKFUNC)HookEntry;
-			hook.h_SubEntry	= (HOOKFUNC)format_hook_function;
+			hook.h_Entry	= (ULONG (*)())HookEntry;
+			hook.h_SubEntry	= (ULONG (*)())format_hook_function;
 		}
 		#endif /* __amigaos4__ */
 

@@ -74,7 +74,7 @@ AddTOF(struct Isrvstr *i,CFUNC p,APTR arg)
 {
 	assert( i != NULL && p != NULL );
 
-	i->code		= (long (*)())call_routine;
+	i->code		= (LONG (*)())call_routine;
 	i->Iptr		= i;
 	i->ccode	= p;
 	i->Carg		= arg;

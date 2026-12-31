@@ -41,7 +41,22 @@ typedef void (*func_ptr)(void);
 
 /****************************************************************************/
 
+#ifdef CLIB2_HUNK_LISTS
+#include "stdlib_constructor.h"
+
+static struct private_function init_end
+	__attribute__((used,section(".dlist___INIT_LIST__.2"))) = {0, 0};
+static struct private_function exit_end
+	__attribute__((used,section(".dlist___EXIT_LIST__.2"))) = {0, 0};
+static func_ptr ctor_end
+	__attribute__((used,section(".list___CTOR_LIST__.end"))) = 0;
+func_ptr __DTOR_LIST__[1]
+	__attribute__((used,section(".list___DTOR_LISA__"))) = {0};
+static func_ptr dtor_end
+	__attribute__((used,section(".list___DTOR_LIST__.end"))) = 0;
+#else
 func_ptr __DTOR_LIST__[] = { (func_ptr)0 };
+#endif
 
 /****************************************************************************/
 

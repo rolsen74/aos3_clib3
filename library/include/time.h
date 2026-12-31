@@ -109,13 +109,21 @@ extern size_t strftime(char *s, size_t maxsize, const char *format,
 /* Timespec declaration */
 struct timespec
 {
+#if defined(__GNUC__) && defined(__m68k__) && !defined(tv_sec)
+	/* Avoid a global alias that rewrites the NDK's timeval fields. */
+	union {
+		time_t tv_sec;
+		time_t tv_secs;
+	};
+#else
 	time_t tv_secs;
+#endif
 	long tv_nsec;
 };
 
-#ifndef tv_sec
+#if !defined(tv_sec) && !(defined(__GNUC__) && defined(__m68k__))
 #define tv_sec tv_secs
-#endif /* tv_sec */
+#endif
 
 /****************************************************************************/
 

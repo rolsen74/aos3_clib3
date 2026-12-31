@@ -72,25 +72,25 @@ extern double __pow(double x,double y);
 
 /****************************************************************************/
 
-asm("
-
-	.text
-	.even
-
-	.globl	_MathIeeeDoubTransBase
-	.globl	___pow
-
-___pow:
-
-	moveml	d2/d3/a6,sp@-
-	movel	"A4(_MathIeeeDoubTransBase)",a6
-	moveml	sp@(16),d0/d1					| Note that the parameters
-	moveml	sp@(24),d2/d3					| are reversed!
-	jsr		a6@(-90:W)
-	moveml	sp@+,d2/d3/a6
-	rts
-
-");
+asm(
+	"\n"
+	"\t.text\n"
+	"\t.even\n"
+	"\n"
+	"\t.globl\t_MathIeeeDoubTransBase\n"
+	"\t.globl\t___pow\n"
+	"\n"
+	"___pow:\n"
+	"\n"
+	"\tmoveml\td2/d3/a6,sp@-\n"
+	"\tmovel\t" A4(_MathIeeeDoubTransBase) ",a6\n"
+	"\tmoveml\tsp@(16),d0/d1\t\t\t\t\t| Note that the parameters\n"
+	"\tmoveml\tsp@(24),d2/d3\t\t\t\t\t| are reversed!\n"
+	"\tjsr\t\ta6@(-90:W)\n"
+	"\tmoveml\tsp@+,d2/d3/a6\n"
+	"\trts\n"
+	"\n"
+);
 
 /****************************************************************************/
 

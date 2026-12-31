@@ -51,24 +51,24 @@
 
 /****************************************************************************/
 
-asm("
-
-	.text
-	.even
-
-	.globl	_MathIeeeDoubTransBase
-	.globl	___extendsfdf2
-
-___extendsfdf2:
-
-	movel	a6,sp@-
-	movel	"A4(_MathIeeeDoubTransBase)",a6
-	movel	sp@(8),d0
-	jsr		a6@(-108:W)
-	movel	sp@+,a6
-	rts
-
-");
+asm(
+	"\n"
+	"\t.text\n"
+	"\t.even\n"
+	"\n"
+	"\t.globl\t_MathIeeeDoubTransBase\n"
+	"\t.globl\t___extendsfdf2\n"
+	"\n"
+	"___extendsfdf2:\n"
+	"\n"
+	"\tmovel\ta6,sp@-\n"
+	"\tmovel\t" A4(_MathIeeeDoubTransBase) ",a6\n"
+	"\tmovel\tsp@(8),d0\n"
+	"\tjsr\t\ta6@(-108:W)\n"
+	"\tmovel\tsp@+,a6\n"
+	"\trts\n"
+	"\n"
+);
 
 /****************************************************************************/
 

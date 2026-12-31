@@ -46,6 +46,18 @@ The library currently builds under *SAS/C*, but because the 'normal' program sta
 
 Different build *Makefiles* are supplied for use with *GCC*. There is a `GNUmakefile.68k` for the 68k platform and a `GNUmakefile.os4` for the AmigaOS4 PowerPC version.
 
+Build the 68K libraries and startup objects with an AmigaOS cross GCC and
+its NDK on Linux.
+
+```sh
+make -C library -f GNUmakefile.68k -j1
+```
+
+The build writes archives and startup objects under `library/lib/`.
+Private startup and cleanup functions use Hunk list sections supported
+by modern GNU AmigaOS linkers and LLVM LLD. Use `HUNK_LISTS=0` with a
+legacy linker that generates the lists from stabs records.
+
 ### Floating point math and functions (`scanf()`, `printf()`, etc.)
 
 The plain `libc.a`, which your software would be linked against by default, does not contain any floating point support code. This means, for example, that `printf("%f",...)` will not produce the desired output and that `scanf("%f",...)` may not read any data at all. If your program needs functions such as these or `atod()` then you must link against `libm.a` or the equivalent.

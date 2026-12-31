@@ -218,7 +218,7 @@ open_libraries(VOID)
 		os_version = __minimum_os_lib_version;
 
 	/* Open the minimum required libraries. */
-	DOSBase = (struct Library *)OpenLibrary("dos.library",os_version);
+	DOSBase = (void *)OpenLibrary("dos.library",os_version);
 	if(DOSBase == NULL)
 		goto out;
 
@@ -338,7 +338,11 @@ _main(void)
 	int return_code = RETURN_FAIL;
 	ULONG current_stack_size;
 
+	#ifdef __amigaos4__
 	SysBase = *(struct Library **)4;
+#else
+	SysBase = *(struct ExecBase **)4;
+#endif
 
 	#if defined(__amigaos4__)
 	{

@@ -113,6 +113,9 @@ struct timeval
 /* Make sure that the 'struct timeval' is not redefined, should
    <devices/timer.h> get included again. */
 #define __TIMEVAL_ALREADY_DEFINED
+#ifndef _TIMEVAL_DEFINED
+#define _TIMEVAL_DEFINED
+#endif
 
 /****************************************************************************/
 
