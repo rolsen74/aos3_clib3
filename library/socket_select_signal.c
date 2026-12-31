@@ -60,7 +60,7 @@ copy_fd_set(fd_set * to,fd_set * from,int num_fds)
 	{
 		size_t num_bytes;
 
-		num_bytes = sizeof(unsigned long) * ((num_fds + 31) / 32);
+		num_bytes = sizeof(unsigned long) * (((size_t)num_fds + 31) / 32);
 
 		SHOWVALUE(num_bytes);
 
@@ -84,7 +84,7 @@ zero_fd_set(fd_set * set,int num_fds)
 	{
 		size_t num_bytes;
 
-		num_bytes = sizeof(unsigned long) * ((num_fds + 31) / 32);
+		num_bytes = sizeof(unsigned long) * (((size_t)num_fds + 31) / 32);
 
 		SHOWVALUE(num_bytes);
 
@@ -109,7 +109,7 @@ allocate_fd_set(int num_fds,fd_set * duplicate_this_set)
 
 	SHOWVALUE(num_fds);
 
-	num_bytes = sizeof(unsigned long) * ((num_fds + 31) / 32);
+	num_bytes = sizeof(unsigned long) * (((size_t)num_fds + 31) / 32);
 
 	SHOWVALUE(num_bytes);
 
@@ -135,37 +135,6 @@ free_fd_set(fd_set * set)
 {
 	if(set != NULL)
 		free(set);
-}
-
-/****************************************************************************/
-
-STATIC struct fd *
-get_file_descriptor(int file_descriptor)
-{
-	struct fd * result = NULL;
-	struct fd * fd;
-
-	__stdio_lock();
-
-	if(file_descriptor < 0 || file_descriptor >= __num_fd)
-		goto out;
-
-	assert( __fd != NULL );
-
-	fd = __fd[file_descriptor];
-
-	assert( fd != NULL );
-
-	if(FLAG_IS_CLEAR(fd->fd_Flags,FDF_IN_USE))
-		goto out;
-
-	result = fd;
-
- out:
-
-	__stdio_unlock();
-
-	return(result);
 }
 
 /****************************************************************************/
@@ -229,7 +198,7 @@ add_dates(struct DateStamp * to,const struct DateStamp * from)
 
 /****************************************************************************/
 
-STATIC VOID
+STATIC BOOL
 map_descriptor_sets(
 	const fd_set *	input_fds,
 	int				num_input_fds,
@@ -278,11 +247,12 @@ map_descriptor_sets(
 
 			D(("descriptor %ld is set",file_fd));
 
-			fd = get_file_descriptor(file_fd);
+			fd = __get_file_descriptor(file_fd);
 			if(fd == NULL)
 			{
-				SHOWMSG("but no file is attached to it");
-				continue;
+				__set_errno(EBADF);
+				RETURN(FALSE);
+				return(FALSE);
 			}
 
 			/* Is this a socket descriptor? */
@@ -292,11 +262,11 @@ map_descriptor_sets(
 
 				D(("corresponds to socket #%ld",socket_fd));
 
-				if(socket_fds != NULL && socket_fd < num_socket_fds)
+				if(socket_fds != NULL && (unsigned int)socket_fd < (unsigned int)num_socket_fds)
 				{
 					SHOWMSG("setting it");
 
-					FD_SET(socket_fd,socket_fds);
+					((unsigned long *)socket_fds)[socket_fd >> 5] |= 1UL << (socket_fd & 31);
 
 					if(total_socket_fd < socket_fd+1)
 						total_socket_fd = socket_fd+1;
@@ -364,12 +334,13 @@ map_descriptor_sets(
 		SHOWVALUE(total_file_fd);
 	}
 
-	LEAVE();
+	RETURN(TRUE);
+	return(TRUE);
 }
 
 /****************************************************************************/
 
-STATIC VOID
+STATIC int
 remap_descriptor_sets(
 	const fd_set *	socket_fds,
 	int				num_socket_fds,
@@ -380,82 +351,42 @@ remap_descriptor_sets(
 	fd_set *		output_fds,
 	int				num_output_fds)
 {
-	ENTER();
+	int output_fd;
+	int ready = 0;
 
-	SHOWPOINTER(socket_fds);
-	SHOWVALUE(num_socket_fds);
+	if(output_fds == NULL)
+		return(0);
 
-	SHOWPOINTER(file_fds);
-	SHOWVALUE(num_file_fds);
-
-	SHOWPOINTER(output_fds);
-	SHOWVALUE(num_output_fds);
-
-	/* This routine reverses the mapping established
-	 * above. We map the file and socket descriptor
-	 * sets back into the original set.
-	 */
-	if(output_fds != NULL && num_output_fds > 0)
+	/* Each set still contains its original request. A socket alias must
+	   only be reported when its own descriptor was requested. */
+	for(output_fd = 0 ; output_fd < num_output_fds ; output_fd++)
 	{
-		zero_fd_set(output_fds,num_output_fds);
+		struct fd * fd;
+		BOOL is_ready = FALSE;
 
-		if(socket_fds != NULL && num_socket_fds > 0)
+		if(NOT FD_ISSET(output_fd,output_fds))
+			continue;
+
+		fd = __get_file_descriptor(output_fd);
+		if(fd != NULL && FLAG_IS_SET(fd->fd_Flags,FDF_IS_SOCKET))
 		{
-			struct fd * fd;
-			int output_fd;
-			int socket_fd;
+			int socket_fd = fd->fd_Socket;
 
-			SHOWMSG("taking care of the sockets");
-
-			for(socket_fd = 0 ; socket_fd < num_socket_fds ; socket_fd++)
-			{
-				if(NOT FD_ISSET(socket_fd,socket_fds))
-					continue;
-
-				for(output_fd = 0 ; output_fd < num_output_fds ; output_fd++)
-				{
-					fd = get_file_descriptor(output_fd);
-					if(fd != NULL && FLAG_IS_SET(fd->fd_Flags,FDF_IS_SOCKET) && fd->fd_Socket == socket_fd)
-					{
-						assert( output_fd < num_output_fds );
-						assert( FLAG_IS_SET(__fd[output_fd]->fd_Flags,FDF_IS_SOCKET) );
-
-						D(("setting file %ld for socket #%ld",output_fd,socket_fd));
-
-						FD_SET(output_fd,output_fds);
-					}
-				}
-			}
+			if(socket_fds != NULL && (unsigned int)socket_fd < (unsigned int)num_socket_fds)
+				is_ready = (((const unsigned long *)socket_fds)[socket_fd >> 5] & (1UL << (socket_fd & 31))) != 0;
+		}
+		else if(fd != NULL && file_fds != NULL && output_fd < num_file_fds)
+		{
+			is_ready = FD_ISSET(output_fd,file_fds);
 		}
 
-		if(file_fds != NULL && num_file_fds > 0)
-		{
-			int file_fd;
-
-			SHOWMSG("taking care of the files");
-
-			for(file_fd = 0 ; file_fd < num_file_fds ; file_fd++)
-			{
-				if(FD_ISSET(file_fd,file_fds))
-				{
-					int output_fd = file_fd;
-
-					assert( output_fd < num_output_fds );
-					assert( FLAG_IS_CLEAR(__fd[output_fd]->fd_Flags,FDF_IS_SOCKET) );
-
-					D(("setting file %ld",file_fd));
-
-					FD_SET(output_fd,output_fds);
-				}
-			}
-		}
-	}
-	else
-	{
-		SHOWMSG("no output necessary");
+		if(is_ready)
+			ready++;
+		else
+			FD_CLR(output_fd,output_fds);
 	}
 
-	LEAVE();
+	return(ready);
 }
 
 /****************************************************************************/
@@ -475,7 +406,7 @@ get_num_descriptors_used(int num_fds,int * num_socket_used_ptr,int * num_file_us
 
 	for(which_file_fd = 0 ; which_file_fd < num_fds ; which_file_fd++)
 	{
-		fd = get_file_descriptor(which_file_fd);
+		fd = __get_file_descriptor(which_file_fd);
 		if(fd != NULL)
 		{
 			if(FLAG_IS_SET(fd->fd_Flags,FDF_IS_SOCKET))
@@ -495,6 +426,72 @@ get_num_descriptors_used(int num_fds,int * num_socket_used_ptr,int * num_file_us
 
 	(*num_socket_used_ptr)	= num_socket_used;
 	(*num_file_used_ptr)	= num_file_used;
+}
+
+/****************************************************************************/
+
+STATIC int
+poll_files(fd_set * read_fds,fd_set * write_fds,int num_fds)
+{
+	int ready = 0;
+	int i;
+
+	__stdio_lock();
+
+	for(i = 0 ; i < num_fds ; i++)
+	{
+		BOOL want_read = (read_fds != NULL && FD_ISSET(i,read_fds));
+		BOOL want_write = (write_fds != NULL && FD_ISSET(i,write_fds));
+		BOOL got_input = FALSE;
+		BOOL got_output = FALSE;
+		struct fd * fd;
+
+		if(NOT want_read && NOT want_write)
+			continue;
+
+		fd = __get_file_descriptor(i);
+		if(fd != NULL && FLAG_IS_CLEAR(fd->fd_Flags,FDF_IS_SOCKET | FDF_STDIO))
+		{
+			if(want_read && FLAG_IS_SET(fd->fd_Flags,FDF_READ))
+			{
+				PROFILE_OFF();
+				if(FLAG_IS_SET(fd->fd_Flags,FDF_IS_INTERACTIVE))
+				{
+					got_input = WaitForChar(fd->fd_File,1);
+				}
+				else
+				{
+					D_S(struct FileInfoBlock,fib);
+
+					if(__safe_examine_file_handle(fd->fd_File,fib))
+					{
+						if(FLAG_IS_SET(fd->fd_Flags,FDF_CACHE_POSITION))
+							got_input = ((ULONG)fib->fib_Size > fd->fd_Position);
+						else
+							got_input = (fib->fib_Size != 0);
+					}
+				}
+				PROFILE_ON();
+			}
+
+			/* DOS has no equivalent of polling whether a write can block. */
+			got_output = want_write && FLAG_IS_SET(fd->fd_Flags,FDF_WRITE);
+		}
+
+		if(got_input)
+			ready++;
+		else if(want_read)
+			FD_CLR(i,read_fds);
+
+		if(got_output)
+			ready++;
+		else if(want_write)
+			FD_CLR(i,write_fds);
+	}
+
+	__stdio_unlock();
+
+	return(ready);
 }
 
 /****************************************************************************/
@@ -520,12 +517,11 @@ __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *except_fds,struc
 
 	ULONG signal_mask;
 
-	struct fd * fd;
+	BOOL mapped;
 	int result = ERROR;
 
 	int num_socket_used;
 	int num_file_used;
-	int i;
 
 	ENTER();
 
@@ -542,6 +538,16 @@ __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *except_fds,struc
 	}
 
 	assert(__SocketBase != NULL);
+
+	if(num_fds < 0 || (timeout != NULL && (timeout->tv_secs > 0x7FFFFFFFUL || timeout->tv_micro >= 1000000)))
+	{
+		__set_errno(EINVAL);
+		goto out;
+	}
+
+	/* The public FD_* macros can address at most this many descriptors. */
+	if(num_fds > FD_SETSIZE)
+		num_fds = FD_SETSIZE;
 
 	if(signal_mask_ptr != NULL)
 	{
@@ -630,470 +636,157 @@ __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *except_fds,struc
 	 */
 	__stdio_lock();
 
-	map_descriptor_sets(read_fds,	num_fds,	socket_read_fds,	num_socket_used,	&total_socket_fd,	file_read_fds,		num_file_used,	&total_file_fd);
-	map_descriptor_sets(write_fds,	num_fds,	socket_write_fds,	num_socket_used,	&total_socket_fd,	file_write_fds,		num_file_used,	&total_file_fd);
-	map_descriptor_sets(except_fds,	num_fds,	socket_except_fds,	num_socket_used,	&total_socket_fd,	NULL,				0,				&total_file_fd);
+	mapped =
+		map_descriptor_sets(read_fds,	num_fds,	socket_read_fds,	num_socket_used,	&total_socket_fd,	file_read_fds,		num_file_used,	&total_file_fd) &&
+		map_descriptor_sets(write_fds,	num_fds,	socket_write_fds,	num_socket_used,	&total_socket_fd,	file_write_fds,		num_file_used,	&total_file_fd) &&
+		map_descriptor_sets(except_fds,	num_fds,	socket_except_fds,	num_socket_used,	&total_socket_fd,	NULL,				0,				&total_file_fd);
 
 	__stdio_unlock();
 
-	/* Wait for socket input? */
-	if(total_socket_fd > 0)
+	if(NOT mapped)
+		goto out;
+
+	if(total_file_fd == 0)
 	{
-		SHOWMSG("we have to deal with sockets");
+		ULONG break_mask = signal_mask;
+		ULONG abort_signals;
 
-		/* Wait for file input, too? */
-		if((total_file_fd > 0) && (timeout == NULL || timeout->tv_secs > 0 || timeout->tv_micro > 0))
+		if(__check_abort_enabled)
+			break_mask |= __break_signal_mask;
+
+		PROFILE_OFF();
+		result = __WaitSelect(total_socket_fd,socket_read_fds,socket_write_fds,socket_except_fds,timeout,&break_mask);
+		PROFILE_ON();
+
+		abort_signals = break_mask & __break_signal_mask;
+		if(__check_abort_enabled && abort_signals != 0)
 		{
-			struct DateStamp stop_when;
-			struct timeval zero;
-			ULONG break_mask;
-			BOOL got_input;
-			BOOL got_output;
-
-			SHOWMSG("we also have to deal with files");
-
-			/* We may poll the sockets and files several times in a row.
-			 * The results stored in the tables can tell only a single
-			 * story, though. This is why we need to keep a backup copy
-			 * of each table around, to be used for each iteration of
-			 * the loop in which the sockets and files are checked.
-			 */
-			if(read_fds != NULL)
-			{
-				if(num_socket_used > 0)
-				{
-					SHOWMSG("allocating backup read socket fd_set");
-
-					backup_socket_read_fds = allocate_fd_set(num_socket_used,socket_read_fds);
-					if(backup_socket_read_fds == NULL)
-						goto out;
-				}
-
-				if(num_file_used > 0)
-				{
-					SHOWMSG("allocating backup read file fd_set");
-
-					backup_file_read_fds = allocate_fd_set(num_file_used,file_read_fds);
-					if(backup_file_read_fds == NULL)
-						goto out;
-				}
-			}
-
-			if(write_fds != NULL)
-			{
-				if(num_socket_used > 0)
-				{
-					SHOWMSG("allocating backup write socket fd_set");
-
-					backup_socket_write_fds = allocate_fd_set(num_socket_used,socket_write_fds);
-					if(backup_socket_write_fds == NULL)
-						goto out;
-				}
-
-				if(num_file_used > 0)
-				{
-					SHOWMSG("allocating backup write file fd_set");
-
-					backup_file_write_fds = allocate_fd_set(num_file_used,file_write_fds);
-					if(backup_file_write_fds == NULL)
-						goto out;
-				}
-			}
-
-			if(except_fds != NULL)
-			{
-				if(num_socket_used > 0)
-				{
-					SHOWMSG("allocating backup except socket fd_set");
-
-					backup_socket_except_fds = allocate_fd_set(num_socket_used,socket_except_fds);
-					if(backup_socket_except_fds	== NULL)
-						goto out;
-				}
-			}
-
-			/* We are going to poll all streams; for the timeout
-			 * feature to work, we absolutely must know when to
-			 * stop polling.
-			 *
-			 * Why aren't we using asynchronous DOS packets?
-			 * The answer is that once a packet is sent, you
-			 * cannot easily abort it. Polling is safer in
-			 * that respect. Yes, I know that ACTION_STACK
-			 * can be used to fake input to a console stream,
-			 * but I'd rather not rely upon it.
-			 */
-			if(timeout != NULL)
-			{
-				struct DateStamp datestamp_timeout;
-
-				PROFILE_OFF();
-				DateStamp(&stop_when);
-				PROFILE_ON();
-
-				add_dates(&stop_when,timeval_to_datestamp(&datestamp_timeout,timeout));
-			}
-			else
-			{
-				/* No timeout, poll until we are interrupted
-				 * or get input from any of the files. It's
-				 * not really necessary to initialize this
-				 * timeval, but it keeps the compiler happy.
-				 */
-				memset(&stop_when,0,sizeof(stop_when));
-			}
-
-			while(TRUE)
-			{
-				/* Check for break signal. */
-				if(__check_abort_enabled)
-					__check_abort();
-
-				/* Delay for a tick to avoid busy-waiting. */
-				PROFILE_OFF();
-				Delay(1);
-				PROFILE_ON();
-
-				/* This tells WaitSelect() to poll the sockets for input. */
-				zero.tv_secs	= 0;
-				zero.tv_micro	= 0;
-
-				/* Signals to stop on; we want to stop when a break signal arrives. */
-				break_mask = signal_mask;
-
-				if(__check_abort_enabled)
-					break_mask |= __break_signal_mask;
-
-				/* Check for socket input. */
-				PROFILE_OFF();
-				result = __WaitSelect(total_socket_fd,socket_read_fds,socket_write_fds,socket_except_fds,&zero,&break_mask);
-				PROFILE_ON();
-
-				/* Stop if a break signal arrives. */
-				if((result < 0 && __get_errno() == EINTR) || FLAG_IS_SET(break_mask,__break_signal_mask))
-				{
-					SetSignal(__break_signal_mask,__break_signal_mask);
-					__check_abort();
-				}
-
-				/* Stop if the return value from WaitSelect() is negative (timeout, abort or serious error). */
-				if(result < 0)
-				{
-					/* Update the signal mask if we received an interesting
-					   signal. */
-					if(signal_mask_ptr != NULL && (break_mask & signal_mask) != 0)
-						(*signal_mask_ptr) = signal_mask & break_mask;
-
-					break;
-				}
-
-				/* Check all files for input. We also poll
-				 * them for input, but each with a little
-				 * delay of about 1 microsecond. We stop
-				 * as soon as we find one file that has
-				 * input in it.
-				 */
-				for(i = 0 ; i < total_file_fd ; i++)
-				{
-					got_input = got_output = FALSE;
-
-					fd = get_file_descriptor(i);
-					if(fd != NULL)
-					{
-						if(file_read_fds != NULL && FD_ISSET(i,file_read_fds))
-						{
-							if(FLAG_IS_SET(fd->fd_Flags,FDF_READ))
-							{
-								assert( FLAG_IS_CLEAR(fd->fd_Flags,FDF_IS_SOCKET) && FLAG_IS_CLEAR(fd->fd_Flags,FDF_STDIO) );
-
-								/* Does this one have input? */
-								PROFILE_OFF();
-
-								if(FLAG_IS_SET(fd->fd_Flags,FDF_IS_INTERACTIVE))
-								{
-									/* For an interactive stream, we simply ask. */
-									if(WaitForChar(fd->fd_File,1))
-										got_input = TRUE;
-								}
-								else
-								{
-									D_S(struct FileInfoBlock,fib);
-
-									/* For a file we check how much data is now in the file and
-									   compare it against the current file position. If there's
-									   unread data in the file, we will be able to read from it.
-									   For pipes, any data reported to be in the "file" indicates
-									   that there is something worth reading available. */
-									if(__safe_examine_file_handle(fd->fd_File,fib))
-									{
-										if(FLAG_IS_SET(fd->fd_Flags,FDF_CACHE_POSITION))
-										{
-											/* Is there new data to read? */
-											if((ULONG)fib->fib_Size > fd->fd_Position)
-												got_input = TRUE;
-										}
-										else
-										{
-											/* Does the pipe contain any data to read? */
-											if(fib->fib_Size != 0)
-												got_input = TRUE;
-										}
-									}
-								}
-
-								PROFILE_ON();
-							}
-						}
-
-						if(file_write_fds != NULL && FD_ISSET(i,file_write_fds))
-						{
-							/* If this is a writable stream, assume that we can
-							 * write to it. ZZZ AmigaDOS needs a method to check
-							 * if the write will block.
-							 */
-							if(FLAG_IS_SET(fd->fd_Flags,FDF_WRITE))
-							{
-								assert( FLAG_IS_CLEAR(fd->fd_Flags,FDF_IS_SOCKET) );
-
-								got_output = TRUE;
-							}
-						}
-					}
-
-					if(got_input || got_output)
-					{
-						/* Mark one more descriptor as
-						 * having input/output.
-						 */
-						result++;
-					}
-
-					if(file_read_fds != NULL && NOT got_input)
-						FD_CLR(i,file_read_fds);
-
-					if(file_write_fds != NULL && NOT got_output)
-						FD_CLR(i,file_write_fds);
-				}
-
-				/* Did we receive a stop signal? */
-				if(signal_mask_ptr != NULL && (break_mask & signal_mask) != 0)
-				{
-					/* Leave the interesting signal mask bits set. */
-					(*signal_mask_ptr) = signal_mask & break_mask;
-					break;
-				}
-
-				/* Did we get any input? If so, stop polling. */
-				if(result > 0)
-					break;
-
-				/* If a timeout was set, check if we are already
-				 * beyond the point of time when we should have
-				 * stopped polling.
-				 */
-				if(timeout != NULL)
-				{
-					struct DateStamp now;
-
-					PROFILE_OFF();
-					DateStamp(&now);
-					PROFILE_ON();
-
-					if(CompareDates(&now,&stop_when) <= 0)
-						break;
-				}
-
-				/* No I/O ready yet. Restore the sets and retry... */
-				copy_fd_set(socket_read_fds,	backup_socket_read_fds,		num_socket_used);
-				copy_fd_set(socket_write_fds,	backup_socket_write_fds,	num_socket_used);
-				copy_fd_set(socket_except_fds,	backup_socket_except_fds,	num_socket_used);
-
-				copy_fd_set(file_read_fds,		backup_file_read_fds,		num_file_used);
-				copy_fd_set(file_write_fds,		backup_file_write_fds,		num_file_used);
-			}
+			SetSignal(abort_signals,abort_signals);
+			__check_abort();
 		}
-		else
+
+		if(signal_mask_ptr != NULL)
+			(*signal_mask_ptr) = break_mask & signal_mask;
+
+		if(result == 0)
 		{
-			ULONG break_mask;
-
-			break_mask = signal_mask;
-
-			if(__check_abort_enabled)
-				break_mask |= __break_signal_mask;
-
-			PROFILE_OFF();
-			result = __WaitSelect(total_socket_fd,socket_read_fds,socket_write_fds,socket_except_fds,timeout,&break_mask);
-			PROFILE_ON();
-
-			if((result < 0 && __get_errno() == EINTR) || FLAG_IS_SET(break_mask,__break_signal_mask))
-			{
-				SetSignal(__break_signal_mask,__break_signal_mask);
-				__check_abort();
-			}
-
-			if(signal_mask_ptr != NULL && (break_mask & signal_mask) != 0)
-				(*signal_mask_ptr) = signal_mask & break_mask;
+			zero_fd_set(socket_read_fds,num_socket_used);
+			zero_fd_set(socket_write_fds,num_socket_used);
+			zero_fd_set(socket_except_fds,num_socket_used);
 		}
 	}
 	else
 	{
-		/* Wait for file input? */
-		if(timeout == NULL || timeout->tv_secs > 0 || timeout->tv_micro > 0)
+		struct DateStamp stop_when;
+		struct timeval zero;
+		BOOL poll_only = (timeout != NULL && timeout->tv_secs == 0 && timeout->tv_micro == 0);
+
+		if(NOT poll_only)
 		{
-			struct DateStamp stop_when;
-			BOOL got_input;
-			BOOL got_output;
-
-			SHOWMSG("we have to deal with files");
-
-			if(num_file_used > 0)
+			/* The polling calls replace each mask with its ready subset. */
+			if(socket_read_fds != NULL)
 			{
-				if(read_fds != NULL)
+				backup_socket_read_fds = allocate_fd_set(num_socket_used,socket_read_fds);
+				if(backup_socket_read_fds == NULL)
+					goto out;
+			}
+			if(socket_write_fds != NULL)
+			{
+				backup_socket_write_fds = allocate_fd_set(num_socket_used,socket_write_fds);
+				if(backup_socket_write_fds == NULL)
+					goto out;
+			}
+			if(socket_except_fds != NULL)
+			{
+				backup_socket_except_fds = allocate_fd_set(num_socket_used,socket_except_fds);
+				if(backup_socket_except_fds == NULL)
+					goto out;
+			}
+			if(file_read_fds != NULL)
+			{
+				backup_file_read_fds = allocate_fd_set(num_file_used,file_read_fds);
+				if(backup_file_read_fds == NULL)
+					goto out;
+			}
+			if(file_write_fds != NULL)
+			{
+				backup_file_write_fds = allocate_fd_set(num_file_used,file_write_fds);
+				if(backup_file_write_fds == NULL)
+					goto out;
+			}
+		}
+
+		if(timeout != NULL && NOT poll_only)
+		{
+			struct DateStamp datestamp_timeout;
+
+			PROFILE_OFF();
+			DateStamp(&stop_when);
+			PROFILE_ON();
+			add_dates(&stop_when,timeval_to_datestamp(&datestamp_timeout,timeout));
+		}
+
+		while(TRUE)
+		{
+			result = 0;
+			if(total_socket_fd > 0)
+			{
+				/* Poll the stack without waiting before examining DOS files. */
+				zero.tv_secs = 0;
+				zero.tv_micro = 0;
+
+				PROFILE_OFF();
+				result = __WaitSelect(total_socket_fd,socket_read_fds,socket_write_fds,socket_except_fds,&zero,NULL);
+				PROFILE_ON();
+
+				if(result < 0)
+					break;
+
+				if(result == 0)
 				{
-					SHOWMSG("allocating backup file read fd_set");
-
-					backup_file_read_fds = allocate_fd_set(num_file_used,file_read_fds);
-					if(backup_file_read_fds == NULL)
-						goto out;
-				}
-
-				if(write_fds != NULL)
-				{
-					SHOWMSG("allocating backup file write fd_set");
-
-					backup_file_write_fds = allocate_fd_set(num_file_used,file_write_fds);
-					if(backup_file_write_fds == NULL)
-						goto out;
+					zero_fd_set(socket_read_fds,num_socket_used);
+					zero_fd_set(socket_write_fds,num_socket_used);
+					zero_fd_set(socket_except_fds,num_socket_used);
 				}
 			}
+
+			result += poll_files(file_read_fds,file_write_fds,total_file_fd);
+
+			if(__check_abort_enabled)
+				__check_abort();
+
+			if(signal_mask != 0)
+			{
+				/* Leave the break signal pending for the abort check. */
+				(*signal_mask_ptr) = signal_mask & SetSignal(0,signal_mask & ~__break_signal_mask);
+				if((*signal_mask_ptr) != 0)
+					break;
+			}
+
+			if(result > 0 || poll_only)
+				break;
 
 			if(timeout != NULL)
 			{
-				struct DateStamp datestamp_timeout;
+				struct DateStamp now;
 
 				PROFILE_OFF();
-				DateStamp(&stop_when);
+				DateStamp(&now);
 				PROFILE_ON();
 
-				add_dates(&stop_when,timeval_to_datestamp(&datestamp_timeout,timeout));
-			}
-			else
-			{
-				memset(&stop_when,0,sizeof(stop_when));
-			}
-
-			while(TRUE)
-			{
-				if(__check_abort_enabled)
-					__check_abort();
-
-				PROFILE_OFF();
-				Delay(1);
-				PROFILE_ON();
-
-				result = 0;
-
-				for(i = 0 ; i < total_file_fd ; i++)
-				{
-					got_input = got_output = FALSE;
-
-					fd = get_file_descriptor(i);
-					if(fd != NULL)
-					{
-						if(file_read_fds != NULL && FD_ISSET(i,file_read_fds))
-						{
-							if(FLAG_IS_SET(fd->fd_Flags,FDF_READ))
-							{
-								assert( FLAG_IS_CLEAR(fd->fd_Flags,FDF_IS_SOCKET) && FLAG_IS_CLEAR(fd->fd_Flags,FDF_STDIO) );
-
-								PROFILE_OFF();
-
-								if(FLAG_IS_SET(fd->fd_Flags,FDF_IS_INTERACTIVE))
-								{
-									if(WaitForChar(fd->fd_File,1))
-										got_input = TRUE;
-								}
-								else
-								{
-									D_S(struct FileInfoBlock,fib);
-
-									if(__safe_examine_file_handle(fd->fd_File,fib))
-									{
-										if(FLAG_IS_SET(fd->fd_Flags,FDF_CACHE_POSITION))
-										{
-											if((ULONG)fib->fib_Size > fd->fd_Position)
-												got_input = TRUE;
-										}
-										else
-										{
-											if(fib->fib_Size != 0)
-												got_input = TRUE;
-										}
-									}
-								}
-
-								PROFILE_ON();
-							}
-						}
-
-						if(file_write_fds != NULL && FD_ISSET(i,file_write_fds))
-						{
-							if(FLAG_IS_SET(fd->fd_Flags,FDF_WRITE))
-							{
-								assert( FLAG_IS_CLEAR(fd->fd_Flags,FDF_IS_SOCKET) );
-
-								got_output = TRUE;
-							}
-						}
-					}
-
-					if(got_input || got_output)
-						result++;
-
-					if(file_read_fds != NULL && NOT got_input)
-						FD_CLR(i,file_read_fds);
-
-					if(file_write_fds != NULL && NOT got_output)
-						FD_CLR(i,file_write_fds);
-				}
-
-				/* Check for a stop signal. */
-				if(signal_mask != 0 && (SetSignal(0,0) & signal_mask) != 0)
-				{
-					/* Remember which signal bits were set, and clear the
-					   signal mask. Note that if the signal mask includes the
-					   standard break signal bit, then we must not clear the
-					   break signal. The ^C checking depends upon it to
-					   remain set. */
-					(*signal_mask_ptr) = signal_mask & SetSignal(0,signal_mask & ~__break_signal_mask);
+				if(CompareDates(&now,&stop_when) <= 0)
 					break;
-				}
-
-				if(result > 0)
-					break;
-
-				if(timeout != NULL)
-				{
-					struct DateStamp now;
-
-					PROFILE_OFF();
-					DateStamp(&now);
-					PROFILE_ON();
-
-					if(CompareDates(&now,&stop_when) <= 0)
-						break;
-				}
-
-				copy_fd_set(file_read_fds,	backup_file_read_fds,	num_file_used);
-				copy_fd_set(file_write_fds,	backup_file_write_fds,	num_file_used);
 			}
-		}
-		else
-		{
-			SHOWMSG("no files and no timeout to worry about");
 
-			if(signal_mask != 0)
-				(*signal_mask_ptr) = signal_mask & SetSignal(0,signal_mask & ~__break_signal_mask);
+			copy_fd_set(socket_read_fds,backup_socket_read_fds,num_socket_used);
+			copy_fd_set(socket_write_fds,backup_socket_write_fds,num_socket_used);
+			copy_fd_set(socket_except_fds,backup_socket_except_fds,num_socket_used);
+			copy_fd_set(file_read_fds,backup_file_read_fds,num_file_used);
+			copy_fd_set(file_write_fds,backup_file_write_fds,num_file_used);
+
+			PROFILE_OFF();
+			Delay(1);
+			PROFILE_ON();
 		}
 	}
 
@@ -1106,9 +799,9 @@ __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *except_fds,struc
 
 		__stdio_lock();
 
-		remap_descriptor_sets(socket_read_fds,		total_socket_fd,	file_read_fds,		total_file_fd,	read_fds,	num_fds);
-		remap_descriptor_sets(socket_write_fds,		total_socket_fd,	file_write_fds,		total_file_fd,	write_fds,	num_fds);
-		remap_descriptor_sets(socket_except_fds,	total_socket_fd,	NULL,				0,				except_fds,	num_fds);
+		result = remap_descriptor_sets(socket_read_fds,		total_socket_fd,	file_read_fds,		total_file_fd,	read_fds,	num_fds);
+		result += remap_descriptor_sets(socket_write_fds,		total_socket_fd,	file_write_fds,		total_file_fd,	write_fds,	num_fds);
+		result += remap_descriptor_sets(socket_except_fds,	total_socket_fd,	NULL,				0,				except_fds,	num_fds);
 
 		__stdio_unlock();
 	}
