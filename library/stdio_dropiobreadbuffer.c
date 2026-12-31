@@ -61,13 +61,11 @@ __drop_iob_read_buffer(struct iob * file)
 
 	if(FLAG_IS_SET(file->iob_Flags,IOBF_IN_USE))
 	{
-		CLEAR_FLAG(file->iob_Flags,IOBF_EOF_REACHED);
-
 		if(__iob_read_buffer_is_valid(file))
 		{
 			LONG num_unread_bytes;
 
-			num_unread_bytes = __iob_num_unread_bytes(file);
+			num_unread_bytes = __iob_num_seekback_bytes(file);
 
 			D(("%ld bytes are to be dropped",num_unread_bytes));
 
@@ -81,6 +79,7 @@ __drop_iob_read_buffer(struct iob * file)
 				fam.fam_Action	= file_action_seek;
 				fam.fam_Offset	= -num_unread_bytes;
 				fam.fam_Mode	= SEEK_CUR;
+				fam.fam_Error	= OK;
 
 				assert( file->iob_Action != NULL );
 
@@ -111,7 +110,10 @@ __drop_iob_read_buffer(struct iob * file)
 
 			file->iob_BufferReadBytes	= 0;
 			file->iob_BufferPosition	= 0;
+			CLEAR_FLAG(file->iob_Flags,IOBF_PUSHBACK);
 		}
+
+		CLEAR_FLAG(file->iob_Flags,IOBF_EOF_REACHED);
 	}
 
  out:
