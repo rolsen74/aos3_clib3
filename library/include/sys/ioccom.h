@@ -58,7 +58,7 @@ extern "C" {
 #define	IOCBASECMD(x)	((x) & ~(IOCPARM_MASK << 16))
 #define	IOCGROUP(x)		(((x) >> 8) & 0xff)
 
-#define	IOCPARM_MAX	NBPG	/* max size of ioctl args, mult. of NBPG */
+#define	IOCPARM_MAX	(IOCPARM_MASK + 1)	/* exclusive limit on ioctl argument size */
 
 #define	IOC_VOID	(0x20000000UL)		/* no parameters */
 #define	IOC_OUT		(0x40000000UL)		/* copy parameters out */
