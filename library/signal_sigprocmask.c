@@ -45,6 +45,7 @@ int
 sigprocmask(int how, const sigset_t *set, sigset_t *oset)
 {
 	int result = ERROR;
+	sigset_t old_mask = __signals_blocked;
 
 	ENTER();
 
@@ -52,16 +53,13 @@ sigprocmask(int how, const sigset_t *set, sigset_t *oset)
 	SHOWPOINTER(set);
 	SHOWPOINTER(oset);
 
-	if(how < SIG_BLOCK || how > SIG_SETMASK)
+	if(set != NULL && (how < SIG_BLOCK || how > SIG_SETMASK))
 	{
 		SHOWMSG("invalid operating mode");
 
 		__set_errno(EINVAL);
 		goto out;
 	}
-
-	if(oset != NULL)
-		(*oset) = __signals_blocked;
 
 	if(set != NULL)
 	{
@@ -91,6 +89,9 @@ sigprocmask(int how, const sigset_t *set, sigset_t *oset)
 				break;
 		}
 	}
+
+	if(oset != NULL)
+		(*oset) = old_mask;
 
 	result = OK;
 
