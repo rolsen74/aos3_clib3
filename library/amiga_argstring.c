@@ -54,7 +54,7 @@ ArgString(CONST_STRPTR *tt,CONST_STRPTR entry,CONST_STRPTR default_string)
 {
 	STRPTR result;
 
-	if(tt != NULL && IconBase != NULL && ((result = (STRPTR)FindToolType((STRPTR *)tt,(STRPTR)entry))) != NULL)
+	if(tt != NULL && IconBase != NULL && ((result = (STRPTR)FindToolType((void *)tt,(STRPTR)entry))) != NULL)
 		return(result);
 	else
 		return((STRPTR)default_string);
