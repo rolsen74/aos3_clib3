@@ -57,8 +57,6 @@ SetSuperAttrsA(Class * cl,Object * obj,struct TagItem * tags)
 	SHOWPOINTER(obj);
 	SHOWPOINTER(tags);
 
-	assert( cl != NULL && obj != NULL );
-
 	if(cl != NULL && obj != NULL)
 	{
 		struct opSet ops;
@@ -67,7 +65,7 @@ SetSuperAttrsA(Class * cl,Object * obj,struct TagItem * tags)
 		ops.ops_AttrList	= tags;
 		ops.ops_GInfo		= NULL;
 
-		result = CallHookA(&cl->cl_Super->cl_Dispatcher,obj,&ops);
+		result = DoSuperMethodA(cl,obj,(Msg)&ops);
 	}
 
 	RETURN(result);
@@ -86,8 +84,6 @@ SetSuperAttrs(Class * cl,Object * obj,ULONG tag1,...)
 	SHOWPOINTER(cl);
 	SHOWPOINTER(obj);
 	SHOWVALUE(tag1);
-
-	assert( cl != NULL && obj != NULL );
 
 	if(cl != NULL && obj != NULL)
 		result = SetSuperAttrsA(cl,obj,(struct TagItem *)&tag1);
