@@ -44,7 +44,7 @@
 /****************************************************************************/
 
 INLINE STATIC int
-__memcmp(const char *m1,const char *m2,size_t len)
+__memcmp(const unsigned char *m1,const unsigned char *m2,size_t len)
 {
 	int result = 0;
 
@@ -62,10 +62,7 @@ __memcmp(const char *m1,const char *m2,size_t len)
 			len--;
 
 			if((*m1) != (*m2))
-			{
-				result = (*m1) - (*m2);
 				goto out;
-			}
 
 			m1++;
 			m2++;
@@ -76,8 +73,8 @@ __memcmp(const char *m1,const char *m2,size_t len)
 		 */
 		if(len >= sizeof(short) && IS_SHORT_ALIGNED(m1) && IS_SHORT_ALIGNED(m2))
 		{
-			const short * _m1 = (const short *)m1;
-			const short * _m2 = (const short *)m2;
+			const string_word * _m1 = (const string_word *)m1;
+			const string_word * _m2 = (const string_word *)m2;
 
 			/* Check if the two words are different, and if they are,
 			 * figure out down below which of the bytes were different.
@@ -85,8 +82,8 @@ __memcmp(const char *m1,const char *m2,size_t len)
 			if((*_m1++) != (*_m2++))
 				goto out;
 
-			m1 = (const char *)_m1;
-			m2 = (const char *)_m2;
+			m1 = (const unsigned char *)_m1;
+			m2 = (const unsigned char *)_m2;
 
 			len -= sizeof(short);
 		}
@@ -97,8 +94,8 @@ __memcmp(const char *m1,const char *m2,size_t len)
 		 */
 		if(len >= sizeof(long) && IS_LONG_ALIGNED(m1) && IS_LONG_ALIGNED(m2))
 		{
-			const long * _m1 = (const long *)m1;
-			const long * _m2 = (const long *)m2;
+			const string_longword * _m1 = (const string_longword *)m1;
+			const string_longword * _m2 = (const string_longword *)m2;
 
 			do
 			{
@@ -107,8 +104,8 @@ __memcmp(const char *m1,const char *m2,size_t len)
 				 */
 				if((*_m1) != (*_m2))
 				{
-					m1 = (const char *)_m1;
-					m2 = (const char *)_m2;
+					m1 = (const unsigned char *)_m1;
+					m2 = (const unsigned char *)_m2;
 
 					goto out;
 				}
@@ -120,8 +117,8 @@ __memcmp(const char *m1,const char *m2,size_t len)
 			}
 			while(len >= sizeof(long));
 
-			m1 = (const char *)_m1;
-			m2 = (const char *)_m2;
+			m1 = (const unsigned char *)_m1;
+			m2 = (const unsigned char *)_m2;
 		}
 	}
 
@@ -135,14 +132,7 @@ __memcmp(const char *m1,const char *m2,size_t len)
 	{
 		if((*m1) != (*m2))
 		{
-			int b1,b2;
-			
-			/* The comparison must be performed as if the
-			   bytes were unsigned characters. */
-			b1 = *(unsigned char *)m1;
-			b2 = *(unsigned char *)m2;
-
-			result = b1 - b2;
+			result = (*m1) - (*m2);
 			break;
 		}
 
@@ -169,7 +159,6 @@ memcmp(const void *ptr1, const void *ptr2, size_t len)
 	int result = 0;
 
 	assert( ptr1 != NULL && ptr2 != NULL );
-	assert( (int)len >= 0 );
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
@@ -183,8 +172,8 @@ memcmp(const void *ptr1, const void *ptr2, size_t len)
 
 	if(ptr1 != ptr2 && len > 0)
 	{
-		const char * m1 = ptr1;
-		const char * m2 = ptr2;
+		const unsigned char * m1 = ptr1;
+		const unsigned char * m2 = ptr2;
 
 		#if 0
 		{
