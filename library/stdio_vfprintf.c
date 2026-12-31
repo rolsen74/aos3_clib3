@@ -143,9 +143,7 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 	int output_len;
 	const char *prefix;
 	char prefix_buffer[8];
-	int argument_digits;
-	int argument_number;
-	int argument_index;
+	int num_leading_zeroes;
 	int result = EOF;
 	int len = 0;
 	int i;
@@ -199,6 +197,12 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 		/* I this isn't a % charater, copy the input to the output. */
 		if(c != '%')
 		{
+			if(len == INT_MAX)
+			{
+				__set_errno(EOVERFLOW);
+				goto out;
+			}
+
 			if(__putc(c,stream,buffer_mode) == EOF)
 				goto out;
 
@@ -207,38 +211,17 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 			continue;
 		}
 
-		/* If a string of digits, terminated by a '$' character appears here,
-		   it indicates which argument should be accessed. We evaluate this
-		   data but for now will ignore it altogether. */
-		argument_index = argument_number = argument_digits = 0;
+		/* Positional arguments are currently parsed in sequential order.
+		   Skip the marker without accumulating the unused argument number. */
+		for(i = 0 ; '0' <= format[i] && format[i] <= '9' ; i++)
+			;
 
-		for(i = 0 ; format[i] != '\0' ; i++)
-		{
-			if(format[i] == '$')
-			{
-				if(argument_digits > 0)
-				{
-					argument_index = argument_number;
-
-					format = &format[i+1];
-				}
-
-				break;
-			}
-			else if ('0' <= format[i] && format[i] <= '9')
-			{
-				argument_number = (10 * argument_number) + (format[i] - '0');
-
-				argument_digits++;
-			}
-			else
-			{
-				break;
-			}
-		}
+		if(i > 0 && format[i] == '$')
+			format += i + 1;
 
 		format_flags	= 0;
 		fill_character	= ' ';
+		num_leading_zeroes = 0;
 
 		/* Collect the flags: left justification, sign, space,
 		 * alternate format, fill character.
@@ -317,14 +300,21 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 				#endif /* CHECK_FOR_NULL_POINTERS */
 
 				minimum_field_width = va_arg(arg,int);
+				if(minimum_field_width == INT_MIN)
+				{
+					__set_errno(EOVERFLOW);
+					goto out;
+				}
 				if(minimum_field_width < 0)
-					minimum_field_width = 0;
+				{
+					SET_FLAG(format_flags,FORMATF_LeftJustified);
+					minimum_field_width = -minimum_field_width;
+				}
 
 				format++;
 			}
 			else if ('0' <= c && c <= '9')
 			{
-				int next_sum;
 				int sum = 0;
 
 				SHOWMSG("use field width (string)");
@@ -338,16 +328,15 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 					{
 						D(("digit = %lc",c));
 
-						next_sum = (10 * sum) + c - '0';
-						if(next_sum < sum) /* overflow? */
+						if(sum > (INT_MAX - (c - '0')) / 10)
 						{
-							SHOWMSG("overflow");
-							break;
+							__set_errno(EOVERFLOW);
+							goto out;
 						}
 
 						SHOWVALUE(sum);
 
-						sum = next_sum;
+						sum = 10 * sum + (c - '0');
 						format++;
 					}
 					else
@@ -399,13 +388,12 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 
 				precision = va_arg(arg,int);
 				if(precision < 0)
-					precision = 0;
+					precision = -1;
 
 				format++;
 			}
 			else if ('0' <= c && c <= '9')
 			{
-				int next_sum;
 				int sum = 0;
 
 				SHOWMSG("use string");
@@ -419,16 +407,15 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 					{
 						D(("digit = %lc",c));
 
-						next_sum = (10 * sum) + c - '0';
-						if(next_sum < sum) /* overflow? */
+						if(sum > (INT_MAX - (c - '0')) / 10)
 						{
-							SHOWMSG("overflow");
-							break;
+							__set_errno(EOVERFLOW);
+							goto out;
 						}
 
 						SHOWVALUE(sum);
 
-						sum = next_sum;
+						sum = 10 * sum + (c - '0');
 						format++;
 					}
 					else
@@ -579,6 +566,13 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 				format++;
 				break;
 
+			case 'F':
+
+				SET_FLAG(format_flags,FORMATF_CapitalLetters);
+				conversion_type = 'f';
+				format++;
+				break;
+
 			/* floating point number (exponential notation) */
 			case 'E':
 
@@ -612,12 +606,13 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 			/* pointer (hexadecimal notation, eight digits, '0x' prefix) */
 			case 'p':
 
-				conversion_type = 'x';
+				conversion_type = 'p';
 
 				SET_FLAG(format_flags,FORMATF_HexPrefix);
 
 				fill_character = '0';
-				minimum_field_width = 8;
+				if(minimum_field_width == 0)
+					minimum_field_width = 8;
 
 				format++;
 				break;
@@ -686,7 +681,7 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 				 */
 				char byte_integer;
 
-				byte_integer = (char)va_arg(arg, int);
+				byte_integer = (signed char)va_arg(arg, int);
 
 				ch = byte_integer;
 			}
@@ -773,7 +768,8 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 				{
 					SHOWMSG("infinity");
 
-					strcpy(output_buffer,"inf");
+					strcpy(output_buffer,FLAG_IS_SET(format_flags,FORMATF_CapitalLetters) ? "INF" : "inf");
+					CLEAR_FLAG(format_flags,FORMATF_HexPrefix);
 					output_len = 3;
 
 					if(v < 0)
@@ -785,7 +781,8 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 				{
 					SHOWMSG("not a number");
 
-					strcpy(output_buffer,"nan");
+					strcpy(output_buffer,FLAG_IS_SET(format_flags,FORMATF_CapitalLetters) ? "NAN" : "nan");
+					CLEAR_FLAG(format_flags,FORMATF_HexPrefix);
 					output_len = 3;
 
 					if(FLAG_IS_SET(format_flags,FORMATF_ProduceSign))
@@ -808,7 +805,7 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 					int digit;
 
 					/* This takes care of the sign. */
-					if(v < 0.0)
+					if(signbit(v))
 					{
 						SHOWMSG("negative number");
 
@@ -898,11 +895,11 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 							roundoff_position = max_digits;
 
 						if(roundoff_position >= 0)
-							roundoff_fudge = pow((double)radix,(double)(roundoff_position + 1));
+							roundoff_fudge = pow((double)radix,(double)roundoff_position + 1.0);
 					}
 					else
 					{
-						roundoff_fudge = pow((double)radix,(double)(precision + 1));
+						roundoff_fudge = pow((double)radix,(double)precision + 1.0);
 					}
 
 					if(roundoff_fudge > 0.0)
@@ -928,6 +925,12 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 
 					/* Figure out how much room the number will need in order
 					   to be stored. */
+					if(max(precision,max_digits) > INT_MAX - num_leading_digits - 37)
+					{
+						__set_errno(EOVERFLOW);
+						goto out;
+					}
+
 					num_output_characters =
 						1 +									/* sign */
 						num_leading_digits +				/* integral part */
@@ -1159,12 +1162,13 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 		else if (conversion_type == 'd' ||
 		         conversion_type == 'o' ||
 		         conversion_type == 'u' ||
-		         conversion_type == 'x')
+		         conversion_type == 'x' ||
+		         conversion_type == 'p')
 		{
 			#if defined(USE_64_BIT_INTS) && defined(__GNUC__)
 			unsigned long long v;
 			#else
-			unsigned int v;
+			unsigned long v;
 			#endif /* __GNUC__ */
 
 			assert(arg != NULL);
@@ -1184,7 +1188,7 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 				#if defined(USE_64_BIT_INTS) && defined(__GNUC__)
 				long long sv;
 				#else
-				int sv;
+				long sv;
 				#endif /* __GNUC__ */
 
 				SHOWMSG("signed integer");
@@ -1209,9 +1213,13 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 					 */
 					short byte_integer;
 
-					byte_integer = (char)va_arg(arg, int);
+					byte_integer = (signed char)va_arg(arg, int);
 
 					sv = byte_integer;
+				}
+				else if (parameter_size == parameter_size_long)
+				{
+					sv = va_arg(arg,long);
 				}
 				else
 				{
@@ -1235,12 +1243,18 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 
 					SET_FLAG(format_flags,FORMATF_IsNegative);
 
-					v = (-sv);
+					v = sv;
+					v = 0 - v;
 				}
 				else
 				{
 					v = sv;
 				}
+			}
+			else if (conversion_type == 'p')
+			{
+				v = (unsigned long)va_arg(arg,void *);
+				CLEAR_FLAG(format_flags,FORMATF_ProduceSign | FORMATF_ProduceSpace);
 			}
 			else
 			{
@@ -1275,6 +1289,10 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 
 					v = byte_integer;
 				}
+				else if (parameter_size == parameter_size_long)
+				{
+					v = va_arg(arg,unsigned long);
+				}
 				else
 				{
 					#if defined(USE_64_BIT_INTS) && defined(__GNUC__)
@@ -1295,9 +1313,16 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 				CLEAR_FLAG(format_flags,FORMATF_ProduceSpace);
 			}
 
-			/* Don't print anything if the precision is 0 and the number
-			   itself is 0. */
-			if(v != 0 || precision != 0)
+			if(precision >= 0)
+				fill_character = ' ';
+
+			/* Alternate octal form still requires one zero. */
+			if(conversion_type == 'o' && v == 0 && precision == 0 &&
+			   FLAG_IS_SET(format_flags,FORMATF_AlternateConversion))
+				precision = 1;
+
+			/* An explicit zero precision suppresses zero integers. */
+			if(v != 0 || precision != 0 || conversion_type == 'p')
 			{
 				const char * digit_encoding;
 				int radix;
@@ -1314,7 +1339,7 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 
 				if(conversion_type == 'o')
 					radix = 8;
-				else if (conversion_type == 'x')
+				else if (conversion_type == 'x' || conversion_type == 'p')
 					radix = 16;
 				else
 					radix = 10;
@@ -1334,12 +1359,10 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 				}
 				while(v > 0 && buffer < output_buffer);
 
-				while(output_len < precision && output_buffer > buffer)
+				if(precision > output_len)
 				{
-					output_buffer--;
-					output_len++;
-
-					(*output_buffer) = '0';
+					num_leading_zeroes = precision - output_len;
+					CLEAR_FLAG(format_flags,FORMATF_ZeroPrefix);
 				}
 			}
 		}
@@ -1381,7 +1404,15 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 
 			if(precision < 0)
 			{
-				output_len = strlen(output_buffer);
+				size_t length = strlen(output_buffer);
+
+				if(length > INT_MAX)
+				{
+					__set_errno(EOVERFLOW);
+					goto out;
+				}
+
+				output_len = (int)length;
 			}
 			else
 			{
@@ -1533,6 +1564,12 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 			SHOWMSG("anything else");
 
 			/* Just store the conversion_type character. */
+			if(len == INT_MAX)
+			{
+				__set_errno(EOVERFLOW);
+				goto out;
+			}
+
 			if(__putc(conversion_type,stream,buffer_mode) == EOF)
 				goto out;
 
@@ -1561,6 +1598,29 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 			prefix = prefix_buffer;
 		}
 
+		/* Account for formatting and the return count before writing. */
+		{
+			size_t field_size = (size_t)output_len + (size_t)num_leading_zeroes;
+
+			if(prefix != NULL)
+				field_size += strlen(prefix);
+
+			#if defined(FLOATING_POINT_SUPPORT)
+			field_size += (size_t)num_trailing_zeroes + strlen(trail_string);
+			#endif /* FLOATING_POINT_SUPPORT */
+
+			if(field_size > (size_t)(INT_MAX - len) || minimum_field_width > INT_MAX - len)
+			{
+				__set_errno(EOVERFLOW);
+				goto out;
+			}
+		}
+
+		if(minimum_field_width > num_leading_zeroes)
+			minimum_field_width -= num_leading_zeroes;
+		else
+			minimum_field_width = 0;
+
 		if(FLAG_IS_SET(format_flags,FORMATF_LeftJustified))
 		{
 			if(prefix != NULL)
@@ -1575,6 +1635,14 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 
 					len++;
 				}
+			}
+
+			for(i = 0 ; i < num_leading_zeroes ; i++)
+			{
+				if(__putc('0',stream,buffer_mode) == EOF)
+					goto out;
+
+				len++;
 			}
 
 			for(i = 0 ; i < output_len ; i++)
@@ -1647,7 +1715,10 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 			{
 				trail_string_len = strlen(trail_string);
 
-				minimum_field_width -= num_trailing_zeroes + trail_string_len;
+				if(minimum_field_width > num_trailing_zeroes + trail_string_len)
+					minimum_field_width -= num_trailing_zeroes + trail_string_len;
+				else
+					minimum_field_width = 0;
 			}
 			#endif /* FLOATING_POINT_SUPPORT */
 			
@@ -1669,6 +1740,14 @@ vfprintf(FILE * stream,const char * format, va_list arg)
 
 					len++;
 				}
+			}
+
+			for(i = 0 ; i < num_leading_zeroes ; i++)
+			{
+				if(__putc('0',stream,buffer_mode) == EOF)
+					goto out;
+
+				len++;
 			}
 
 			for(i = 0 ; i < output_len ; i++)
