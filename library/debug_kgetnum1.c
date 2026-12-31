@@ -33,12 +33,14 @@
 
 #include "debug_headers.h"
 
+#include <limits.h>
+
 /****************************************************************************/
 
 LONG
 kgetnum(VOID)
 {
-	LONG sum = 0;
+	ULONG sum = 0;
 	LONG result;
 	BOOL is_negative = FALSE;
 	LONG position = 0;
@@ -87,12 +89,12 @@ kgetnum(VOID)
 		}
 		else if ('0' <= c && c <= '9')
 		{
-			LONG new_sum;
+			ULONG digit = c - '0';
+			ULONG limit = (ULONG)LONG_MAX + is_negative;
 
-			new_sum = sum * 10 + (c - '0');
-			if(new_sum >= sum)
+			if(sum <= (limit - digit) / 10)
 			{
-				sum = new_sum;
+				sum = sum * 10 + digit;
 
 				kputc(c);
 
@@ -101,10 +103,12 @@ kgetnum(VOID)
 		}
 	}
 
-	if(is_negative)
-		result = (-sum);
+	if(sum > (ULONG)LONG_MAX)
+		result = LONG_MIN;
+	else if(is_negative)
+		result = -(LONG)sum;
 	else
-		result = sum;
+		result = (LONG)sum;
 
 	return(result);
 }
