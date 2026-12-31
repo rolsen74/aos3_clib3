@@ -27,7 +27,7 @@ ifneq ($(HOST), AmigaOS)
    CC = m68k-amigaos-gcc
    AR = m68k-amigaos-ar -q
    RANLIB = m68k-amigaos-ranlib
-   COPY = cp
+   COPY = cp -p
    DELETE = rm -rf
    MAKEDIR = mkdir -p
 endif
@@ -56,35 +56,35 @@ endif
 
 .c.o:
 	@echo "Compiling $<"
-	@$(CC) -c $(CFLAGS) $<
+	@$(CC) -c $(DEPFLAGS) $(CFLAGS) $<
 
 $(LIBC_OBJS)/%.o : %.c
 	@echo "Compiling $< [$(TYPE):c]"
-	@$(CC) -o $(LIBC_OBJS)/$*.o -c $(CFLAGS) $<
+	@$(CC) -o $(LIBC_OBJS)/$*.o -c $(DEPFLAGS) $(CFLAGS) $<
 
 $(LIBUNIX_OBJS)/%.o : %.c
 	@echo "Compiling $< [$(TYPE):unix]"
-	@$(CC) -o $(LIBUNIX_OBJS)/$*.o -c $(CFLAGS) -DUNIX_PATH_SEMANTICS $<
+	@$(CC) -o $(LIBUNIX_OBJS)/$*.o -c $(DEPFLAGS) $(CFLAGS) -DUNIX_PATH_SEMANTICS $<
 
 $(LIBM_OBJS)/%.o : %.c
 	@echo "Compiling $< [$(TYPE):m]"
-	@$(CC) -o $(LIBM_OBJS)/$*.o -c $(CFLAGS) -msoft-float -DIEEE_FLOATING_POINT_SUPPORT $<
+	@$(CC) -o $(LIBM_OBJS)/$*.o -c $(DEPFLAGS) $(CFLAGS) -msoft-float -DIEEE_FLOATING_POINT_SUPPORT $<
 
 $(LIBM881_OBJS)/%.o : %.c
 	@echo "Compiling $< [$(TYPE):m881]"
-	@$(CC) -o $(LIBM881_OBJS)/$*.o -c $(CFLAGS) -m68881 -DM68881_FLOATING_POINT_SUPPORT $<
+	@$(CC) -o $(LIBM881_OBJS)/$*.o -c $(DEPFLAGS) $(CFLAGS) -m68881 -DM68881_FLOATING_POINT_SUPPORT $<
 
 $(LIBNET_OBJS)/%.o : %.c
 	@echo "Compiling $< [$(TYPE):net]"
-	@$(CC) -o $(LIBNET_OBJS)/$*.o -c $(CFLAGS) -DSOCKET_SUPPORT -DUSERGROUP_SUPPORT $<
+	@$(CC) -o $(LIBNET_OBJS)/$*.o -c $(DEPFLAGS) $(CFLAGS) -DSOCKET_SUPPORT -DUSERGROUP_SUPPORT $<
 
 $(LIBDEBUG_OBJS)/%.o : %.c
 	@echo "Compiling $< [$(TYPE):debug]"
-	@$(CC) -o $(LIBDEBUG_OBJS)/$*.o -c $(CFLAGS) $<
+	@$(CC) -o $(LIBDEBUG_OBJS)/$*.o -c $(DEPFLAGS) $(CFLAGS) $<
 
 $(LIBAMIGA_OBJS)/%.o : %.c
 	@echo "Compiling $< [$(TYPE):amiga]"
-	@$(CC) -o $(LIBAMIGA_OBJS)/$*.o -c $(CFLAGS) $<
+	@$(CC) -o $(LIBAMIGA_OBJS)/$*.o -c $(DEPFLAGS) $(CFLAGS) $<
 
 ##############################################################################
 
@@ -122,6 +122,7 @@ WARNINGS = \
 #	-Wconversion -Wshadow
 
 INCLUDES = -Iinclude -I. -Inetinclude
+DEPFLAGS = -MMD -MP
 #OPTIONS = -fno-builtin -fno-common -DDEBUG
  OPTIONS = -fno-builtin -fno-common -DNDEBUG
 
@@ -985,15 +986,19 @@ endif
 ##############################################################################
 
 STARTUPS := nrcrt0.o nbcrt0.o nr32crt0.o nb32crt0.o ncrt0.o
+HUNK_MODE := $(if $(filter 1,$(HUNK_LISTS)),1,0)
+HUNK_CONFIG := $(if $(TYPE),$(TYPE)/).hunk-lists-$(HUNK_MODE)
 
 ##############################################################################
+
+.PHONY: all clean realclean kitchen_sink libraries FORCE
 
 all: \
 	lib/nrcrt0.o \
 	lib/nbcrt0.o \
 	lib/ncrt0.o \
-	lib/n32bcrt0.o \
-	lib/n32rcrt0.o \
+	lib/nb32crt0.o \
+	lib/nr32crt0.o \
 	lib/libm020/libm.a \
 	lib/libm.a \
 	lib/libb/libm.a \
@@ -1006,7 +1011,7 @@ clean:
 	-$(DELETE) $(TYPE) $(LIBS_020) $(STARTUPS) \
 		$(LIBC_OBJS) $(LIBUNIX_OBJS) $(LIBM_OBJS) \
 		$(LIBM881_OBJS) $(LIBNET_OBJS) $(LIBDEBUG_OBJS) \
-		$(LIBAMIGA_OBJS)
+		$(LIBAMIGA_OBJS) $(HUNK_CONFIG)
 
 realclean:
 	$(MAKE) clean
@@ -1037,7 +1042,11 @@ cvs-tag:
 
 ##############################################################################
 
-kitchen_sink: $(TYPE) $(LIBS) $(STARTUPS)
+kitchen_sink: libraries $(STARTUPS)
+
+libraries: $(LIBS)
+
+FORCE:
 
 ##############################################################################
 
@@ -1066,39 +1075,39 @@ lib/libb32 : lib
 lib/libm020 : lib
 	-$(MAKEDIR) $@
 
-lib/libb/libm020/libm.a: lib lib/libb/libm020
-	$(MAKE) TYPE=small_data_020 kitchen_sink
+lib/libb/libm020/libm.a: FORCE | lib lib/libb/libm020
+	$(MAKE) TYPE=small_data_020 libraries
 	@$(COPY) $(foreach file,$(LIBS_020),small_data_020/$(file)) lib/libb/libm020
 
-lib/libb/libm.a: lib lib/libb
-	$(MAKE) TYPE=small_data kitchen_sink
+lib/libb/libm.a: FORCE | lib lib/libb
+	$(MAKE) TYPE=small_data libraries
 	@$(COPY) $(foreach file,$(LIBS_68K),small_data/$(file)) lib/libb
 
-lib/libb32/libm020/libm.a: lib lib/libb32 lib/libb32/libm020
-	$(MAKE) TYPE=small_data32 kitchen_sink
+lib/libb32/libm020/libm.a: FORCE | lib lib/libb32 lib/libb32/libm020
+	$(MAKE) TYPE=small_data32 libraries
 	@$(COPY) $(foreach file,$(LIBS_020),small_data32/$(file)) lib/libb32/libm020
 
-lib/libm020/libm.a: lib lib/libm020
-	$(MAKE) TYPE=large_data_020 kitchen_sink
+lib/libm020/libm.a: FORCE | lib lib/libm020
+	$(MAKE) TYPE=large_data_020 libraries
 	@$(COPY) $(foreach file,$(LIBS_020),large_data_020/$(file)) lib/libm020
 
-lib/libm.a: lib
-	$(MAKE) TYPE=large_data kitchen_sink
+lib/libm.a: FORCE | lib
+	$(MAKE) TYPE=large_data libraries
 	@$(COPY) $(foreach file,$(LIBS_68K),large_data/$(file)) lib
 
-lib/nrcrt0.o : lib nrcrt0.o
+lib/nrcrt0.o : nrcrt0.o | lib
 	@$(COPY) nrcrt0.o lib
 
-lib/nbcrt0.o : lib nbcrt0.o
+lib/nbcrt0.o : nbcrt0.o | lib
 	@$(COPY) nbcrt0.o lib
 
-lib/ncrt0.o : lib ncrt0.o
+lib/ncrt0.o : ncrt0.o | lib
 	@$(COPY) ncrt0.o lib
 
-lib/n32bcrt0.o : lib nb32crt0.o
+lib/nb32crt0.o : nb32crt0.o | lib
 	@$(COPY) nb32crt0.o lib
 
-lib/n32rcrt0.o : lib nr32crt0.o
+lib/nr32crt0.o : nr32crt0.o | lib
 	@$(COPY) nr32crt0.o lib
 
 ##############################################################################
@@ -1172,72 +1181,72 @@ endif
 
 $(LIBM881_OBJS)/math_init_exit.o : math_init_exit.c
 	@echo "Compiling $< [$(TYPE):m881]"
-	@$(CC) -o $(LIBM881_OBJS)/math_init_exit.o -c $(WARNINGS) $(OPTIMIZE) $(DEBUG) $(OPTIONS) $(LOCAL_CODE_FLAGS) -DM68881_FLOATING_POINT_SUPPORT $(INCLUDES) $<
+	@$(CC) -o $(LIBM881_OBJS)/math_init_exit.o -c $(DEPFLAGS) $(WARNINGS) $(OPTIMIZE) $(DEBUG) $(OPTIONS) $(LOCAL_CODE_FLAGS) -DM68881_FLOATING_POINT_SUPPORT $(INCLUDES) $<
 
 $(LIBC_OBJS)/stdlib_machine_test.o : stdlib_machine_test.c
 	@echo "Compiling $< [$(TYPE):c]"
-	@$(CC) -o $(LIBC_OBJS)/stdlib_machine_test.o -c $(WARNINGS) $(OPTIMIZE) $(DEBUG) $(OPTIONS) $(LOCAL_CODE_FLAGS) $(INCLUDES) $<
+	@$(CC) -o $(LIBC_OBJS)/stdlib_machine_test.o -c $(DEPFLAGS) $(WARNINGS) $(OPTIMIZE) $(DEBUG) $(OPTIONS) $(LOCAL_CODE_FLAGS) $(INCLUDES) $<
 
 $(LIBC_OBJS)/stdlib_showerror.o : stdlib_showerror.c
 	@echo "Compiling $< [$(TYPE):c]"
-	@$(CC) -o $(LIBC_OBJS)/stdlib_showerror.o -c $(WARNINGS) $(OPTIMIZE) $(DEBUG) $(OPTIONS) $(LOCAL_CODE_FLAGS) $(INCLUDES) $<
+	@$(CC) -o $(LIBC_OBJS)/stdlib_showerror.o -c $(DEPFLAGS) $(WARNINGS) $(OPTIMIZE) $(DEBUG) $(OPTIONS) $(LOCAL_CODE_FLAGS) $(INCLUDES) $<
 
 $(LIBC_OBJS)/stdlib_main.o : stdlib_main.c
 	@echo "Compiling $< [$(TYPE):c]"
-	@$(CC) -o $(LIBC_OBJS)/stdlib_main.o -c $(WARNINGS) $(OPTIMIZE) $(DEBUG) $(OPTIONS) $(LOCAL_CODE_FLAGS) $(INCLUDES) stdlib_main.c
+	@$(CC) -o $(LIBC_OBJS)/stdlib_main.o -c $(DEPFLAGS) $(WARNINGS) $(OPTIMIZE) $(DEBUG) $(OPTIONS) $(LOCAL_CODE_FLAGS) $(INCLUDES) stdlib_main.c
 
 ##############################################################################
 
 $(LIBC_OBJS)/stdlib_alloca_debug.o : stdlib_alloca.c
 	@echo "Compiling $< [$(TYPE):c debug]"
-	@$(CC) -o $(LIBC_OBJS)/stdlib_alloca_debug.o -c $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG stdlib_alloca.c
+	@$(CC) -o $(LIBC_OBJS)/stdlib_alloca_debug.o -c $(DEPFLAGS) $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG stdlib_alloca.c
 
 $(LIBC_OBJS)/stdlib_calloc_debug.o : stdlib_calloc.c
 	@echo "Compiling $< [$(TYPE):c debug]"
-	@$(CC) -o $(LIBC_OBJS)/stdlib_calloc_debug.o -c $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG stdlib_calloc.c
+	@$(CC) -o $(LIBC_OBJS)/stdlib_calloc_debug.o -c $(DEPFLAGS) $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG stdlib_calloc.c
 
 $(LIBC_OBJS)/stdlib_free_debug.o : stdlib_free.c
 	@echo "Compiling $< [$(TYPE):c debug]"
-	@$(CC) -o $(LIBC_OBJS)/stdlib_free_debug.o -c $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG stdlib_free.c
+	@$(CC) -o $(LIBC_OBJS)/stdlib_free_debug.o -c $(DEPFLAGS) $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG stdlib_free.c
 
 $(LIBC_OBJS)/stdlib_malloc_debug.o : stdlib_malloc.c
 	@echo "Compiling $< [$(TYPE):c debug]"
-	@$(CC) -o $(LIBC_OBJS)/stdlib_malloc_debug.o -c $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG stdlib_malloc.c
+	@$(CC) -o $(LIBC_OBJS)/stdlib_malloc_debug.o -c $(DEPFLAGS) $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG stdlib_malloc.c
 
 $(LIBC_OBJS)/stdlib_realloc_debug.o : stdlib_realloc.c
 	@echo "Compiling $< [$(TYPE):c debug]"
-	@$(CC) -o $(LIBC_OBJS)/stdlib_realloc_debug.o -c $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG stdlib_realloc.c
+	@$(CC) -o $(LIBC_OBJS)/stdlib_realloc_debug.o -c $(DEPFLAGS) $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG stdlib_realloc.c
 
 $(LIBC_OBJS)/stdio_vasprintf_hook_entry_debug.o : stdio_vasprintf_hook_entry.c
 	@echo "Compiling $< [$(TYPE):c debug]"
-	@$(CC) -o $(LIBC_OBJS)/stdio_vasprintf_hook_entry_debug.o -c $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG stdio_vasprintf_hook_entry.c
+	@$(CC) -o $(LIBC_OBJS)/stdio_vasprintf_hook_entry_debug.o -c $(DEPFLAGS) $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG stdio_vasprintf_hook_entry.c
 
 $(LIBC_OBJS)/stdio_vasprintf_debug.o : stdio_vasprintf.c
 	@echo "Compiling $< [$(TYPE):c debug]"
-	@$(CC) -o $(LIBC_OBJS)/stdio_vasprintf_debug.o -c $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG stdio_vasprintf.c
+	@$(CC) -o $(LIBC_OBJS)/stdio_vasprintf_debug.o -c $(DEPFLAGS) $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG stdio_vasprintf.c
 
 $(LIBM_OBJS)/stdio_vasprintf_debug.o : stdio_vasprintf.c
 	@echo "Compiling $< [$(TYPE):m debug]"
-	@$(CC) -o $(LIBM_OBJS)/stdio_vasprintf_debug.o -c $(CFLAGS) -DIEEE_FLOATING_POINT_SUPPORT -D__USE_MEM_TREES -D__MEM_DEBUG stdio_vasprintf.c
+	@$(CC) -o $(LIBM_OBJS)/stdio_vasprintf_debug.o -c $(DEPFLAGS) $(CFLAGS) -DIEEE_FLOATING_POINT_SUPPORT -D__USE_MEM_TREES -D__MEM_DEBUG stdio_vasprintf.c
 
 $(LIBC_OBJS)/string_strdup_debug.o : string_strdup.c
 	@echo "Compiling $< [$(TYPE):c debug]"
-	@$(CC) -o $(LIBC_OBJS)/string_strdup_debug.o -c $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG string_strdup.c
+	@$(CC) -o $(LIBC_OBJS)/string_strdup_debug.o -c $(DEPFLAGS) $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG string_strdup.c
 
 $(LIBC_OBJS)/unistd_getcwd_debug.o : unistd_getcwd.c
 	@echo "Compiling $< [$(TYPE):c debug]"
-	@$(CC) -o $(LIBC_OBJS)/unistd_getcwd_debug.o -c $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG unistd_getcwd.c
+	@$(CC) -o $(LIBC_OBJS)/unistd_getcwd_debug.o -c $(DEPFLAGS) $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG unistd_getcwd.c
 
 $(LIBUNIX_OBJS)/unistd_getcwd_debug.o : unistd_getcwd.c
 	@echo "Compiling $< [$(TYPE):unix debug]"
-	@$(CC) -o $(LIBUNIX_OBJS)/unistd_getcwd_debug.o -c $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG -DUNIX_PATH_SEMANTICS unistd_getcwd.c
+	@$(CC) -o $(LIBUNIX_OBJS)/unistd_getcwd_debug.o -c $(DEPFLAGS) $(CFLAGS) -D__USE_MEM_TREES -D__MEM_DEBUG -DUNIX_PATH_SEMANTICS unistd_getcwd.c
 
 ##############################################################################
 
 $(LIBC_OBJS) :
 	$(MAKEDIR) $@
 
-$(LIBC_OBJS)/libc.a : $(LIBC_OBJS) $(foreach file,$(C_LIB),$(LIBC_OBJS)/$(file))
+$(LIBC_OBJS)/libc.a : $(foreach file,$(C_LIB),$(LIBC_OBJS)/$(file))
 	-$(DELETE) $@
 	@$(AR) $@ $(foreach file,$(C_LIB),$(LIBC_OBJS)/$(file))
 	$(RANLIB) $@
@@ -1247,7 +1256,7 @@ $(LIBC_OBJS)/libc.a : $(LIBC_OBJS) $(foreach file,$(C_LIB),$(LIBC_OBJS)/$(file))
 $(LIBUNIX_OBJS) :
 	$(MAKEDIR) $@
 
-$(LIBUNIX_OBJS)/libunix.a : $(LIBUNIX_OBJS) $(foreach file,$(UNIX_LIB),$(LIBUNIX_OBJS)/$(file))
+$(LIBUNIX_OBJS)/libunix.a : $(foreach file,$(UNIX_LIB),$(LIBUNIX_OBJS)/$(file))
 	-$(DELETE) $@
 	@$(AR) $@ $(foreach file,$(UNIX_LIB),$(LIBUNIX_OBJS)/$(file))
 	$(RANLIB) $@
@@ -1257,7 +1266,7 @@ $(LIBUNIX_OBJS)/libunix.a : $(LIBUNIX_OBJS) $(foreach file,$(UNIX_LIB),$(LIBUNIX
 $(LIBM_OBJS) :
 	$(MAKEDIR) $@
 
-$(LIBM_OBJS)/libm.a : $(LIBM_OBJS) $(foreach file,$(MATH_LIB_IEEE),$(LIBM_OBJS)/$(file))
+$(LIBM_OBJS)/libm.a : $(foreach file,$(MATH_LIB_IEEE),$(LIBM_OBJS)/$(file))
 	-$(DELETE) $@
 	@$(AR) $@ $(foreach file,$(MATH_LIB_IEEE),$(LIBM_OBJS)/$(file))
 	$(RANLIB) $@
@@ -1267,7 +1276,7 @@ $(LIBM_OBJS)/libm.a : $(LIBM_OBJS) $(foreach file,$(MATH_LIB_IEEE),$(LIBM_OBJS)/
 $(LIBM881_OBJS) :
 	$(MAKEDIR) $@
 
-$(LIBM881_OBJS)/libm881.a : $(LIBM881_OBJS) $(foreach file,$(MATH_LIB_881),$(LIBM881_OBJS)/$(file))
+$(LIBM881_OBJS)/libm881.a : $(foreach file,$(MATH_LIB_881),$(LIBM881_OBJS)/$(file))
 	-$(DELETE) $@
 	@$(AR) $@ $(foreach file,$(MATH_LIB_881),$(LIBM881_OBJS)/$(file))
 	$(RANLIB) $@
@@ -1277,7 +1286,7 @@ $(LIBM881_OBJS)/libm881.a : $(LIBM881_OBJS) $(foreach file,$(MATH_LIB_881),$(LIB
 $(LIBNET_OBJS) :
 	$(MAKEDIR) $@
 
-$(LIBNET_OBJS)/libnet.a : $(LIBNET_OBJS) $(foreach file,$(NET_LIB),$(LIBNET_OBJS)/$(file))
+$(LIBNET_OBJS)/libnet.a : $(foreach file,$(NET_LIB),$(LIBNET_OBJS)/$(file))
 	-$(DELETE) $@
 	@$(AR) $@ $(foreach file,$(NET_LIB),$(LIBNET_OBJS)/$(file))
 	$(RANLIB) $@
@@ -1287,7 +1296,7 @@ $(LIBNET_OBJS)/libnet.a : $(LIBNET_OBJS) $(foreach file,$(NET_LIB),$(LIBNET_OBJS
 $(LIBDEBUG_OBJS) :
 	$(MAKEDIR) $@
 
-$(LIBDEBUG_OBJS)/libdebug.a : $(LIBDEBUG_OBJS) $(foreach file,$(DEBUG_LIB),$(LIBDEBUG_OBJS)/$(file))
+$(LIBDEBUG_OBJS)/libdebug.a : $(foreach file,$(DEBUG_LIB),$(LIBDEBUG_OBJS)/$(file))
 	-$(DELETE) $@
 	@$(AR) $@ $(foreach file,$(DEBUG_LIB),$(LIBDEBUG_OBJS)/$(file))
 	$(RANLIB) $@
@@ -1297,7 +1306,7 @@ $(LIBDEBUG_OBJS)/libdebug.a : $(LIBDEBUG_OBJS) $(foreach file,$(DEBUG_LIB),$(LIB
 $(LIBAMIGA_OBJS) :
 	$(MAKEDIR) $@
 
-$(LIBAMIGA_OBJS)/libamiga.a : $(LIBAMIGA_OBJS) $(foreach file,$(AMIGA_LIB),$(LIBAMIGA_OBJS)/$(file))
+$(LIBAMIGA_OBJS)/libamiga.a : $(foreach file,$(AMIGA_LIB),$(LIBAMIGA_OBJS)/$(file))
 	-$(DELETE) $@
 	@$(AR) $@ $(foreach file,$(AMIGA_LIB),$(LIBAMIGA_OBJS)/$(file))
 	$(RANLIB) $@
@@ -1349,3 +1358,33 @@ CONSTRUCTOR_FILES = \
 
 touch_constructor_files:
 	touch $(CONSTRUCTOR_FILES)
+
+##############################################################################
+
+# Object directory timestamps do not describe source changes.
+C_OBJECTS      := $(addprefix $(LIBC_OBJS)/,$(C_LIB))
+UNIX_OBJECTS   := $(addprefix $(LIBUNIX_OBJS)/,$(UNIX_LIB))
+IEEE_OBJECTS   := $(addprefix $(LIBM_OBJS)/,$(MATH_LIB_IEEE))
+FPU_OBJECTS    := $(addprefix $(LIBM881_OBJS)/,$(MATH_LIB_881))
+NET_OBJECTS    := $(addprefix $(LIBNET_OBJS)/,$(NET_LIB))
+DEBUG_OBJECTS  := $(addprefix $(LIBDEBUG_OBJS)/,$(DEBUG_LIB))
+AMIGA_OBJECTS  := $(addprefix $(LIBAMIGA_OBJS)/,$(AMIGA_LIB))
+OBJECTS        := $(C_OBJECTS) $(UNIX_OBJECTS) $(IEEE_OBJECTS) $(FPU_OBJECTS) \
+                  $(NET_OBJECTS) $(DEBUG_OBJECTS) $(AMIGA_OBJECTS)
+
+$(C_OBJECTS): | $(LIBC_OBJS)
+$(UNIX_OBJECTS): | $(LIBUNIX_OBJS)
+$(IEEE_OBJECTS): | $(LIBM_OBJS)
+$(FPU_OBJECTS): | $(LIBM881_OBJS)
+$(NET_OBJECTS): | $(LIBNET_OBJS)
+$(DEBUG_OBJECTS): | $(LIBDEBUG_OBJS)
+$(AMIGA_OBJECTS): | $(LIBAMIGA_OBJS)
+
+# Changing Hunk constructor support must rebuild objects in both directions.
+$(OBJECTS): GNUmakefile.68k $(HUNK_CONFIG)
+
+$(HUNK_CONFIG): | $(TYPE)
+	-$(DELETE) $(if $(TYPE),$(TYPE)/).hunk-lists-$(if $(filter 1,$(HUNK_MODE)),0,1)
+	touch $@
+
+-include $(wildcard $(OBJECTS:.o=.d))
