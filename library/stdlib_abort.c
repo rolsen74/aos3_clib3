@@ -48,8 +48,8 @@
 void
 abort(void)
 {
-	/* Try to call the signal handler that might be in charge of
-	   handling cleanup operations, etc. */
+	/* SIGABRT must be delivered even if the caller blocked it. */
+	CLEAR_FLAG(__signals_blocked,(1 << SIGABRT));
 	raise(SIGABRT);
 
 	/* If the signal handler returns it means that we still have
