@@ -58,6 +58,8 @@ readlink(const char * path_name, char * buffer, int buffer_size)
 	struct name_translation_info path_name_nti;
 	struct name_translation_info buffer_nti;
 	#endif /* UNIX_PATH_SEMANTICS */
+	char target[PATH_MAX];
+	char const * translated_target = target;
 	BPTR lock = ZERO;
 	int result = ERROR;
 	int target_length = -1;
@@ -85,6 +87,12 @@ readlink(const char * path_name, char * buffer, int buffer_size)
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
+	if(buffer_size <= 0)
+	{
+		__set_errno(EINVAL);
+		goto out;
+	}
+
 	#if defined(UNIX_PATH_SEMANTICS)
 	{
 		if(__unix_path_semantics)
@@ -106,7 +114,7 @@ readlink(const char * path_name, char * buffer, int buffer_size)
 	D(("trying to get a lock on '%s'",path_name));
 
 	PROFILE_OFF();
-	lock = __lock((STRPTR)path_name,SHARED_LOCK,&target_length,buffer,(size_t)buffer_size);
+	lock = __lock(path_name,SHARED_LOCK,&target_length,target,sizeof(target));
 	PROFILE_ON();
 
 	if(lock != ZERO)
@@ -114,7 +122,7 @@ readlink(const char * path_name, char * buffer, int buffer_size)
 		__set_errno(EINVAL);
 		goto out;
 	}
-	else if (target_length <= 0) /* No a soft-link. */
+	else if (target_length <= 0) /* The path did not resolve to a soft link. */
 	{
 		__set_errno(__translate_io_error_to_errno(IoErr()));
 		goto out;
@@ -124,17 +132,16 @@ readlink(const char * path_name, char * buffer, int buffer_size)
 	{
 		if(__unix_path_semantics)
 		{
-			if(__translate_amiga_to_unix_path_name((char const **)&buffer,&buffer_nti) != 0)
+			if(__translate_amiga_to_unix_path_name(&translated_target,&buffer_nti) != 0)
 				goto out;
-
-			__restore_path_name((char const **)&buffer,&buffer_nti);
-
-			strcpy(buffer,buffer_nti.substitute);
 		}
 	}
 	#endif /* UNIX_PATH_SEMANTICS */
 
-	result = strlen(buffer);
+	/* Preserve the NUL-terminated result and return the bytes copied. */
+	result = strlcpy(buffer,translated_target,(size_t)buffer_size);
+	if(result >= buffer_size)
+		result = buffer_size - 1;
 
 	SHOWSTRING(buffer);
 
