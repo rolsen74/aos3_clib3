@@ -8,6 +8,7 @@
 ##############################################################################
 
 .PHONY : all all-targets clean version cvs-tag
+.DELETE_ON_ERROR:
 
 # You may have to change the following sets of macro definitions which will
 # be used throughout the build makefile. These definitions cover the paths
@@ -29,9 +30,8 @@ RANLIB := ppc-amigaos-ranlib
 COPY := cp -p
 DELETE := rm -rf
 MAKEDIR := mkdir -p
-# Enabling the LOG_COMMAND has the consequence that a rule will not
-# fail on an error because only the exit status from the tee command
-# will be considered
+MOVE := mv -f
+# A logging pipeline needs a shell that propagates the tool's failure.
 #LOG_COMMAND := 2>&1 | tee -a compiler.log
 LOG_COMMAND :=
 # You may need to request a specific compiler version in order to
@@ -51,8 +51,14 @@ LOG_COMMAND :=
 #COPY := copy
 #DELETE := delete all quiet force
 #MAKEDIR := makedir all force
+#MOVE := rename
 #COMPILER_VERSION := -V4.0.2
-#LOG_COMMAND := *>< | tee >>compiler.log
+#LOG_COMMAND := 2>&1 | tee -a compiler.log
+
+ifneq (,$(findstring |,$(LOG_COMMAND)))
+SHELL := bash
+.SHELLFLAGS := -o pipefail -c
+endif
 
 ##############################################################################
 
@@ -72,6 +78,7 @@ OPTIMIZE   := -DNDEBUG -O3
 
 CFLAGS     := $(COMPILER_VERSION) $(WARNINGS) $(OPTIMIZE) $(DEBUG) $(MEMDEBUG) $(OPTIONS) $(INCLUDES)
 AFLAGS     := $(COMPILER_VERSION) -Wa,-mregnames
+DEPFLAGS   := -MMD -MP
 
 LARGEDATA  := -msdata=data
 SOFTFLOAT  := -msdata=data -msoft-float
@@ -264,19 +271,23 @@ lib.threadsafe/baserel/%.o : %.c
 define COMPILE
 -$(MAKEDIR) $(@D)
 echo "Compiling $< [$(@D)]"
-$(CC) $(CFLAGS) -o $@ -c $< $(LOG_COMMAND)
+$(CC) $(CFLAGS) $(DEPFLAGS) -o $@ -c $< $(LOG_COMMAND)
 endef
 
 define ASSEMBLE
 -$(MAKEDIR) $(@D)
 echo "Assembling $< [$(@D)]"
-$(CC) $(AFLAGS) -o $@ -c $< $(LOG_COMMAND)
+$(CC) $(AFLAGS) $(DEPFLAGS) -o $@ -c $< $(LOG_COMMAND)
 endef
 
 define MAKELIB
 -$(MAKEDIR) $(@D)
-$(DELETE) $@
+$(DELETE) $@.tmp
 echo "Making $@"
-$(AR) $@ $^ $(LOG_COMMAND)
-$(RANLIB) $@ $(LOG_COMMAND)
+$(AR) $@.tmp $^ $(LOG_COMMAND)
+$(RANLIB) $@.tmp $(LOG_COMMAND)
+$(MOVE) $@.tmp $@
 endef
+
+OUTPUT_DIRS := lib lib.threadsafe obj obj.threadsafe
+-include $(foreach dir,$(OUTPUT_DIRS),$(wildcard $(dir)/*.d $(dir)/*/*.d $(dir)/*/*/*.d))
