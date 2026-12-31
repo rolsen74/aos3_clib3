@@ -41,6 +41,8 @@
 #include "string_headers.h"
 #endif /* _STRING_HEADERS_H */
 
+#include <stdint.h>
+
 /****************************************************************************/
 
 #if (defined(__GNUC__) && defined(__mc68020__) && defined(NDEBUG) && defined(undefined))
@@ -197,7 +199,7 @@ memcpy(void *dst, const void *src, size_t len)
 {
 	void * result = dst;
 
-	assert( (len == 0) || (dst != NULL && src != NULL && (int)len > 0) );
+	assert( len == 0 || (dst != NULL && src != NULL) );
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
@@ -212,8 +214,9 @@ memcpy(void *dst, const void *src, size_t len)
 	if(len > 0 && dst != src)
 	{
 		/* The two memory regions may not overlap. */
-		assert((dst) >= (src)+len ||
-		       (src) >= (dst)+len);
+		assert((uintptr_t)dst >= (uintptr_t)src ?
+		       (uintptr_t)dst - (uintptr_t)src >= len :
+		       (uintptr_t)src - (uintptr_t)dst >= len);
 
 		__bcopy(src,dst,len);
 	}
@@ -229,8 +232,17 @@ memcpy(void *dst, const void *src, size_t len)
 
 /****************************************************************************/
 
-INLINE STATIC VOID 
-__memcpy(unsigned char * to,unsigned char * from,size_t len)
+/* Copy words without imposing an effective type on the caller's objects. */
+#if defined(__GNUC__) && defined(M68020)
+typedef unsigned long copy_word __attribute__((__may_alias__, __aligned__(1)));
+#elif defined(__GNUC__)
+typedef unsigned long copy_word __attribute__((__may_alias__));
+#else
+typedef unsigned long copy_word;
+#endif
+
+INLINE STATIC VOID
+__memcpy(unsigned char * to,const unsigned char * from,size_t len)
 {
 	/* The setup below is intended to speed up copying larger
 	 * memory blocks. This can be very elaborate and should not be
@@ -262,8 +274,8 @@ __memcpy(unsigned char * to,unsigned char * from,size_t len)
 		 */
 		if(len >= sizeof(long) && IS_LONG_ALIGNED(to) && IS_LONG_ALIGNED(from))
 		{
-			unsigned long * _to		= (unsigned long *)to;
-			unsigned long * _from	= (unsigned long *)from;
+			copy_word * _to		= (copy_word *)to;
+			const copy_word * _from	= (const copy_word *)from;
 
 			/* An unrolled transfer loop, which shifts 32 bytes per iteration. */
 			while(len >= 8 * sizeof(long))
@@ -313,7 +325,7 @@ __memcpy(unsigned char * to,unsigned char * from,size_t len)
 			}		
 
 			to		= (unsigned char *)_to;
-			from	= (unsigned char *)_from;
+			from	= (const unsigned char *)_from;
 		}
 	}
 
@@ -337,7 +349,7 @@ memcpy(void *dst, const void *src, size_t len)
 {
 	void * result = dst;
 
-	assert( (len == 0) || (dst != NULL && src != NULL && (int)len > 0) );
+	assert( len == 0 || (dst != NULL && src != NULL) );
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
@@ -355,8 +367,9 @@ memcpy(void *dst, const void *src, size_t len)
 		const char * from = src;
 
 		/* The two memory regions may not overlap. */
-		assert((to)   >= (from)+len ||
-		       (from) >= (to  )+len);
+		assert((uintptr_t)to >= (uintptr_t)from ?
+		       (uintptr_t)to - (uintptr_t)from >= len :
+		       (uintptr_t)from - (uintptr_t)to >= len);
 
 		#if 0
 		{
@@ -365,7 +378,7 @@ memcpy(void *dst, const void *src, size_t len)
 		}
 		#else
 		{
-			__memcpy((unsigned char *)to,(unsigned char *)from,len);
+			__memcpy((unsigned char *)to,(const unsigned char *)from,len);
 		}
 		#endif
 	}
