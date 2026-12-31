@@ -136,6 +136,7 @@ execvp(const char *command,char * const argv[])
 		const char * search_prefix;
 		size_t search_prefix_len;
 		size_t complete_path_len;
+		BOOL add_separator;
 		int error;
 
 		/* We first look up the PATH environment variable because
@@ -165,7 +166,10 @@ execvp(const char *command,char * const argv[])
 
 			search_prefix_len = strlen(search_prefix);
 
-			complete_path_len = search_prefix_len + 1 + command_name_len;
+			add_separator = (search_prefix[search_prefix_len - 1] != '/' &&
+			                 search_prefix[search_prefix_len - 1] != ':');
+
+			complete_path_len = search_prefix_len + add_separator + command_name_len;
 			if(complete_path_len + 1 > command_buffer_size)
 			{
 				char * new_command_buffer;
@@ -188,8 +192,10 @@ execvp(const char *command,char * const argv[])
 
 			/* Combine the search prefix with the command name. */
 			memcpy(command_buffer,search_prefix,search_prefix_len);
-			command_buffer[search_prefix_len] = '/';
-			memcpy(&command_buffer[search_prefix_len+1],command,command_name_len);
+			if(add_separator)
+				command_buffer[search_prefix_len] = '/';
+
+			memcpy(&command_buffer[search_prefix_len + add_separator],command,command_name_len);
 			command_buffer[complete_path_len] = '\0';
 
 			/* Now try to run that command. */
