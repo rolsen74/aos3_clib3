@@ -42,45 +42,19 @@
 int
 __calculate_weekday(int year,int month,int day)
 {
-	/* This algorithm comes from <http://klausler.com/new-dayofweek.html>. */
-	static const char month_skew[12] =
-	{
-		0,3,3,6,
-		1,4,6,2,
-		5,0,3,5
-	};
+	/* Use the Gregorian 400-year cycle to keep the arithmetic bounded.
+	   January 1st, 2000 was a Saturday. */
+	int days;
 
-	int sum;
+	if(month < 1 || month > 12 || day < 1 || day > 31)
+		return(-1);
 
-	/* Subtract 1900 from the year. */
-	sum = year - 1900;
+	year %= 400;
+	if(year < 0)
+		year += 400;
+	year += 2000;
 
-	/* To that number, add one fourth of itself, discarding
-	   any remainder. This sum is the year's skew value. */
-	sum += sum / 4;
+	days = __calculate_days_per_date(year,month,day) - __calculate_days_per_date(2000,1,1);
 
-	/* If the month in question is January or February in a leap
-	   year, subtract 1 from the sum. */
-	if(month == 1 || month == 2)
-	{
-		int leap_year_adjust;
-
-		/* Figure out if the year is a leap year. */
-		if((year % 4) != 0)
-			leap_year_adjust = 0;
-		else if ((year % 400) == 0)
-			leap_year_adjust = 1;
-		else if ((year % 100) == 0)
-			leap_year_adjust = 0;
-		else
-			leap_year_adjust = 1;
-
-		sum -= leap_year_adjust;
-	}
-
-	/* Add the month's skew value from the table. */
-	sum += day + month_skew[month-1];
-
-	/* The sum is the number of days after Sunday on which the date falls. */
-	return(sum % 7);
+	return((days + 6) % 7);
 }
