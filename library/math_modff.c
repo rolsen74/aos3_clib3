@@ -53,8 +53,6 @@
 
 /****************************************************************************/
 
-static const float one = 1.0;
-
 float
 modff(float x, float *iptr)
 {
@@ -81,7 +79,12 @@ modff(float x, float *iptr)
 	    }
 	} else {			/* no fraction part */
 	    ULONG ix;
-	    *iptr = x*one;
+	    if((i0 & 0x7fffffffU) > 0x7f800000U) { /* NaN */
+	        SET_FLOAT_WORD(x,i0 | 0x00400000U);
+	        *iptr = x;
+	        return x;
+	    }
+	    *iptr = x;
 	    GET_FLOAT_WORD(ix,x);
 	    SET_FLOAT_WORD(x,ix&0x80000000U);	/* return +-0 */
 	    return x;
