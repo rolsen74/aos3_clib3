@@ -61,7 +61,7 @@ tcflush(int file_descriptor,int queue)
 	__stdio_lock();
 
 	fd = __get_file_descriptor(file_descriptor);
-	if(fd == NULL || FLAG_IS_CLEAR(fd->fd_Flags,FDF_TERMIOS))
+	if(fd == NULL)
 	{
 		__set_errno(EBADF);
 		goto out;
@@ -77,14 +77,24 @@ tcflush(int file_descriptor,int queue)
 		goto out;
 	}
 
+	if(__get_termios(fd) == NULL)
+		goto out;
+
+	/* Until output can be discarded, retain tcdrain() as the fallback. */
+	if(queue == TCOFLUSH || queue == TCIOFLUSH)
+	{
+		if(tcdrain(file_descriptor) != OK)
+			goto out;
+	}
+
 	if(queue == TCIFLUSH || queue == TCIOFLUSH)
 	{
 		LONG num_bytes_read;
+		LONG error = 0;
 		char buf[64];
-		struct termios *tios;
+		struct termios *tios = fd->fd_Aux;
+		BOOL canonical = FLAG_IS_SET(tios->c_lflag,ICANON);
 		BPTR file;
-
-		tios = fd->fd_Aux;
 
 		file = __resolve_fd_file(fd);
 		if(file == ZERO)
@@ -94,11 +104,10 @@ tcflush(int file_descriptor,int queue)
 		}
 
 		/* Set raw mode so we can read without blocking. */
-		if(FLAG_IS_SET(tios->c_lflag,ICANON))
+		if(canonical && CANNOT SetMode(file,DOSTRUE))
 		{
-			SetMode(file,DOSTRUE);
-
-			SET_FLAG(fd->fd_Flags,FDF_NON_BLOCKING);
+			__set_errno(__translate_io_error_to_errno(IoErr()));
+			goto out;
 		}
 
 		while(WaitForChar(file,1) != DOSFALSE)
@@ -106,34 +115,36 @@ tcflush(int file_descriptor,int queue)
 			if(__check_abort_enabled && FLAG_IS_SET(SetSignal(0,0),__break_signal_mask))
 				break;
 
-			/* Read away available data. (upto 8k) */
+			/* Read away available data. */
 			num_bytes_read = Read(file,buf,64);
-			if(num_bytes_read == ERROR || num_bytes_read == 0)
+			if(num_bytes_read == ERROR)
+			{
+				error = __translate_io_error_to_errno(IoErr());
+				break;
+			}
+			if(num_bytes_read == 0)
 				break;
 		}
 
 		/* Restore the Raw/Cooked mode. */
-		if(FLAG_IS_SET(tios->c_lflag,ICANON))
+		if(canonical && CANNOT SetMode(file,DOSFALSE))
 		{
-			SetMode(file,DOSFALSE); /* Set Cooked = Canonical mode. */
+			/* The handle is still in the raw mode we entered above. */
+			CLEAR_FLAG(tios->c_lflag,ICANON);
+			SET_FLAG(fd->fd_Flags,FDF_NON_BLOCKING);
 
-			CLEAR_FLAG(fd->fd_Flags,FDF_NON_BLOCKING);
+			if(error == 0)
+				error = __translate_io_error_to_errno(IoErr());
 		}
 
-		result = OK;
+		if(error != 0)
+		{
+			__set_errno(error);
+			goto out;
+		}
 	}
-	else if (queue == TCOFLUSH || queue == TCIOFLUSH)
-	{
-		/* TODO: Can we actually discard data buffered on the file?
-		 * For now we do the same as tcdrain().
-		 */
-		result = tcdrain(file_descriptor);
-	}
-	else
-	{
-		/* ZZZ is this the correct result? */
-		result = OK;
-	}
+
+	result = OK;
 
  out:
 
