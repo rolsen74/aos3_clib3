@@ -56,15 +56,16 @@
 float
 logbf(float x)
 {
-	LONG ix;
-	GET_FLOAT_WORD(ix,x);
-	ix &= 0x7fffffff;			/* high |x| */
-	if(ix==0) return (float)-1.0/fabsf(x);
-	if(ix>=0x7f800000) return x*x;
-	if((ix>>=23)==0) 			/* IEEE 754 logb */
-		return -126.0; 
-	else
-		return (float) (ix-127); 
+	ULONG bits;
+
+	GET_FLOAT_WORD(bits,x);
+	bits &= 0x7fffffffU;
+	if(bits == 0)
+		return -__inff();
+	if(bits >= 0x7f800000U)
+		return bits == 0x7f800000U ? __inff() : x;
+
+	return (float)ilogbf(x);
 }
 
 /****************************************************************************/
