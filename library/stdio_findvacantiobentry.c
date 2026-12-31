@@ -46,7 +46,10 @@ __is_valid_iob(struct iob * iob)
 {
 	BOOL result = FALSE;
 
-	if(iob != NULL && FLAG_IS_SET(iob->iob_Flags,IOBF_INTERNAL))
+	if(iob == NULL)
+		return(FALSE);
+
+	if(FLAG_IS_SET(iob->iob_Flags,IOBF_INTERNAL))
 	{
 		/* This is used by vsprintf(), etc. */
 		result = TRUE;
