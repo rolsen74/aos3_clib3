@@ -65,6 +65,9 @@ static void print(struct context * ct, const char * format, ...)
 	len = vsnprintf(ct->buffer, ct->buffer_size, format, args);
 	va_end(args);
 
+	if(len < 0)
+		longjmp(ct->abort_buf,-1);
+
 	/* This shouldn't happen: the buffer ought to be large enough
 	 * to hold every single line.
 	 */
