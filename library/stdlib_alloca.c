@@ -142,8 +142,7 @@ __alloca(size_t size,const char * file,int line)
 	if(alloca_memory_list.mlh_Head == NULL)
 		NewList((struct List *)&alloca_memory_list);
 
-	__alloca_cleanup = alloca_cleanup;
-	(*__alloca_cleanup)(file,line);
+	alloca_cleanup(file,line);
 
 	mcn = __allocate_memory(sizeof(*mcn),FALSE,file,line);
 	if(mcn == NULL)
@@ -168,6 +167,7 @@ __alloca(size_t size,const char * file,int line)
 
 	AddTail((struct List *)&alloca_memory_list,(struct Node *)mcn);
 
+	__alloca_cleanup = alloca_cleanup;
 	result = mcn->mcn_Memory;
 
  out:
