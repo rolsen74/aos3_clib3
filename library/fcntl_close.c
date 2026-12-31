@@ -52,10 +52,6 @@ close(int file_descriptor)
 
 	SHOWVALUE(file_descriptor);
 
-	assert( file_descriptor >= 0 && file_descriptor < __num_fd );
-	assert( __fd[file_descriptor] != NULL );
-	assert( FLAG_IS_SET(__fd[file_descriptor]->fd_Flags,FDF_IN_USE) );
-
 	if(__check_abort_enabled)
 		__check_abort();
 
