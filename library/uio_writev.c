@@ -53,6 +53,7 @@ writev(int file_descriptor,const struct iovec *iov,int vec_count)
 	ssize_t result = EOF;
 	struct file_action_message msg;
 	ssize_t total_num_bytes_written;
+	ssize_t num_bytes_written;
 	char * buffer = NULL;
 	struct fd * fd = NULL;
 	int i;
@@ -85,12 +86,12 @@ writev(int file_descriptor,const struct iovec *iov,int vec_count)
 	   here than in the write loop. */
 	for(i = 0, total_num_bytes_written = 0 ; i < vec_count ; i++)
 	{
-		total_num_bytes_written += iov[i].iov_len;
-		if(total_num_bytes_written < 0) /* Rollover. */
+		if(iov[i].iov_len > (size_t)(SSIZE_MAX - total_num_bytes_written))
 		{
 			__set_errno(EINVAL);
 			goto out;
 		}
+		total_num_bytes_written += iov[i].iov_len;
 	}
 
 	fd = __get_file_descriptor(file_descriptor);
@@ -102,6 +103,18 @@ writev(int file_descriptor,const struct iovec *iov,int vec_count)
 
 	__fd_lock(fd);
 
+	if(FLAG_IS_CLEAR(fd->fd_Flags,FDF_WRITE))
+	{
+		__set_errno(EBADF);
+		goto out;
+	}
+
+	if(total_num_bytes_written == 0)
+	{
+		result = 0;
+		goto out;
+	}
+
 	buffer = malloc(total_num_bytes_written);
 	if(buffer != NULL)
 	{
@@ -109,15 +122,19 @@ writev(int file_descriptor,const struct iovec *iov,int vec_count)
 
 		for(i = 0 ; i < vec_count ; i++)
 		{
-			memcpy(b,iov[i].iov_base,iov[i].iov_len);
-			b += iov[i].iov_len;
+			if(iov[i].iov_len > 0)
+			{
+				memcpy(b,iov[i].iov_base,iov[i].iov_len);
+				b += iov[i].iov_len;
+			}
 		}
 
 		msg.fam_Action	= file_action_write;
 		msg.fam_Data	= buffer;
 		msg.fam_Size	= total_num_bytes_written;
 
-		if((*fd->fd_Action)(fd,&msg) == EOF)
+		result = (*fd->fd_Action)(fd,&msg);
+		if(result == EOF)
 		{
 			__set_errno(msg.fam_Error);
 			goto out;
@@ -125,6 +142,8 @@ writev(int file_descriptor,const struct iovec *iov,int vec_count)
 	}
 	else
 	{
+		total_num_bytes_written = 0;
+
 		for(i = 0 ; i < vec_count ; i++)
 		{
 			if(__check_abort_enabled)
@@ -136,16 +155,26 @@ writev(int file_descriptor,const struct iovec *iov,int vec_count)
 				msg.fam_Data	= (char *)iov[i].iov_base;
 				msg.fam_Size	= iov[i].iov_len;
 
-				if((*fd->fd_Action)(fd,&msg) == EOF)
+				num_bytes_written = (*fd->fd_Action)(fd,&msg);
+				if(num_bytes_written == EOF)
 				{
-					__set_errno(msg.fam_Error);
-					goto out;
+					if(total_num_bytes_written == 0)
+					{
+						__set_errno(msg.fam_Error);
+						goto out;
+					}
+
+					break;
 				}
+
+				total_num_bytes_written += num_bytes_written;
+				if((size_t)num_bytes_written < iov[i].iov_len)
+					break;
 			}
 		}
-	}
 
-	result = total_num_bytes_written;
+		result = total_num_bytes_written;
+	}
 
  out:
 
