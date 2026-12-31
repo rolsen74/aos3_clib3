@@ -57,7 +57,6 @@ static const float
 one		= 1.0,
 huge		= 1.0e+30,
 tiny		= 1.0e-30,
-o_threshold	= 8.8721679688e+01,/* 0x42b17180 */
 ln2_hi		= 6.9313812256e-01,/* 0x3f317180 */
 ln2_lo		= 9.0580006145e-06,/* 0x3717f7d1 */
 invln2		= 1.4426950216e+00,/* 0x3fb8aa3b */
@@ -77,7 +76,6 @@ expm1f(float x)
 
 	GET_FLOAT_WORD(hx,x);
 	xsb = hx&0x80000000U;		/* sign bit of x */
-	if(xsb==0) y=x; else y= -x;	/* y = |x| */
 	hx &= 0x7fffffff;		/* high word of |x| */
 
     /* filter out huge and non-finite argument */
@@ -87,7 +85,7 @@ expm1f(float x)
 		    return x+x; 	 /* NaN */
 		if(hx==0x7f800000)
 		    return (xsb==0)? x:-1.0;/* exp(+-inf)={inf,-1} */
-	        if(x > o_threshold) return huge*huge; /* overflow */
+	        if(xsb == 0) return huge*huge; /* overflow */
 	    }
 	    if(xsb!=0) { /* x < -27*ln2, return -1.0 with inexact */
 		if(x+tiny<(float)0.0)	/* raise inexact */
@@ -133,26 +131,26 @@ expm1f(float x)
 	       	else 	      return  one+(float)2.0*(x-e);
 	    }
 	    if (k <= -2 || k>56) {   /* suffice to return exp(x)-1 */
-	        LONG i;
+	        ULONG i;
 	        y = one-(e-x);
 		GET_FLOAT_WORD(i,y);
-		SET_FLOAT_WORD(y,i+(k<<23));	/* add k to y's exponent */
+		SET_FLOAT_WORD(y,i+((ULONG)k<<23));	/* add k to y's exponent */
 	        return y-one;
 	    }
 	    t = one;
 	    if(k<23) {
-	        LONG i;
+	        ULONG i;
 	        SET_FLOAT_WORD(t,0x3f800000 - (0x1000000>>k)); /* t=1-2^-k */
 	       	y = t-(e-x);
 		GET_FLOAT_WORD(i,y);
-		SET_FLOAT_WORD(y,i+(k<<23));	/* add k to y's exponent */
+		SET_FLOAT_WORD(y,i+((ULONG)k<<23));	/* add k to y's exponent */
 	   } else {
-	        LONG i;
+	        ULONG i;
 		SET_FLOAT_WORD(t,((0x7f-k)<<23));	/* 2^-k */
 	       	y = x-(e+t);
 	       	y += one;
 		GET_FLOAT_WORD(i,y);
-		SET_FLOAT_WORD(y,i+(k<<23));	/* add k to y's exponent */
+		SET_FLOAT_WORD(y,i+((ULONG)k<<23));	/* add k to y's exponent */
 	    }
 	}
 	return y;
