@@ -31,16 +31,8 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#include <string.h>
-
-/****************************************************************************/
-
 #include <proto/exec.h>
 #include <clib/alib_protos.h>
-
-/****************************************************************************/
-
-#include "debug.h"
 
 /****************************************************************************/
 
@@ -58,8 +50,6 @@ struct IOStdReq *
 CreateStdIO(CONST struct MsgPort * port)
 {
 	struct IOStdReq * result = NULL;
-
-	assert( port != NULL );
 
 	if(port == NULL)
 		goto out;
