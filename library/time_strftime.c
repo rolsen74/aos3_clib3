@@ -50,8 +50,8 @@
 struct format_hook_data
 {
 	char *	buffer;
-	int		max_size;
-	int		len;
+	size_t	max_size;
+	size_t	len;
 };
 
 /****************************************************************************/
@@ -242,8 +242,8 @@ format_date(const char *format,const struct tm *tm,struct Hook * hook)
 			/* The century number ("00"-"99"; C99). */
 			case 'C':
 
-				__number_to_string((unsigned int)(tm->tm_year / 100),buffer,sizeof(buffer),2);
-				store_string_via_hook(buffer,2,hook);
+				__number_to_string(((unsigned int)1900 + tm->tm_year) / 100,buffer,sizeof(buffer),2);
+				store_string_via_hook(buffer,-1,hook);
 				break;
 
 			/* Day of the month ("01"-"31"). */
@@ -261,12 +261,12 @@ format_date(const char *format,const struct tm *tm,struct Hook * hook)
 				format_date("%m/%d/%y",tm,hook);
 				break;
 
-			/* Month with a leading space rather than a zero (" 1"-"12"; C99). */
+			/* Day of the month with a leading space (" 1"-"31"; C99). */
 			case 'e':
 
-				assert( 0 <= tm->tm_mon && tm->tm_mon <= 11 );
+				assert( 1 <= tm->tm_mday && tm->tm_mday <= 31 );
 
-				__number_to_string((unsigned int)tm->tm_mon+1,buffer,sizeof(buffer),2);
+				__number_to_string((unsigned int)tm->tm_mday,buffer,sizeof(buffer),2);
 				if(buffer[0] == '0')
 					buffer[0] = ' ';
 
@@ -334,7 +334,7 @@ format_date(const char *format,const struct tm *tm,struct Hook * hook)
 			/* Day of the year ("001"-"366"). */
 			case 'j':
 
-				__number_to_string(1 + __calculate_days_per_date(tm->tm_year+1900,tm->tm_mon+1,tm->tm_mday) - __calculate_days_per_date(tm->tm_year+1900,1,1),buffer,sizeof(buffer),3);
+				__number_to_string(1 + tm->tm_yday,buffer,sizeof(buffer),3);
 				store_string_via_hook(buffer,-1,hook);
 				break;
 
@@ -385,7 +385,7 @@ format_date(const char *format,const struct tm *tm,struct Hook * hook)
 			/* Seconds ("00"-"59"). */
 			case 'S':
 
-				assert( 0 <= tm->tm_sec && tm->tm_sec <= 59 );
+				assert( 0 <= tm->tm_sec && tm->tm_sec <= 60 );
 
 				__number_to_string((unsigned int)tm->tm_sec,buffer,sizeof(buffer),2);
 				store_string_via_hook(buffer,2,hook);
@@ -571,7 +571,6 @@ strftime(char *s, size_t maxsize, const char *format, const struct tm *tm)
 	SHOWPOINTER(tm);
 
 	assert( s != NULL && format != NULL && tm != NULL );
-	assert( (int)maxsize >= 0 );
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
@@ -624,6 +623,7 @@ strftime(char *s, size_t maxsize, const char *format, const struct tm *tm)
 			if(time_value == (time_t)-1)
 			{
 				SHOWMSG("invalid time");
+				__locale_unlock();
 				goto out;
 			}
 
@@ -632,6 +632,7 @@ strftime(char *s, size_t maxsize, const char *format, const struct tm *tm)
 			if(CANNOT __convert_time_to_datestamp(time_value,&ds))
 			{
 				SHOWMSG("time conversion to datestamp failed");
+				__locale_unlock();
 				goto out;
 			}
 
@@ -644,13 +645,15 @@ strftime(char *s, size_t maxsize, const char *format, const struct tm *tm)
 			struct tm copy_tm;
 
 			/* Fill in the week day if it's not in proper range. */
-			if(tm->tm_wday < 0 || tm->tm_wday > 6)
+			if((tm->tm_wday < 0 || tm->tm_wday > 6) &&
+			   0 <= tm->tm_mon && tm->tm_mon <= 11 &&
+			   1 <= tm->tm_mday && tm->tm_mday <= 31)
 			{
 				/* We use a peculiar algorithm rather than falling back onto
 				   mktime() here in order to avoid trouble with skewed results
 				   owing to time zone influence. */
 				copy_tm = (*tm);
-				copy_tm.tm_wday = __calculate_weekday(tm->tm_year+1900,tm->tm_mon+1,tm->tm_mday);
+				copy_tm.tm_wday = __calculate_weekday(1900 + tm->tm_year % 400,tm->tm_mon+1,tm->tm_mday);
 
 				tm = &copy_tm;
 			}
