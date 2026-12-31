@@ -293,6 +293,7 @@ FILE_CONSTRUCTOR(stdio_file_init)
 			{
 				__delete_semaphore(stdio_lock);
 				__delete_semaphore(fd_lock);
+				free(buffer);
 
 				goto out;
 			}
