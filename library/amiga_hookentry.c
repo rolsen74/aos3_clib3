@@ -35,25 +35,19 @@
 
 /****************************************************************************/
 
+/* Pass hook, object, and message on the C stack. h_SubEntry is at offset 12. */
 asm(
-	"\n"
-	"h_SubEntry = 12\n"
-	"\n"
 	"\t.text\n"
-	"\t.even\n"
-	"\n"
-	"\t.globl\t_HookEntry\n"
-	"\n"
+	"\t.p2align 1\n"
+	"\t.globl _HookEntry\n"
 	"_HookEntry:\n"
-	"\n"
-	"\tmovel\ta1,sp@-\n"
-	"\tmovel\ta2,sp@-\n"
-	"\tmovel\ta0,sp@-\n"
-	"\tmovel\ta0@(h_SubEntry:W),a0\n"
-	"\tjsr\t\ta0@\n"
-	"\tlea\t\tsp@(12:W),sp\n"
+	"\tmove.l %a1,-(%sp)\n"
+	"\tmove.l %a2,-(%sp)\n"
+	"\tmove.l %a0,-(%sp)\n"
+	"\tmove.l (12,%a0),%a0\n"
+	"\tjsr (%a0)\n"
+	"\tlea (12,%sp),%sp\n"
 	"\trts\n"
-	"\n"
 );
 
 /****************************************************************************/
