@@ -31,12 +31,6 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#ifndef _STDLIB_NULL_POINTER_CHECK_H
-#include "stdlib_null_pointer_check.h"
-#endif /* _STDLIB_NULL_POINTER_CHECK_H */
-
-/****************************************************************************/
-
 #if defined(USERGROUP_SUPPORT)
 
 /****************************************************************************/
@@ -57,31 +51,23 @@ getgroups(int ngroups, gid_t *groups)
 	SHOWVALUE(ngroups);
 	SHOWPOINTER(groups);
 
-	assert(ngroups == 0 || groups != NULL);
 	assert(__UserGroupBase != NULL);
 
-	#if defined(CHECK_FOR_NULL_POINTERS)
+	if(ngroups < 0)
 	{
-		if(ngroups != 0 && groups == NULL)
-		{
-			SHOWMSG("invalid groups parameter");
+		__set_errno(EINVAL);
+		goto out;
+	}
 
-			__set_errno(EFAULT);
-			goto out;
-		}
+	if(ngroups != 0 && groups == NULL)
+	{
+		__set_errno(EFAULT);
+		goto out;
 	}
-	#endif /* CHECK_FOR_NULL_POINTERS */
 
-	if(ngroups > 0)
-	{
-		PROFILE_OFF();
-		result = __getgroups(ngroups,(LONG *)groups);
-		PROFILE_ON();
-	}
-	else
-	{
-		result = OK;
-	}
+	PROFILE_OFF();
+	result = __getgroups(ngroups,(LONG *)groups);
+	PROFILE_ON();
 
  out:
 
