@@ -41,11 +41,11 @@
 
 /****************************************************************************/
 
-/* ZZZ unimplemented */
+/* Floating-point environment access is not implemented. */
 int
 feclearexcept(int excepts)
 {
-	return(0);
+	return((excepts & FE_ALL_EXCEPT) == 0 ? 0 : -1);
 }
 
 /****************************************************************************/
