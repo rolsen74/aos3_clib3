@@ -45,6 +45,8 @@
 #include "socket_headers.h"
 #endif /* _SOCKET_HEADERS_H */
 
+#include <limits.h>
+
 /****************************************************************************/
 
 ssize_t
@@ -62,12 +64,11 @@ recvfrom(int sockfd,void *buff,size_t len,int flags,struct sockaddr *from,sockle
 	SHOWPOINTER(from);
 	SHOWPOINTER(fromlen);
 
-	assert( buff != NULL && from != NULL && fromlen != NULL );
 	assert(__SocketBase != NULL);
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
-		if(buff == NULL || from == NULL || fromlen == NULL)
+		if(buff == NULL || (from != NULL && fromlen == NULL))
 		{
 			SHOWMSG("invalid parameters");
 
@@ -77,14 +78,17 @@ recvfrom(int sockfd,void *buff,size_t len,int flags,struct sockaddr *from,sockle
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
-	assert( sockfd >= 0 && sockfd < __num_fd );
-	assert( __fd[sockfd] != NULL );
-	assert( FLAG_IS_SET(__fd[sockfd]->fd_Flags,FDF_IN_USE) );
-	assert( FLAG_IS_SET(__fd[sockfd]->fd_Flags,FDF_IS_SOCKET) );
+	assert( buff != NULL && (from == NULL || fromlen != NULL) );
 
 	fd = __get_file_descriptor_socket(sockfd);
 	if(fd == NULL)
 		goto out;
+
+	if(len > LONG_MAX)
+	{
+		__set_errno(EINVAL);
+		goto out;
+	}
 
 	PROFILE_OFF();
 	result = __recvfrom(fd->fd_Socket,buff,len,flags,from,(LONG *)fromlen);
