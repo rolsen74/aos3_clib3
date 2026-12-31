@@ -143,6 +143,7 @@ typedef void (*func_ptr)(void);
 
 static LONG next_exit_function;
 static ULONG next_destructor;
+static BOOL public_constructors_started;
 
 /****************************************************************************/
 
@@ -365,8 +366,10 @@ _init(void)
 	/* A loaded library can start a new initialization cycle. */
 	next_exit_function = 0;
 	next_destructor = 0;
+	public_constructors_started = FALSE;
 
 	call_init_functions();
+	public_constructors_started = TRUE;
 	call_constructors();
 
 	LEAVE();
@@ -379,7 +382,8 @@ _fini(void)
 {
 	ENTER();
 
-	call_destructors();
+	if(public_constructors_started)
+		call_destructors();
 	call_exit_functions();
 
 	LEAVE();
