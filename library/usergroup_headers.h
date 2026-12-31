@@ -556,10 +556,10 @@ extern int NOCOMMON __root_egid;
 })
 
 #define __getumask() ({ \
-  UWORD _getumask__re = \
+  ULONG _getumask__re = \
   ({ \
   register struct Library * const __getumask__bn __asm("a6") = (struct Library *) (__UserGroupBase);\
-  register UWORD __getumask__re __asm("d0"); \
+  register ULONG __getumask__re __asm("d0"); \
   __asm volatile ("jsr a6@(-198:W)" \
   : "=r"(__getumask__re) \
   : "r"(__getumask__bn)  \
@@ -744,8 +744,8 @@ VOID __endgrent(VOID);
 UBYTE *__crypt(UBYTE *key,UBYTE *set);
 UBYTE *__ug_GetSalt(struct passwd *user,UBYTE *buf,ULONG size);
 UBYTE *__getpass(UBYTE *prompt);
-UWORD __umask(ULONG mask);
-UWORD __getumask(VOID);
+ULONG __umask(ULONG mask);
+ULONG __getumask(VOID);
 LONG __setsid(VOID);
 LONG __getpgrp(VOID);
 UBYTE *__getlogin(VOID);
