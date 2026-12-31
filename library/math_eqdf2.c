@@ -41,34 +41,30 @@
 
 /****************************************************************************/
 
-#if defined(SMALL_DATA)
-#define A4(x) "a4@(" #x ":W)"
-#elif defined(SMALL_DATA32)
-#define A4(x) "a4@(" #x ":L)"
-#else
-#define A4(x) #x
-#endif /* SMALL_DATA */
+int __eqdf2(double x,double y);
 
-/****************************************************************************/
+int
+__eqdf2(double x,double y)
+{
+	ULONG x_high,x_low,y_high,y_low;
+	ULONG x_magnitude,y_magnitude;
 
-asm(
-	"\n"
-	"\t.text\n"
-	"\t.even\n"
-	"\n"
-	"\t.globl\t_MathIeeeDoubBasBase\n"
-	"\t.globl\t___eqdf2\n"
-	"\n"
-	"___eqdf2:\n"
-	"\n"
-	"\tmoveml\td2/d3/a6,sp@-\n"
-	"\tmovel\t" A4(_MathIeeeDoubBasBase) ",a6\n"
-	"\tmoveml\tsp@(16),d0/d1/d2/d3\n"
-	"\tjsr\t\ta6@(-42:W)\n"
-	"\tmoveml\tsp@+,d2/d3/a6\n"
-	"\trts\n"
-	"\n"
-);
+	EXTRACT_WORDS(x_high,x_low,x);
+	EXTRACT_WORDS(y_high,y_low,y);
+	x_magnitude = x_high & 0x7fffffffU;
+	y_magnitude = y_high & 0x7fffffffU;
+
+	if(x_magnitude > 0x7ff00000U ||
+	   (x_magnitude == 0x7ff00000U && x_low != 0) ||
+	   y_magnitude > 0x7ff00000U ||
+	   (y_magnitude == 0x7ff00000U && y_low != 0))
+		return(1);
+
+	if((x_magnitude | y_magnitude | x_low | y_low) == 0)
+		return(0);
+
+	return(IEEEDPCmp(x,y));
+}
 
 /****************************************************************************/
 
