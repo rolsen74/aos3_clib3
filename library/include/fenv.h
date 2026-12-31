@@ -70,7 +70,7 @@ typedef int fenv_t;
 /****************************************************************************/
 
 extern int fegetenv(fenv_t * envp);
-extern int fesetenv(fenv_t * envp);
+extern int fesetenv(const fenv_t * envp);
 extern int feholdexcept(fenv_t * envp);
 extern int feupdateenv(const fenv_t * envp);
 
