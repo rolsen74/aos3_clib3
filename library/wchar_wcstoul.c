@@ -35,11 +35,99 @@
 #include "wchar_headers.h"
 #endif /* _WCHAR_HEADERS_H */
 
+#include "wchar_convert.h"
+
 /****************************************************************************/
 
 unsigned long
 wcstoul(const wchar_t *str, wchar_t **ptr, int base)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	wchar_uint_t value;
+	int negative;
+	int overflow;
+
+	value = __wchar_parse_integer(str,ptr,base,ULONG_MAX,ULONG_MAX,&negative,&overflow);
+
+	if(overflow)
+	{
+		__set_errno(ERANGE);
+		return(ULONG_MAX);
+	}
+
+	return(negative ? -(unsigned long)value : (unsigned long)value);
+}
+
+/****************************************************************************/
+
+STATIC int
+digit_value(wchar_t c)
+{
+	if(c >= L'0' && c <= L'9')
+		return(c - L'0');
+
+	if(c >= L'a' && c <= L'z')
+		return(c - L'a' + 10);
+
+	if(c >= L'A' && c <= L'Z')
+		return(c - L'A' + 10);
+
+	return(36);
+}
+
+wchar_uint_t
+__wchar_parse_integer(const wchar_t *str, wchar_t **end, int base,
+	wchar_uint_t positive_limit, wchar_uint_t negative_limit,
+	int *negative, int *overflow)
+{
+	const wchar_t *digits;
+	wchar_uint_t value = 0;
+	wchar_uint_t limit, cutoff, cutlim;
+	int digit;
+
+	if(end != NULL)
+		*end = (wchar_t *)str;
+	*negative = 0;
+	*overflow = 0;
+
+	if(base != 0 && (base < 2 || base > 36))
+	{
+		__set_errno(EINVAL);
+		return(0);
+	}
+
+	while((unsigned long)*str <= UCHAR_MAX && (isspace)((unsigned char)*str))
+		str++;
+
+	*negative = (*str == L'-');
+	if(*negative || *str == L'+')
+		str++;
+
+	if((base == 0 || base == 16) && str[0] == L'0' &&
+	   (str[1] == L'x' || str[1] == L'X') && digit_value(str[2]) < 16)
+	{
+		base = 16;
+		str += 2;
+	}
+
+	if(base == 0)
+		base = (*str == L'0') ? 8 : 10;
+
+	limit = *negative ? negative_limit : positive_limit;
+	cutoff = limit / (unsigned int)base;
+	cutlim = limit % (unsigned int)base;
+
+	digits = str;
+	while((digit = digit_value(*str)) < base)
+	{
+		if(value > cutoff || (value == cutoff && (unsigned int)digit > cutlim))
+			*overflow = 1;
+		else if(!*overflow)
+			value = value * (unsigned int)base + (unsigned int)digit;
+		str++;
+	}
+
+	if(end != NULL && str != digits)
+		*end = (wchar_t *)str;
+
+	return(value);
 }
