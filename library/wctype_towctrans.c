@@ -32,7 +32,7 @@
  */
 
 #ifndef _WCTYPE_HEADERS_H
-#include <wctype.h>
+#include "wctype_headers.h"
 #endif /* _WCTYPE_HEADERS_H */
 
 /****************************************************************************/
@@ -40,6 +40,14 @@
 wint_t
 towctrans(wint_t c, wctrans_t desc)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	switch(desc)
+	{
+		case __WCTRANS_TOLOWER:
+			return(towlower(c));
+
+		case __WCTRANS_TOUPPER:
+			return(towupper(c));
+	}
+
+	return(c);
 }
