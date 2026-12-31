@@ -74,6 +74,9 @@ log1pf(float x)
 	volatile float u;	/* so GCC doesn't optimize it away */
 	LONG k,hx,hu=0.0,ax;
 
+	/* Keep negative NaNs out of the signed domain comparison below. */
+	if(isnan(x))
+		return x;
 	GET_FLOAT_WORD(hx,x);
 	ax = hx&0x7fffffff;
 
