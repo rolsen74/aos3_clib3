@@ -55,354 +55,192 @@ extern int		optopt;
 extern char *	optarg;
 int optreset = 0;
 
-#define GETOPTF_LONG_ONLY		(1L << 0)	/* Operate in getopt_long_only more */
-#define GETOPTF_GNUEXT			(1L << 1)	/* Allow -W extension */
-#define GETOPTF_POSIX			(1L << 2)	/* Will disallow permutation */
-#define GETOPTF_ONE_ARG			(1L << 3)	/* Non-option argv will be handled as -\1 */
-
-static int getopt_long_internal(int argc, const char **argv, const char *optstring,
-		const struct option *longopts, int *longindex, int flags);
-
-
-int getopt_long(int argc, const char **argv, const char *optstring,
-		const struct option *longopts, int *longindex)
+static int
+parse_long_option(int argc,char * const argv[],const struct option *longopts,int *longindex,int silent)
 {
-	return getopt_long_internal(argc, argv, optstring, longopts, longindex, 0);
-}
+	char *name = argv[optind++] + 2;
+	char *argument = strchr(name,'=');
+	size_t length = argument != NULL ? (size_t)(argument - name) : strlen(name);
+	int i,match = -1;
+	int ambiguous = 0;
 
-#if 0
-int getopt_long_only(int argc, const char **argv, const char *optstring,
-		const struct option *longopts, int *longindex)
-{
-	return getopt_long_internal(argc, argv, optstring, longopts, longindex,
-		GETOPTF_LONG_ONLY);
-}
-#endif
-
-
-static int parse_long_option(int argc, char **argv, const struct option *longopts,
-	int *longindex, int flags)
-{
-	char *current = argv[optind] + 2;	/* Skip the '--' */
-	char *argument;
-	int keylen = 0;
-	int i;
-	int idx = -1;
-	int result = '?';
-
-	(void)flags;
-
-	optind ++;
-
-	/* If there's an equals sign in the option, the actual word to check is
-	 * between the -- and = characters. Otherwise, it's the length of the
-	 * remainder (without --)
-	 */
-	argument = strchr(current, '=');
-	if (argument)
-	{
-		keylen = (int)(argument - current);
-		/* Skip the '=' sign */
+	if(argument != NULL)
 		argument++;
-	}
-	else
-		keylen = strlen(current);
 
-	for (i = 0; longopts[i].name; i++)
+	for(i = 0; length != 0 && longopts[i].name != NULL; i++)
 	{
-		if (strncmp(longopts[i].name, current, keylen))
+		if(strncmp(longopts[i].name,name,length) != 0)
 			continue;
 
-		if (strlen(longopts[i].name) == (size_t)keylen)
+		if(strlen(longopts[i].name) == length)
 		{
-			/* Exact match */
-			idx = i;
+			match = i;
+			ambiguous = 0;
 			break;
 		}
 
-		/* Partial match. Check if we already found another partial match, in
-		 * which case the match is ambigous.
-		 */
-		if (idx == -1)
-		{
-			idx = i;
-		}
+		if(match < 0)
+			match = i;
 		else
-		{
-			*longindex = -1;
-			return '?';
-		}
+			ambiguous = 1;
 	}
 
-	*longindex = idx;
-
-	if (idx != -1)
+	if(match < 0 || ambiguous)
 	{
-		/* Found a match. Check if it needs an argument */
-		if (longopts[idx].has_arg == optional_argument)
-		{
-			/* Optional arguments must be given as --foo=bar, it will not
-			 * advance to the next argv element
-			 */
-			if (argument)
-				optarg = argument;
-			else
-				optarg = 0;
-		}
-		else if (longopts[idx].has_arg == required_argument)
-		{
-			/* Either argument was given as --foo=bar, or the next argv element
-			 * (if present) will be returned
-			 */
-			if (argument)
-				optarg = argument;
-			else
-			{
-				if (optind < argc)
-				{
-					optarg = argv[optind];
-					optind++;
-				}
-				else
-				{
-					if (opterr)
-						fprintf(stderr, "%s: option requires an argument -- %s\n",
-							argv[0], longopts[idx].name);
+		if(opterr && !silent)
+			fprintf(stderr,"%s: %s option -- %s\n",argv[0],ambiguous ? "ambiguous" : "unknown",name);
 
-					optarg = 0;
-
-					return '?';
-				}
-			}
-		}
-		else
-		{
-			/* No argument */
-			optarg = 0;
-
-			if (argument)
-			{
-				if (opterr)
-					fprintf(stderr, "%s: option does not take an argument -- %s\n",
-						argv[0], longopts[idx].name);
-
-				return '?';
-			}
-		}
-
-		if (longopts[idx].flag)
-		{
-			*longopts[idx].flag = longopts[idx].val;
-			optopt = 0;
-			result = 0;
-		}
-		else
-		{
-			result = optopt = longopts[idx].val;
-		}
-
-		return result;
+		return('?');
 	}
 
-	optopt = 0;
+	if(longopts[match].has_arg == required_argument && argument == NULL)
+	{
+		if(optind >= argc)
+		{
+			if(opterr && !silent)
+				fprintf(stderr,"%s: option requires an argument -- %s\n",argv[0],longopts[match].name);
 
-	return '?';
+			optopt = longopts[match].val;
+			return(silent ? ':' : '?');
+		}
+		argument = argv[optind++];
+	}
+	else if(longopts[match].has_arg == no_argument && argument != NULL)
+	{
+		if(opterr && !silent)
+			fprintf(stderr,"%s: option does not take an argument -- %s\n",argv[0],longopts[match].name);
+
+		optopt = longopts[match].val;
+		return('?');
+	}
+
+	optarg = argument;
+	if(longindex != NULL)
+		*longindex = match;
+
+	if(longopts[match].flag != NULL)
+	{
+		*longopts[match].flag = longopts[match].val;
+		return(0);
+	}
+
+	return(longopts[match].val);
 }
 
+/****************************************************************************/
 
-
-/* Note: This implementation currently does not permute argv vectors, and will
- * stop parsing input on the first non-option argument
- */
-
-static int getopt_long_internal(int argc, const char **argv, const char *optstring,
-		const struct option *longopts, int *longindex, int flags)
+/* The default and '+' modes stop at the first non-option argument.
+   A leading '-' returns each non-option argument as code 1. */
+int
+getopt_long(int argc,char * const argv[],const char *optstring,
+	const struct option *longopts,int *longindex)
 {
-	static char *nextchar = 0;
-	int result = EOF;
+	static char *nextchar;
+	int return_operands = 0;
+	int silent;
 	int c;
-	char *optp;
-	int longidx_subst;
-
-	ENTER();
-	SHOWVALUE(argc);
-	SHOWPOINTER(argv);
-	SHOWSTRING(optstring);
-	SHOWPOINTER(longopts);
-	SHOWPOINTER(longindex);
-	SHOWVALUE(flags);
+	const char *option;
 
 	if(__check_abort_enabled)
 		__check_abort();
 
-	if (NULL == optstring)
-		goto out;
+	optarg = NULL;
+	optopt = 0;
+	if(longindex != NULL)
+		*longindex = -1;
 
-	if (!longindex)
-		longindex = &longidx_subst;
+	if(argv == NULL || optstring == NULL)
+		return(EOF);
 
-	/* Check options */
-	/* FIXME: Should probably also check environment variable */
-	if (*optstring == '+')
-	{
-		flags |= GETOPTF_POSIX;
+	if(*optstring == '+' || *optstring == '-')
+		return_operands = (*optstring++ == '-');
+
+	silent = (*optstring == ':');
+	if(silent)
 		optstring++;
-	}
 
-	if (*optstring == '-')
-	{
-		flags |= GETOPTF_ONE_ARG;
-		optstring++;
-	}
-
-	/* Check for reset */
-	if (optreset || optind == 0)
+	if(optreset || optind == 0)
 	{
 		optind = 1;
 		optreset = 0;
-		nextchar = 0;
+		nextchar = NULL;
 	}
 
-	if (optind >= argc)
-		goto out;
+	if(optind < 0 || optind >= argc)
+		return(EOF);
 
-	/* Begin or continue scanning
-	 * First off, check for a short option and set nextchar, if present.
-	 * if nextchar is not 0, there's a compound option waiting or just begun.
-	 */
-	if (!nextchar
-		&& argv[optind][0] == '-'
-		&& argv[optind][1] != '\0'
-		&& argv[optind][1] != '-')
+	if(nextchar == NULL)
 	{
-		/* It's a short option. */
-		nextchar = (char *)&argv[optind][1];
+		char *word = argv[optind];
+
+		if(strcmp(word,"--") == 0)
+		{
+			optind++;
+			return(EOF);
+		}
+
+		if(word[0] != '-' || word[1] == '\0')
+		{
+			if(!return_operands)
+				return(EOF);
+
+			optarg = argv[optind++];
+			return(1);
+		}
+
+		if(word[1] == '-')
+		{
+			if(longopts != NULL)
+				return(parse_long_option(argc,argv,longopts,longindex,silent));
+
+			optind++;
+			if(opterr && !silent)
+				fprintf(stderr,"%s: unknown option -- %s\n",argv[0],word + 2);
+			return('?');
+		}
+
+		nextchar = word + 1;
 	}
 
-	if (nextchar)
+	c = (unsigned char)*nextchar++;
+	if(*nextchar == '\0')
 	{
-		c = *nextchar ++;
+		nextchar = NULL;
+		optind++;
+	}
 
-		/* Advancing nextchar. If it points to a 0 character now, it's reached
-		 * the end of the current argv string, so set it to 0 and advance optind
-		 * to the next argv element.
-		 */
-		if (0 == *nextchar)
+	option = strchr(optstring,c);
+	if(c == ':' || option == NULL)
+	{
+		if(opterr && !silent)
+			fprintf(stderr,"%s: illegal option -- %c\n",argv[0],c);
+
+		optopt = c;
+		return('?');
+	}
+
+	if(option[1] == ':')
+	{
+		if(nextchar != NULL)
 		{
-			nextchar = 0;
-			optind ++;
+			optarg = nextchar;
+			nextchar = NULL;
+			optind++;
 		}
-
-		optp = strchr(optstring, c);
-
-		/* We never find a long option in a compound option */
-		*longindex = -1;
-
-		/* Check if it's legal */
-		if (c == ':' || (optp == NULL))
+		else if(option[2] != ':')
 		{
-			/* Illegal option */
-			if (opterr)
-				fprintf(stderr, "%s: illegal option -- %c\n", argv[0], c);
-
-			result = '?';
-
-			goto out;
-		}
-		else
-		{
-			/* It is legal. Three possibilities here:
-			 * 1. It doesn't have arguments. Return the character.
-			 * 2. It has an argument. Return the character, and point optarg
-			 *    to the rest of the argv entry.
-			 * 3. It has an optional argument. If there are non-0 characters
-			 *    following, point optarg there, otherwise, clear optarg.
-			 */
-			if (optp[1] != ':')
+			if(optind >= argc)
 			{
-				/* Case 1 (no argument). */
-				result = c;
-				goto out;
+				if(opterr && !silent)
+					fprintf(stderr,"%s: option requires an argument -- %c\n",argv[0],c);
+
+				optopt = c;
+				return(silent ? ':' : '?');
 			}
-			else
-			{
-				/* Argument may follow */
-				if (optp[2] == ':')
-				{
-					/* Optional argument. nextchar is 0 if there's no further
-					 * stuff following, which means the option is without
-					 * argument
-					 */
-					if (nextchar)
-					{
-						optarg = nextchar;
-						nextchar = 0;
-						optind++;
-					}
-					else
-						optarg = 0;
-				}
-				else
-				{
-					/* Mandatory argument. Either nextchar points to the rest
-					 * of this argv element, or we use the next argv element
-					 */
-					if (nextchar)
-					{
-						optarg = nextchar;
-						nextchar = 0;
-						optind++;
-					}
-					else
-					{
-						if (optind >= argc)
-						{
-							if (opterr)
-								fprintf(stderr, "%s: option requires an argument -- %c\n",
-									argv[0], c);
 
-							result = '?';
-
-							goto out;
-						}
-
-						optarg = (char *)argv[optind++];
-					}
-				}
-
-				result = c;
-				goto out;
-			}
+			optarg = argv[optind++];
 		}
-	} /* if (nextchar) */
-
-	/* Start checking an argv element for an option.
-	 * There are different possibilities here:
-	 * 1. We ran out of argv elements
-	 * 2. We have an argv element that's just "-" or not an option
-	 * 3. We have an argv element that's just "--"
-	 * 4. we habe a long option (--xxx pr -W xxx)
-	 */
-
-	/* Check case 3 and 1*/
-	if ((strcmp(argv[optind], "--") == 0) || optind >= argc)
-	{
-		result = EOF;
-		goto out;
 	}
 
-	/* Check case 4 */
-	if (argv[optind][0] == '-' && argv[optind][1] == '-' && longopts)
-	{
-		/* It is a long option */
-		result = parse_long_option(argc, (char **)argv, longopts, longindex, flags);
-		goto out;
-	}
-
-	/* Case 2 */
-
-
- out:
- 	RETURN(result);
- 	return result;
+	return(c);
 }
