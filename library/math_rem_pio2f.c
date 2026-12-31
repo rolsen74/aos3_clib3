@@ -122,7 +122,7 @@ recompute:
 	    iq[jz-1] -= i<<(8-q0);
 	    ih = iq[jz-1]>>(7-q0);
 	} 
-	else if(q0==0) ih = iq[jz-1]>>8;
+	else if(q0==0) ih = iq[jz-1]>>7;
 	else if(z>=(float)0.5) ih=2;
 
 	if(ih>0) {	/* q > 0.5 */
@@ -371,7 +371,7 @@ __rem_pio2f(float x, float *y)
 	}
     /* set z = scalbn(|x|,ilogb(x)-7) */
 	e0 	= (int)((ix>>23)-134);	/* e0 = ilogb(z)-7; */
-	SET_FLOAT_WORD(z, ix - ((LONG)e0<<23));
+	SET_FLOAT_WORD(z, (ULONG)ix - ((ULONG)e0<<23));
 	for(i=0;i<2;i++) {
 		tx[i] = (float)((LONG)(z));
 		z     = (z-tx[i])*two8;
