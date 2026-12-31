@@ -96,7 +96,7 @@ strtof(const char *str, char ** ptr)
 	/* Skip all leading blanks. */
 	while((c = (*str)) != '\0')
 	{
-		if(NOT isspace(c))
+		if(NOT isspace((unsigned char)c))
 			break;
 
 		str++;
@@ -122,17 +122,20 @@ strtof(const char *str, char ** ptr)
 	}
 
 	/* We begin by checking for the "inf" and "nan" strings. */
-	if(strcasecmp(str,"inf") == SAME || strcasecmp(str,"infinity") == SAME)
+	if(strncasecmp(str,"inf",3) == SAME)
 	{
 		SHOWMSG("infinity");
 
-		str += strlen(str);
+		if(strncasecmp(str,"infinity",8) == SAME)
+			str += 8;
+		else
+			str += 3;
 
 		sum = __inff();
 
 		stop = str;
 	}
-	else if (strncasecmp(str,"nan",3) == SAME && (str[3] == '(' || str[3] == '\0'))
+	else if (strncasecmp(str,"nan",3) == SAME)
 	{
 		SHOWMSG("not a number");
 
@@ -141,11 +144,15 @@ strtof(const char *str, char ** ptr)
 		/* Does NaN data follow the header? If so, skip it. */
 		if((*str) == '(')
 		{
-			while((*str) != '\0' && (*str) != ')')
-				str++;
+			const char * payload = str + 1;
 
-			if((*str) == ')')
-				str++;
+			while((*payload >= '0' && *payload <= '9') ||
+			      (*payload >= 'A' && *payload <= 'Z') ||
+			      (*payload >= 'a' && *payload <= 'z') || *payload == '_')
+				payload++;
+
+			if(*payload == ')')
+				str = payload + 1;
 		}
 
 		sum = nanf(NULL);
@@ -154,6 +161,7 @@ strtof(const char *str, char ** ptr)
 	}
 	else
 	{
+		const char * significand = str;
 		size_t num_digits_converted = 0;
 		int decimal_point_matches;
 		float new_sum;
@@ -194,7 +202,7 @@ strtof(const char *str, char ** ptr)
 			if(error == 0)
 			{
 				new_sum = (radix * sum) + c;
-				if(new_sum < sum) /* overflow? */
+				if(isinf(new_sum))
 					error = ERANGE;
 				else
 					sum = new_sum;
@@ -213,7 +221,7 @@ strtof(const char *str, char ** ptr)
 			const char * point;
 
 			point = (const char *)__locale_table[LC_NUMERIC]->loc_DecimalPoint;
-			if((*point) == (*str))
+			if((*str) != '\0' && (*point) == (*str))
 			{
 				decimal_point_matches = 1;
 
@@ -271,100 +279,63 @@ strtof(const char *str, char ** ptr)
 			}
 		}
 
-		/* If there is a scale indicator attached, process it. */
-		if((radix == 10 && ((*str) == 'e' || (*str) == 'E')) ||
-		   (radix == 16 && ((*str) == 'p' || (*str) == 'P')))
+		/* The exponent digits are decimal in both syntaxes. */
+		if(num_digits_converted > 0 &&
+		   ((radix == 10 && ((*str) == 'e' || (*str) == 'E')) ||
+		    (radix == 16 && ((*str) == 'p' || (*str) == 'P'))))
 		{
-			int exponent_is_negative;
-			int new_exponent;
+			const char * exponent_start = str++;
+			const char * digits;
 			int exponent = 0;
-			int exponent_radix;
+			int exponent_is_negative = (*str == '-');
 
-			/* If we are processing a hexadecimal encoded
-			   floating point number, switch to a binary
-			   exponent. */
-			if(radix == 16)
-				exponent_radix = 2;
-			else
-				exponent_radix = 10;
-
-			/* Skip the indicator. */
-			str++;
-
-			/* Take care of the exponent's sign. */
-			if((*str) == '-')
-			{
-				exponent_is_negative = 1;
-				str++;
-			}
-			else
-			{
-				exponent_is_negative = 0;
-
-				if((*str) == '+')
-					str++;
-			}
-
-			/* Again, process all digits to follow. */
-			while((c = (*str)) != '\0')
-			{
-				if('0' <= c && c <= '9')
-					c -= '0';
-				else
-					c = exponent_radix;
-
-				if(c >= exponent_radix)
-					break;
-
+			if(*str == '-' || *str == '+')
 				str++;
 
-				if(error == 0)
-				{
-					new_exponent = (exponent_radix * exponent) + c;
-					if(new_exponent < exponent) /* overflow? */
-						error = ERANGE;
-					else
-						exponent = new_exponent;
-				}
+			digits = str;
+			while(*str >= '0' && *str <= '9')
+			{
+				/* Saturate beyond the largest useful exponent and keep scanning. */
+				if(exponent < 10000)
+					exponent = 10 * exponent + (*str - '0');
+
+				str++;
 			}
 
-			/* If the exponent is valid, scale the number accordingly. */
-			if(exponent != 0)
+			if(str == digits)
+				str = exponent_start;
+			else if (error == 0 && sum != 0.0 && exponent != 0)
 			{
-				if(exponent_is_negative)
+				if(radix == 16)
 				{
-					float divisor;
-
-					/* A negative exponent means division. */
-					divisor = powf((float)radix,(float)exponent);
-					if(divisor != 0.0)
-					{
-						new_sum = sum / divisor;
-						if(new_sum == 0.0 && sum != 0.0)
-							error = ERANGE;
-						else
-							sum = new_sum;
-					}
-					else
-					{
-						error = ERANGE;
-					}
+					sum = scalbnf(sum,exponent_is_negative ? -exponent : exponent);
 				}
 				else
 				{
-					/* A positive exponent means multiplication. */
-					new_sum = sum * powf((float)radix,(float)exponent);
-					if(new_sum < sum)
-						error = ERANGE;
-					else
-						sum = new_sum;
+					/* Apply bounded powers to keep the scaling factor finite. */
+					while(exponent > 0 && sum != 0.0 && !isinf(sum))
+					{
+						int step = exponent > 30 ? 30 : exponent;
+
+						sum *= powf(10.0,exponent_is_negative ? -step : step);
+						exponent -= step;
+					}
 				}
+
+				if(isinf(sum))
+					error = ERANGE;
+				else if (sum < FLT_MIN)
+					__set_errno(ERANGE);
 			}
 		}
 
 		if(num_digits_converted == 0)
 		{
 			sum = 0;
+
+			/* A hex prefix with no following digits still starts with zero. */
+			if(radix == 16)
+				stop = significand + 1;
 		}
 		else
 		{
