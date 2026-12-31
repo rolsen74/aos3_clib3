@@ -56,161 +56,43 @@
 
 /****************************************************************************/
 
-#if defined(IEEE_FLOATING_POINT_SUPPORT)
-
-INLINE STATIC const double
-__frexp(double x,int * nptr)
-{
-	int int_exponent = 0;
-	BOOL is_negative;
-
-	if(x < 0)
-	{
-		is_negative = TRUE;
-
-		x = (-x);
-	}
-	else
-	{
-		is_negative = FALSE;
-	}
-
-	if(x >= 1)
-	{
-		while(x >= 1)
-		{
-			int_exponent++;
-			x /= 2;
-		}
-	}
-	else if (0 < x && x < 0.5)
-	{
-		while(x < 0.5)
-		{
-			int_exponent--;
-			x *= 2;
-		}
-	}
-
-	(*nptr) = int_exponent;
-
-	if(is_negative)
-		x = (-x);
-
-	return(x);
-}
-
-#endif /* IEEE_FLOATING_POINT_SUPPORT */
-
-/****************************************************************************/
-
-#if defined(M68881_FLOATING_POINT_SUPPORT)
-
-INLINE STATIC const double
-__frexp(double x,int * nptr)
-{
-	double float_exponent;
-	int int_exponent;
-	double mantissa;
-
-	__asm ("fgetexp%.x %1,%0"
-	       : "=f" (float_exponent) /* integer-valued float */
-	       : "f" (x));
-
-	int_exponent = (int)float_exponent;
-
-	__asm ("fgetman%.x %1,%0"
-	       : "=f" (mantissa) /* 1.0 <= mantissa < 2.0 */
-	       : "f" (x));
-
-	if (mantissa != 0)
-	{
-		__asm ("fscale%.b %#-1,%0"
-		       : "=f" (mantissa) /* mantissa /= 2.0 */
-		       : "0" (mantissa));
-
-		int_exponent += 1;
-	}
-
-	(*nptr) = int_exponent;
-
-	return(mantissa);
-}
-
-#endif /* M68881_FLOATING_POINT_SUPPORT */
-
-/****************************************************************************/
-
-#if defined(PPC_FLOATING_POINT_SUPPORT)
-
-static const double
-two54 =  1.80143985094819840000e+16; /* 0x43500000, 0x00000000 */
-
-INLINE STATIC double
-__frexp(double x,int * eptr)
-{
-	int hx, ix, lx;
-
-	EXTRACT_WORDS(hx,lx,x);
-
-	ix = 0x7fffffff&hx;
-	*eptr = 0;
-
-	if(ix>=0x7ff00000||((ix|lx)==0))
-		return x;	                          /* 0,inf,nan */
-	if (ix<0x00100000)  		              /* subnormal */
-	{
-	    x *= two54;
-	    GET_HIGH_WORD(hx,x);
-	    ix = hx&0x7fffffff;
-	    *eptr = -54;
-	}
-
-	*eptr += (ix>>20)-1022;
-
-	hx = (hx&0x800fffff)|0x3fe00000;
-	SET_HIGH_WORD(x,hx);
-
-	return x;
-}
-
-#endif /* PPC_FLOATING_POINT_SUPPORT */
-
-/****************************************************************************/
-
 double
 frexp(double x,int *nptr)
 {
-	double result;
+	ULONG high,low,magnitude;
+	int exponent;
 
 	assert( nptr != NULL );
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
+	if(nptr == NULL)
 	{
-		if(nptr == NULL)
-		{
-			__set_errno(EFAULT);
-
-			result = __get_huge_val();
-			goto out;
-		}
+		__set_errno(EFAULT);
+		return(__get_huge_val());
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
-	if(x != 0.0)
+	EXTRACT_WORDS(high,low,x);
+	magnitude = high & 0x7fffffffU;
+	exponent = (int)(magnitude >> 20);
+	*nptr = 0;
+	if(exponent == 0x7ff || (magnitude | low) == 0)
+		return(x);
+
+	if(exponent == 0)
 	{
-		result = __frexp(x,nptr);
+		exponent = 1;
+		while((magnitude & 0x00100000U) == 0)
+		{
+			magnitude = (magnitude << 1) | (low >> 31);
+			low <<= 1;
+			exponent--;
+		}
 	}
-	else
-	{
-		result = 0.0;
 
-		(*nptr) = 0;
-	}
-
- out:
-
-	return(result);
+	*nptr = exponent - 1022;
+	INSERT_WORDS(x,(high & 0x80000000U) | 0x3fe00000U | (magnitude & 0x000fffffU),low);
+	return(x);
 }
 
 /****************************************************************************/
