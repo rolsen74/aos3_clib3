@@ -78,12 +78,10 @@ MEMF_CLEAR = 65536
 	movel	#___bss_size,d1
 	beqs	no_bss
 
-#if defined(SMALL_DATA)
-	lea		a4@(__edata:W),a1
-#endif /* SMALL_DATA */
-
 #if defined(SMALL_DATA32)
 	lea		a4@(__edata:L),a1
+#else
+	lea		a4@(__edata:W),a1
 #endif /* SMALL_DATA32 */
 
 clear_bss:
@@ -134,12 +132,10 @@ no_reloc:
 
 	lea		a4@(0x7ffe:W),a4
 
-#if defined(SMALL_DATA)
-	lea		a4@(___is_resident:W),a2
-#endif /* SMALL_DATA */
-
 #if defined(SMALL_DATA32)
 	lea		a4@(___is_resident:L),a2
+#else
+	lea		a4@(___is_resident:W),a2
 #endif /* SMALL_DATA32 */
 
 	movew	#1,a2@
