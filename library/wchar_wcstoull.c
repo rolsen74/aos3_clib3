@@ -35,11 +35,28 @@
 #include "wchar_headers.h"
 #endif /* _WCHAR_HEADERS_H */
 
+#include "wchar_convert.h"
+
 /****************************************************************************/
+
+#if defined(USE_64_BIT_INTS)
 
 unsigned long long
 wcstoull(const wchar_t *str, wchar_t **ptr, int base)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	wchar_uint_t value;
+	int negative;
+	int overflow;
+
+	value = __wchar_parse_integer(str,ptr,base,ULLONG_MAX,ULLONG_MAX,&negative,&overflow);
+
+	if(overflow)
+	{
+		__set_errno(ERANGE);
+		return(ULLONG_MAX);
+	}
+
+	return(negative ? -(unsigned long long)value : (unsigned long long)value);
 }
+
+#endif /* USE_64_BIT_INTS */
