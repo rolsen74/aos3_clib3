@@ -55,6 +55,7 @@ mkdir(const char * path_name, mode_t mode)
 	#endif /* UNIX_PATH_SEMANTICS */
 	ULONG protection;
 	int result = ERROR;
+	LONG status;
 	BPTR dir_lock;
 
 	ENTER();
@@ -113,6 +114,7 @@ mkdir(const char * path_name, mode_t mode)
 	UnLock(dir_lock);
 	PROFILE_ON();
 
+	mode &= ~__current_umask;
 	protection = 0;
 
 	if(FLAG_IS_SET(mode,S_IRUSR))
@@ -155,8 +157,14 @@ mkdir(const char * path_name, mode_t mode)
 	SHOWVALUE(protection);
 
 	PROFILE_OFF();
-	SetProtection((STRPTR)path_name,(LONG)(protection ^ (FIBF_READ|FIBF_WRITE|FIBF_EXECUTE|FIBF_DELETE)));
+	status = SetProtection((STRPTR)path_name,(LONG)(protection ^ (FIBF_READ|FIBF_WRITE|FIBF_EXECUTE|FIBF_DELETE)));
 	PROFILE_ON();
+
+	if(status == DOSFALSE)
+	{
+		__set_errno(__translate_io_error_to_errno(IoErr()));
+		goto out;
+	}
 
 	result = OK;
 
