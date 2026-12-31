@@ -80,10 +80,10 @@ extern "C" {
 
 /****************************************************************************/
 
-#define R_OK 0
-#define W_OK 1
-#define X_OK 2
-#define F_OK 4
+#define R_OK 4
+#define W_OK 2
+#define X_OK 1
+#define F_OK 0
 
 /****************************************************************************/
 
@@ -125,7 +125,6 @@ extern int fsync(int file_descriptor);
 extern int fdatasync(int file_descriptor);
 extern char *ttyname(int);
 extern int ttyname_r(int file_descriptor,char *name,size_t buflen);
-extern int ttyname_t(int,char *,size_t);
 extern int execl(const char *path,const char *arg0,...);
 extern int execle(const char *path,const char *arg0,...);
 extern int execlp(const char *path,const char *arg0,...);
@@ -154,7 +153,7 @@ extern char * __getcwd(char * buffer,size_t buffer_size,const char *file,int lin
 #ifndef __NO_NET_API
 
 extern long gethostid(void);
-extern int gethostname(const char *name, size_t namelen);
+extern int gethostname(char *name, size_t namelen);
 extern char *crypt(const char *key, const char *salt);
 extern gid_t getegid(void);
 extern uid_t geteuid(void);

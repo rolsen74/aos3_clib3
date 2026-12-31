@@ -48,7 +48,7 @@
 /****************************************************************************/
 
 int
-gethostname(const char *hostname,size_t size)
+gethostname(char *hostname,size_t size)
 {
 	int result = ERROR;
 
@@ -76,7 +76,9 @@ gethostname(const char *hostname,size_t size)
 	result = __gethostname((STRPTR)hostname,size);
 	PROFILE_ON();
 
+#if defined(CHECK_FOR_NULL_POINTERS)
  out:
+#endif /* CHECK_FOR_NULL_POINTERS */
 
 	if(__check_abort_enabled)
 		__check_abort();

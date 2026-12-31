@@ -88,7 +88,7 @@ access(const char * path_name, int mode)
 
 	#if defined(UNIX_PATH_SEMANTICS)
 	{
-		STRPTR actual_path_name = NULL;
+		STRPTR actual_path_name = (STRPTR)path_name;
 
 		if(__unix_path_semantics)
 		{
@@ -103,8 +103,7 @@ access(const char * path_name, int mode)
 			if(__translate_unix_to_amiga_path_name(&path_name,&path_name_nti) != 0)
 				goto out;
 
-			if(NOT path_name_nti.is_root)
-				actual_path_name = (STRPTR)path_name;
+			actual_path_name = path_name_nti.is_root ? NULL : (STRPTR)path_name;
 		}
 
 		if(actual_path_name != NULL)
@@ -201,8 +200,7 @@ access(const char * path_name, int mode)
 
 		if(FLAG_IS_SET(mode,W_OK))
 		{
-			if(FLAG_IS_CLEAR(fib->fib_Protection,FIBF_WRITE) ||
-			   FLAG_IS_CLEAR(fib->fib_Protection,FIBF_DELETE))
+			if(FLAG_IS_CLEAR(fib->fib_Protection,FIBF_WRITE))
 			{
 				SHOWMSG("not writable");
 
