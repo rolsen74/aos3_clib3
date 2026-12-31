@@ -1,8 +1,8 @@
-# aos3_clib3 for AmigaOS 3
+# clib3 for AmigaOS 3
 
 [![License](https://img.shields.io/badge/License-BSD%203--Clause-blue.svg)](https://opensource.org/licenses/BSD-3-Clause)
 
-This fork of clib2 builds the C runtime for AmigaOS 3 on 68k.
+clib3 is a fork of clib2 that builds the C runtime for AmigaOS 3 on 68k. The repository is named `aos3_clib3`.
 
 ## What is this?
 
@@ -90,7 +90,7 @@ The current locale is derived from the current Amiga operating system locale set
 
 ##### Floating-point
 
-The 68k version of *clib2* supports single and double precision floating point numbers, according to the *IEEE 754* standard. The software floating point number support is built upon the Amiga operating system libraries `mathieeesingbas.library`, `mathieeedoubbas.library` and `mathieeedoubtrans.library`. The hardware floating point number support uses the M68881/M68882/M68040/M68060 floating point unit instead.
+The 68k version of *clib3* supports single and double precision floating point numbers, according to the *IEEE 754* standard. The software floating point number support is built upon the Amiga operating system libraries `mathieeesingbas.library`, `mathieeedoubbas.library` and `mathieeedoubtrans.library`. The hardware floating point number support uses the M68881/M68882/M68040/M68060 floating point unit instead.
 
 The 68k runtime may call software floating point support routines in order to perform double and single precision operations that go beyond simple addition and multiplication, such as `sqrt()`. These functions come from Sun Microsystems <a href="http://www.netlib.org/fdlibm/">fdlibm 5.3</a> library.
 
