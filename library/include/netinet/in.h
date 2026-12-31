@@ -236,10 +236,10 @@ struct ip_mreq
 /*
  * Macros for network/external number representation conversion.
  */
-#define	ntohl(x) (x)
-#define	ntohs(x) (x)
-#define	htonl(x) (x)
-#define	htons(x) (x)
+#define	ntohl(x) ((in_addr_t)(x))
+#define	ntohs(x) ((in_port_t)(x))
+#define	htonl(x) ((in_addr_t)(x))
+#define	htons(x) ((in_port_t)(x))
 
 #define	NTOHL(x) (x)
 #define	NTOHS(x) (x)
