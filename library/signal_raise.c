@@ -68,8 +68,6 @@ raise(int sig)
 
 	SHOWVALUE(sig);
 
-	assert( SIGABRT <= sig && sig <= SIGTERM );
-
 	/* This has to be a well-known and supported signal. */
 	if(sig < SIGABRT || sig > SIGTERM)
 	{
