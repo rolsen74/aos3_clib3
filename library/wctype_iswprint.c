@@ -32,7 +32,7 @@
  */
 
 #ifndef _WCTYPE_HEADERS_H
-#include <wctype.h>
+#include "wctype_headers.h"
 #endif /* _WCTYPE_HEADERS_H */
 
 /****************************************************************************/
@@ -40,6 +40,5 @@
 int
 iswprint(wint_t c)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	return(__WCTYPE_IS_BYTE(c) && (isprint)((int)c));
 }
