@@ -32,15 +32,13 @@
  */
 
 #ifndef _WCTYPE_HEADERS_H
-#include <wctype.h>
+#include "wctype_headers.h"
 #endif /* _WCTYPE_HEADERS_H */
-
-#include <ctype.h>
 
 /****************************************************************************/
 
 int
 iswpunct(wint_t c)
 {
-	return ispunct(c);
+	return(__WCTYPE_IS_BYTE(c) && (ispunct)((int)c));
 }
