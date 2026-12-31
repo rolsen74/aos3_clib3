@@ -32,15 +32,13 @@
  */
 
 #ifndef _WCTYPE_HEADERS_H
-#include <wctype.h>
+#include "wctype_headers.h"
 #endif /* _WCTYPE_HEADERS_H */
-
-#include <ctype.h>
 
 /****************************************************************************/
 
 int
 iswalpha(wint_t c)
 {
-	return isalpha(c);
+	return(__WCTYPE_IS_BYTE(c) && (isalpha)((int)c));
 }
