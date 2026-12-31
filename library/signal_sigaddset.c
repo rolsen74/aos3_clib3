@@ -66,6 +66,12 @@ sigaddset(sigset_t * set,int sig)
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
+	if(sig < SIGABRT || sig > SIGTERM)
+	{
+		__set_errno(EINVAL);
+		goto out;
+	}
+
 	(*set) |= sigmask(sig);
 
 	result = OK;
