@@ -44,6 +44,9 @@
 
 #include <inttypes.h>
 
+extern uintmax_t __strto_uintmax(const char *str,char **endptr,int base,
+	BOOL *negative,uintmax_t limit,BOOL *overflow);
+
 /****************************************************************************/
 
 #endif /* _INTTYPES_HEADERS_H */

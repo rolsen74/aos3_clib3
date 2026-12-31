@@ -43,159 +43,106 @@
 
 /****************************************************************************/
 
+static int
+digit_value(unsigned char c)
+{
+	if(c >= '0' && c <= '9')
+		return c - '0';
+	if(c >= 'A' && c <= 'Z')
+		return c - 'A' + 10;
+	if(c >= 'a' && c <= 'z')
+		return c - 'a' + 10;
+
+	return 36;
+}
+
+/*
+ * Parse the magnitude and record the sign. Use the supplied magnitude limit,
+ * adding one for a negative signed result so INTMAX_MIN is representable.
+ */
+uintmax_t
+__strto_uintmax(const char *str, char **endptr, int base, BOOL *negative,
+	uintmax_t limit, BOOL *overflow)
+{
+	const char *first_digit;
+	uintmax_t value = 0;
+	uintmax_t cutoff;
+	unsigned int cutlim;
+	unsigned int digit;
+
+	*negative = FALSE;
+	*overflow = FALSE;
+	if(endptr != NULL)
+		*endptr = (char *)str;
+
+#if defined(CHECK_FOR_NULL_POINTERS)
+	if(str == NULL)
+	{
+		__set_errno(EFAULT);
+		return 0;
+	}
+#endif
+	assert(str != NULL);
+
+	if(base != 0 && (base < 2 || base > 36))
+	{
+		__set_errno(EINVAL);
+		return 0;
+	}
+
+	while((isspace)((unsigned char)*str))
+		str++;
+
+	if(*str == '-' || *str == '+')
+	{
+		*negative = (*str == '-');
+		str++;
+	}
+	if(limit == (uintmax_t)INTMAX_MAX && *negative)
+		limit++;
+
+	if((base == 0 || base == 16) && str[0] == '0' &&
+	   (str[1] == 'x' || str[1] == 'X') && digit_value(str[2]) < 16)
+	{
+		str += 2;
+		base = 16;
+	}
+	if(base == 0)
+		base = (*str == '0') ? 8 : 10;
+
+	first_digit = str;
+	cutoff = limit / (unsigned int)base;
+	cutlim = limit % (unsigned int)base;
+	while((digit = digit_value(*str)) < (unsigned int)base)
+	{
+		if(value > cutoff || (value == cutoff && digit > cutlim))
+			*overflow = TRUE;
+		if(!*overflow)
+			value = value * (unsigned int)base + digit;
+
+		str++;
+	}
+
+	if(str != first_digit && endptr != NULL)
+		*endptr = (char *)str;
+
+	if(*overflow)
+	{
+		__set_errno(ERANGE);
+		return limit;
+	}
+
+	return value;
+}
+
 uintmax_t
 strtoumax(const char *str, char **ptr, int base)
 {
-	const char * stop = str;
-	size_t num_digits_converted = 0;
-	BOOL is_negative;
-	uintmax_t result = 0;
-	uintmax_t new_sum;
-	uintmax_t sum;
-	char c;
+	BOOL negative, overflow;
+	uintmax_t value = __strto_uintmax(str,ptr,base,&negative,UINTMAX_MAX,&overflow);
 
-	ENTER();
+	if(negative && !overflow)
+		return -value;
 
-	SHOWSTRING(str);
-	SHOWPOINTER(ptr);
-	SHOWVALUE(base);
-
-	assert(str != NULL && base >= 0);
-
-	#if defined(CHECK_FOR_NULL_POINTERS)
-	{
-		if(str == NULL)
-		{
-			SHOWMSG("invalid str parameter");
-
-			__set_errno(EFAULT);
-			goto out;
-		}
-	}
-	#endif /* CHECK_FOR_NULL_POINTERS */
-
-	if(base < 0)
-	{
-		SHOWMSG("invalid base parameter");
-
-		__set_errno(ERANGE);
-		goto out;
-	}
-
-	/* Skip all leading blanks. */
-	while((c = (*str)) != '\0')
-	{
-		if(NOT isspace(c))
-			break;
-
-		str++;
-	}
-
-	/* The first character may be a sign. */
-	if(c == '-')
-	{
-		/* It's a negative number. */
-		is_negative = TRUE;
-
-		str++;
-	}
-	else
-	{
-		/* It's not going to be negative. */
-		is_negative = FALSE;
-
-		/* But there may be a sign we will choose to
-		   ignore. */
-		if(c == '+')
-			str++;
-	}
-
-	c = (*str);
-
-	/* There may be a leading '0x' to indicate that what
-	   follows is a hexadecimal number. */
-	if(base == 0 || base == 16)
-	{
-		if((c == '0') && (str[1] == 'x' || str[1] == 'X'))
-		{
-			base = 16;
-
-			str += 2;
-
-			c = (*str);
-		}
-	}
-
-	/* If we still don't know what base to use and the
-	   next letter to follow is a zero then this is
-	   probably a number in octal notation. */
-	if(base == 0)
-	{
-		if(c == '0')
-			base = 8;
-		else
-			base = 10;
-	}
-
-	sum = 0;
-
-	if(1 <= base && base <= 36)
-	{
-		while(c != '\0')
-		{
-			if('0' <= c && c <= '9')
-				c -= '0';
-			else if ('a' <= c)
-				c -= 'a' - 10;
-			else if ('A' <= c)
-				c -= 'A' - 10;
-			else
-				break;
-
-			/* Ignore invalid numbers. */
-			if(c >= base)
-				break;
-
-			new_sum = base * sum + c;
-			if(new_sum < sum) /* overflow? */
-			{
-				__set_errno(ERANGE);
-
-				result = UINTMAX_MAX;
-
-				goto out;
-			}
-
-			sum = new_sum;
-
-			str++;
-
-			c = (*str);
-
-			/* Remember where the conversion stopped and
-			   that we converted something. */
-			stop = str;
-
-			num_digits_converted++;
-		}
-	}
-
-	/* Did we convert anything? */
-	if(num_digits_converted == 0)
-		goto out;
-
-	if(is_negative)
-		result = (-sum);
-	else
-		result = sum;
-
- out:
-
-	/* If desired, remember where we stopped reading the
-	   number from the buffer. */
-	if(ptr != NULL)
-		(*ptr) = (char *)stop;
-
-	RETURN(result);
-	return(result);
+	return value;
 }
