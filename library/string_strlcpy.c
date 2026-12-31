@@ -87,11 +87,9 @@ strlcpy(char *dst, const char *src, size_t siz)
 	register size_t n = siz;
 	size_t result;
 
-	assert( siz == 0 || (dst != NULL && src != NULL) );
-
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
-		if(siz != 0 && (dst == NULL || src == NULL))
+		if(src == NULL || (siz != 0 && dst == NULL))
 		{
 			__set_errno(EFAULT);
 
@@ -100,6 +98,8 @@ strlcpy(char *dst, const char *src, size_t siz)
 		}
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
+
+	assert( src != NULL && (siz == 0 || dst != NULL) );
 
 	/* Copy as many bytes as will fit */
 	if(n != 0 && --n != 0)
