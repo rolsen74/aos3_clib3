@@ -53,12 +53,13 @@
 
 /****************************************************************************/
 
-static const float one = 1.0, Zero[] = {0.0, -0.0,};
+static const float Zero[] = {0.0, -0.0,};
 
 float
 fmodf(float x, float y)
 {
-	LONG n,hx,hy,hz,ix,iy,sx,i;
+	LONG n,hx,hy,hz,ix,iy,sx;
+	ULONG i;
 
 	GET_FLOAT_WORD(hx,x);
 	GET_FLOAT_WORD(hy,y);
@@ -66,22 +67,28 @@ fmodf(float x, float y)
 	hx ^=sx;		/* |x| */
 	hy &= 0x7fffffff;	/* |y| */
 
-    /* purge off exception values */
-	if(hy==0||(hx>=0x7f800000)||		/* y=0,or x not finite */
-	   (hy>0x7f800000))			/* or y is NaN */
-	    return (x*y)/(x*y);
+	if(hx > 0x7f800000)
+		return x;
+	if(hy > 0x7f800000)
+		return y;
+	if(hy == 0 || hx == 0x7f800000)
+	{
+		__set_errno(EDOM);
+		return nanf(NULL);
+	}
+
 	if(hx<hy) return x;			/* |x|<|y| return x */
 	if(hx==hy)
 	    return Zero[(ULONG)sx>>31];	/* |x|=|y| return x*0*/
 
     /* determine ix = ilogb(x) */
 	if(hx<0x00800000) {	/* subnormal x */
-	    for (ix = -126,i=(hx<<8); i>0; i<<=1) ix -=1;
+	    for (ix = -126,i=((ULONG)hx<<8); (i & 0x80000000U) == 0; i<<=1) ix -=1;
 	} else ix = (hx>>23)-127;
 
     /* determine iy = ilogb(y) */
 	if(hy<0x00800000) {	/* subnormal y */
-	    for (iy = -126,i=(hy<<8); i>=0; i<<=1) iy -=1;
+	    for (iy = -126,i=((ULONG)hy<<8); (i & 0x80000000U) == 0; i<<=1) iy -=1;
 	} else iy = (hy>>23)-127;
 
     /* set up {hx,lx}, {hy,ly} and align y to x */
@@ -126,7 +133,6 @@ fmodf(float x, float y)
 	    n = -126 - iy;
 	    hx >>= n;
 	    SET_FLOAT_WORD(x,hx|sx);
-	    x *= one;		/* create necessary signal */
 	}
 	return x;		/* exact output */
 }
