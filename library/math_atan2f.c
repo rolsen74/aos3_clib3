@@ -73,7 +73,7 @@ atan2f(float y, float x)
 	iy = hy&0x7fffffff;
 	if((ix>0x7f800000)||
 	   (iy>0x7f800000))	/* x or y is NaN */
-	   return x+y;
+	   return (ix > 0x7f800000) ? x : y;
 	if(hx==0x3f800000) return atanf(y);   /* x=1.0 */
 	m = ((hy>>31)&1)|((hx>>30)&2);	/* 2*sign(x)+sign(y) */
 
@@ -82,8 +82,8 @@ atan2f(float y, float x)
 	    switch(m) {
 		case 0: 
 		case 1: return y; 	/* atan(+-0,+anything)=+-0 */
-		case 2: return  pi+tiny;/* atan(+0,-anything) = pi */
-		case 3: return -pi-tiny;/* atan(-0,-anything) =-pi */
+		case 2: return  (pi+pi_lo)+tiny;/* atan(+0,-anything) = pi */
+		case 3: return -(pi+pi_lo)-tiny;/* atan(-0,-anything) =-pi */
 	    }
 	}
     /* when x = 0 */
@@ -109,8 +109,8 @@ atan2f(float y, float x)
 			return copysignf(zero, -1);
 		      }
 
-		    case 2: return  pi+tiny  ;	/* atan(+...,-INF) */
-		    case 3: return -pi-tiny  ;	/* atan(-...,-INF) */
+		    case 2: return  (pi+pi_lo)+tiny  ;	/* atan(+...,-INF) */
+		    case 3: return -(pi+pi_lo)-tiny  ;	/* atan(-...,-INF) */
 		}
 	    }
 	}
