@@ -115,6 +115,8 @@ __assertion_failure(
 
 				CloseLibrary(IntuitionBase);
 			}
+
+			abort();
 		}
 		else
 		{
