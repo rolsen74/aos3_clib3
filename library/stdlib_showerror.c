@@ -172,6 +172,7 @@ __show_error(const char * message)
 	{
 		UBYTE program_name[256];
 		struct EasyStruct es;
+		const char * text_args[] = { message };
 		STRPTR title_string;
 
 		/* The following does not make great sense on OS4. */
@@ -211,10 +212,10 @@ __show_error(const char * message)
 
 		es.es_StructSize	= sizeof(es);
 		es.es_Title			= title_string;
-		es.es_TextFormat	= (STRPTR)message;
+		es.es_TextFormat	= (STRPTR)"%s";
 		es.es_GadgetFormat	= (STRPTR)"Sorry";
 
-		EasyRequestArgs(NULL,&es,NULL,NULL);
+		EasyRequestArgs(NULL,&es,NULL,text_args);
 	}
 	else
 	{
