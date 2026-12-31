@@ -35,6 +35,8 @@
 #include "wchar_headers.h"
 #endif /* _WCHAR_HEADERS_H */
 
+#include "wchar_convert.h"
+
 /****************************************************************************/
 
 #if defined(FLOATING_POINT_SUPPORT)
@@ -42,8 +44,28 @@
 double
 wcstod(const wchar_t *str, wchar_t **ptr)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	char buffer[128];
+	char *number;
+	char *end;
+	double result;
+
+	if(ptr != NULL)
+		*ptr = (wchar_t *)str;
+
+	/* A wide character outside the native byte range ends the subject. */
+	number = __wchar_narrow(str,buffer,sizeof(buffer),0);
+	if(number == NULL)
+		return(0.0);
+
+	result = strtod(number,&end);
+
+	if(ptr != NULL)
+		*ptr = (wchar_t *)str + (end - number);
+
+	if(number != buffer)
+		free(number);
+
+	return(result);
 }
 
 #endif /* FLOATING_POINT_SUPPORT */
