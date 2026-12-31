@@ -57,7 +57,8 @@ typedef LONG (* CFUNC)(APTR arg);
 
 /****************************************************************************/
 
-STATIC LONG INTERRUPT ASM
+/* Exec calls this server as a subroutine. */
+STATIC LONG ASM
 call_routine(REG(a1,struct Isrvstr *i))
 {
 	CFUNC p = (CFUNC)i->ccode;
