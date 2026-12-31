@@ -32,7 +32,7 @@
  */
 
 #ifndef _WCTYPE_HEADERS_H
-#include <wctype.h>
+#include "wctype_headers.h"
 #endif /* _WCTYPE_HEADERS_H */
 
 /****************************************************************************/
@@ -40,6 +40,44 @@
 int
 iswctype(wint_t c, wctype_t desc)
 {
-	/* ZZZ unimplemented */
+	switch(desc)
+	{
+		case __WCTYPE_ALNUM:
+			return(iswalnum(c));
+
+		case __WCTYPE_ALPHA:
+			return(iswalpha(c));
+
+		case __WCTYPE_BLANK:
+			return(iswblank(c));
+
+		case __WCTYPE_CNTRL:
+			return(iswcntrl(c));
+
+		case __WCTYPE_DIGIT:
+			return(iswdigit(c));
+
+		case __WCTYPE_GRAPH:
+			return(iswgraph(c));
+
+		case __WCTYPE_LOWER:
+			return(iswlower(c));
+
+		case __WCTYPE_PRINT:
+			return(iswprint(c));
+
+		case __WCTYPE_PUNCT:
+			return(iswpunct(c));
+
+		case __WCTYPE_SPACE:
+			return(iswspace(c));
+
+		case __WCTYPE_UPPER:
+			return(iswupper(c));
+
+		case __WCTYPE_XDIGIT:
+			return(iswxdigit(c));
+	}
+
 	return(0);
 }
