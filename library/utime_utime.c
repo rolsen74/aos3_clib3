@@ -57,8 +57,6 @@ utime(const char * path_name,const struct utimbuf * times)
 	int result = ERROR;
 	LONG status;
 
-	assert( path_name != NULL );
-
 	if(__check_abort_enabled)
 		__check_abort();
 
@@ -71,6 +69,8 @@ utime(const char * path_name,const struct utimbuf * times)
 		}
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
+
+	assert( path_name != NULL );
 
 	/* If a modification time is provided, convert it into the local
 	   DateStamp format, as used by the SetFileDate() function. */
