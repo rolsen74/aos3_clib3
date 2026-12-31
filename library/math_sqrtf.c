@@ -66,15 +66,13 @@ sqrtf(float x)
 	GET_FLOAT_WORD(ix,x);
 
     /* take care of Inf and NaN */
-	if((ix&0x7f800000)==0x7f800000) {			
-	    return x*x+x;		/* sqrt(NaN)=NaN, sqrt(+inf)=+inf
-					   sqrt(-inf)=sNaN */
-	} 
-    /* take care of zero */
-	if(ix<=0) {
-	    if((ix&(~sign))==0) return x;/* sqrt(+-0) = +-0 */
-	    else if(ix<0)
-		return (x-x)/(x-x);		/* sqrt(-ve) = sNaN */
+	if((ULONG)(ix&~sign)>0x7f800000U || ix==0x7f800000)
+	    return x;				/* sqrt(NaN or +inf) */
+
+	if((ix&~sign)==0) return x;		/* sqrt(+-0) = +-0 */
+	if(ix<0) {
+	    __set_errno(EDOM);
+	    return nanf(NULL);
 	}
     /* normalize x */
 	m = (ix>>23);
@@ -116,7 +114,7 @@ sqrtf(float x)
 	    }
 	}
 	ix = (q>>1)+0x3f000000;
-	ix += (m <<23);
+	ix = (ULONG)ix + ((ULONG)m<<23);
 	SET_FLOAT_WORD(z,ix);
 	return z;
 }
