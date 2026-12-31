@@ -53,33 +53,15 @@
 long int
 lroundf(float x)
 {
-  LONG exponent_less_127;
-  ULONG w;
-  long int result;
-  LONG sign;
+	float rounded = roundf(x);
 
-  GET_FLOAT_WORD (w, x);
-  exponent_less_127 = ((w & 0x7f800000) >> 23) - 127;
-  sign = (w & 0x80000000) != 0 ? -1 : 1;
-  w &= 0x7fffff;
-  w |= 0x800000;
-
-  if (exponent_less_127 < (LONG)(8 * sizeof (long int)) - 1)
-    {
-      if (exponent_less_127 < 0)
-        return exponent_less_127 < -1 ? 0 : sign;
-      else if (exponent_less_127 >= 23)
-        result = (long int) w << (exponent_less_127 - 23);
-      else
-        {
-          w += 0x400000 >> exponent_less_127;
-          result = w >> (23 - exponent_less_127);
-        }
-    }
-  else
-      return (long int) x;
-
-  return sign * result;
+	/* The exclusive upper bound is exact even when LONG_MAX rounds up. */
+	if(!isfinite(rounded) || rounded < (float)LONG_MIN || rounded >= -(float)LONG_MIN)
+	{
+		__set_errno(EDOM);
+		return LONG_MIN;
+	}
+	return (long int)rounded;
 }
 
 /****************************************************************************/
