@@ -211,6 +211,43 @@ do {							\
   (d) = sf_u.value;				\
 } while (0)
 
+#if defined(IEEE_FLOATING_POINT_SUPPORT) && defined(__GNUC__)
+
+/* Both IEEE encodings place sign and exponent ahead of the significand.
+   The compiler's comparison entry point supplies its unordered result. */
+static __inline__ int
+__compare_ieee_words(ULONG x_high,ULONG x_low,ULONG y_high,ULONG y_low,
+	ULONG infinity,int unordered)
+{
+	ULONG x_magnitude = x_high & 0x7fffffffU;
+	ULONG y_magnitude = y_high & 0x7fffffffU;
+	int order;
+
+	if(x_magnitude > infinity || (x_magnitude == infinity && x_low != 0) ||
+	   y_magnitude > infinity || (y_magnitude == infinity && y_low != 0))
+		return(unordered);
+
+	if((x_magnitude | y_magnitude | x_low | y_low) == 0)
+		return(0);
+
+	if(((x_high ^ y_high) & 0x80000000U) != 0)
+		return((x_high & 0x80000000U) != 0 ? -1 : 1);
+
+	if(x_magnitude != y_magnitude)
+		order = x_magnitude < y_magnitude ? -1 : 1;
+	else if(x_low != y_low)
+		order = x_low < y_low ? -1 : 1;
+	else
+		order = 0;
+
+	return((x_high & 0x80000000U) != 0 ? -order : order);
+}
+
+#endif /* IEEE_FLOATING_POINT_SUPPORT && __GNUC__ */
+
+extern double __inf(void);
+extern float __inff(void);
+
 extern double __kernel_cos(double x, double y);
 extern double __kernel_sin(double x, double y, int iy);
 extern int __rem_pio2(double x, double *y);
