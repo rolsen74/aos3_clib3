@@ -54,7 +54,6 @@ realpath(const char * path_name, char * buffer)
 	struct name_translation_info path_name_nti;
 	struct name_translation_info buffer_nti;
 	#endif /* UNIX_PATH_SEMANTICS */
-	struct DevProc * dvp = NULL;
 	BPTR lock = ZERO;
 	char *result = NULL;
 
@@ -94,6 +93,13 @@ realpath(const char * path_name, char * buffer)
 
 			if(__translate_unix_to_amiga_path_name(&path_name,&path_name_nti) != 0)
 				goto out;
+
+			if(path_name_nti.is_root)
+			{
+				strcpy(buffer,"/");
+				result = buffer;
+				goto out;
+			}
 		}
 	}
 	#endif /* UNIX_PATH_SEMANTICS */
@@ -152,7 +158,6 @@ realpath(const char * path_name, char * buffer)
 
 	PROFILE_OFF();
 
-	FreeDeviceProc(dvp);
 	UnLock(lock);
 
 	PROFILE_ON();
