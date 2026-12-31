@@ -80,7 +80,7 @@ __vasprintf(const char *file,int line,char **ret,const char *format,va_list arg)
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
 	{
-		if(ret == NULL || format == NULL || format == arg)
+		if(ret == NULL || format == NULL)
 		{
 			SHOWMSG("invalid parameters");
 
