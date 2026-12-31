@@ -61,7 +61,6 @@ getsockopt(int sockfd,int level,int optname,void *optval,socklen_t *optlen)
 	SHOWPOINTER(optval);
 	SHOWPOINTER(optlen);
 
-	assert( optval != NULL && optlen != NULL );
 	assert(__SocketBase != NULL);
 
 	#if defined(CHECK_FOR_NULL_POINTERS)
@@ -76,10 +75,7 @@ getsockopt(int sockfd,int level,int optname,void *optval,socklen_t *optlen)
 	}
 	#endif /* CHECK_FOR_NULL_POINTERS */
 
-	assert( sockfd >= 0 && sockfd < __num_fd );
-	assert( __fd[sockfd] != NULL );
-	assert( FLAG_IS_SET(__fd[sockfd]->fd_Flags,FDF_IN_USE) );
-	assert( FLAG_IS_SET(__fd[sockfd]->fd_Flags,FDF_IS_SOCKET) );
+	assert( optval != NULL && optlen != NULL );
 
 	fd = __get_file_descriptor_socket(sockfd);
 	if(fd == NULL)
