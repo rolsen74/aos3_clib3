@@ -40,6 +40,10 @@
 size_t
 wcsspn(const wchar_t *s, const wchar_t *set)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	const wchar_t *start = s;
+
+	while(*s != L'\0' && wcschr(set,*s) != NULL)
+		s++;
+
+	return(s - start);
 }
