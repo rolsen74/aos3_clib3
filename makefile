@@ -459,6 +459,7 @@ C_LIB = \
 	string_strncmp.o \
 	string_strncpy.o \
 	string_strnlen.o \
+	string_strndup.o \
 	string_strpbrk.o \
 	string_strrchr.o \
 	string_strspn.o \
