@@ -1,8 +1,15 @@
 #include <dos/dosextens.h>
 #include <exec/execbase.h>
+#include <intuition/intuition.h>
+#include <proto/dos.h>
 #include <proto/exec.h>
+#include <proto/intuition.h>
 
 #include "interface.h"
+
+#define STRINGIFY_VERSION_(version) #version
+#define STRINGIFY_VERSION(version) STRINGIFY_VERSION_(version)
+#define REQUIRED_VERSION "version " STRINGIFY_VERSION(CLIB3_LIBRARY_VERSION) " or newer"
 
 struct Library *Clib3Base;
 extern const ULONG clib3_client_abi;
@@ -22,12 +29,42 @@ void __attribute__((weak)) clib3_configure(void)
 {
 }
 
+static void show_startup_error(struct ExecBase *SysBase, const struct Process *process, const char *message, LONG length)
+{
+    if (process->pr_CLI) {
+        struct DosLibrary *DOSBase = (struct DosLibrary *)OpenLibrary((CONST_STRPTR)"dos.library", 0);
+        if (DOSBase) {
+            BPTR output = process->pr_CES;
+            if (!output)
+                output = Output();
+            if (output) {
+                Write(output, (APTR)message, length);
+                Write(output, (APTR)"\n", 1);
+            }
+            CloseLibrary((struct Library *)DOSBase);
+        }
+    } else {
+        struct Library *IntuitionBase = OpenLibrary((CONST_STRPTR)"intuition.library", 37);
+        if (IntuitionBase) {
+            struct EasyStruct requester = {
+                sizeof(requester), 0, (STRPTR)"Startup error", (STRPTR)message, (STRPTR)"OK"
+            };
+            EasyRequestArgs(NULL, &requester, NULL, NULL);
+            CloseLibrary(IntuitionBase);
+        }
+    }
+}
+
 int _start(void)
 {
+    static const char missing[] = "Cannot open clib3.library (" REQUIRED_VERSION " required).\n"
+                                  "Copy clib3.library from the SDK to LIBS:";
+    static const char incompatible[] = "Cannot start with the installed clib3.library.\n"
+                                       "Use the library from the same SDK build (" REQUIRED_VERSION ").";
     struct ExecBase *SysBase = *(struct ExecBase **)4;
     struct Process *process = (struct Process *)FindTask(NULL);
     struct Clib3Application application = { main, clib3_configure, __CTOR_LIST__, __DTOR_LIST__, NULL };
-    BOOL started;
+    BOOL started = FALSE;
     int result = 20;
 
     if (!process->pr_CLI) {
@@ -42,6 +79,10 @@ int _start(void)
             result = run_application(&application, &started);
         CloseLibrary(Clib3Base);
         Clib3Base = NULL;
+        if (!started)
+            show_startup_error(SysBase, process, incompatible, sizeof(incompatible) - 1);
+    } else {
+        show_startup_error(SysBase, process, missing, sizeof(missing) - 1);
     }
 
     if (application.workbench) {

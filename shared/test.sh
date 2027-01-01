@@ -24,7 +24,8 @@ done
 
 status=0
 run "$scratch/empty" > "$scratch/missing.log" 2>&1 || status=$?
-if [ "$status" -ne 20 ]; then
+if [ "$status" -ne 20 ] ||
+    ! grep -Fxq 'Cannot open clib3.library (version 1 or newer required).' "$scratch/missing.log"; then
     cat "$scratch/missing.log"
     exit 1
 fi
@@ -32,7 +33,8 @@ fi
 if [ -n "${MISMATCH_LIBDIR:-}" ]; then
     status=0
     run "$MISMATCH_LIBDIR" > "$scratch/incompatible.log" 2>&1 || status=$?
-    if [ "$status" -ne 20 ]; then
+    if [ "$status" -ne 20 ] ||
+        ! grep -Fxq 'Cannot start with the installed clib3.library.' "$scratch/incompatible.log"; then
         cat "$scratch/incompatible.log"
         exit 1
     fi
