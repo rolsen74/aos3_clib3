@@ -47,23 +47,10 @@ int
 __eqdf2(double x,double y)
 {
 	ULONG x_high,x_low,y_high,y_low;
-	ULONG x_magnitude,y_magnitude;
 
 	EXTRACT_WORDS(x_high,x_low,x);
 	EXTRACT_WORDS(y_high,y_low,y);
-	x_magnitude = x_high & 0x7fffffffU;
-	y_magnitude = y_high & 0x7fffffffU;
-
-	if(x_magnitude > 0x7ff00000U ||
-	   (x_magnitude == 0x7ff00000U && x_low != 0) ||
-	   y_magnitude > 0x7ff00000U ||
-	   (y_magnitude == 0x7ff00000U && y_low != 0))
-		return(1);
-
-	if((x_magnitude | y_magnitude | x_low | y_low) == 0)
-		return(0);
-
-	return(IEEEDPCmp(x,y));
+	return(__compare_ieee_words(x_high,x_low,y_high,y_low,0x7ff00000U,1));
 }
 
 /****************************************************************************/
