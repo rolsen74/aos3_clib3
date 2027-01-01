@@ -46,7 +46,9 @@
 
 /****************************************************************************/
 
+#define __CLIB3_COMPLEX_IMPLEMENTATION
 #include <complex.h>
+#undef __CLIB3_COMPLEX_IMPLEMENTATION
 #include <math.h>
 
 /****************************************************************************/
@@ -58,6 +60,26 @@
 #define	REAL(z)	(__real__ (z))
 #define	IMAG(z)	(__imag__ (z))
 #define	CONJ(z)	(~(z))
+
+static __inline__ double complex
+__complex_pack(double real_part,double imaginary_part)
+{
+	double complex result;
+
+	REAL(result) = real_part;
+	IMAG(result) = imaginary_part;
+	return(result);
+}
+
+static __inline__ float complex
+__complex_packf(float real_part,float imaginary_part)
+{
+	float complex result;
+
+	REAL(result) = real_part;
+	IMAG(result) = imaginary_part;
+	return(result);
+}
 
 /****************************************************************************/
 

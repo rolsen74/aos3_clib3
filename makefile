@@ -713,6 +713,15 @@ MATH_LIB = \
 	complex_carg.o \
 	complex_cargf.o \
 	complex_cargl.o \
+	complex_catrig.o \
+	complex_clang.o \
+	complex_extended.o \
+	complex_extended_catrig.o \
+	complex_extended_math.o \
+	complex_extended_transcendental.o \
+	complex_reduce_pi2.o \
+	complex_float.o \
+	complex_transcendental.o \
 	complex_cimag.o \
 	complex_cimagf.o \
 	complex_cimagl.o \
