@@ -20,7 +20,7 @@ exp_product(double x,double factor)
 		int exponent,shift;
 
 		if(x >= 1500.0)
-			return(copysign(INFINITY,factor));
+			return(copysign(__builtin_huge_val(),factor));
 		if(x <= -1500.0)
 			return(copysign(0.0,factor));
 
@@ -57,7 +57,7 @@ double complex
 cproj(double complex z)
 {
 	if(isinf(REAL(z)) || isinf(IMAG(z)))
-		return(__complex_pack(INFINITY,copysign(0.0,IMAG(z))));
+		return(__complex_pack(__builtin_huge_val(),copysign(0.0,IMAG(z))));
 
 	return(z);
 }
@@ -76,8 +76,8 @@ cexp(double complex z)
 		if(isinf(y))
 			(void)feraiseexcept(FE_INVALID);
 		if(isinf(x) && !signbit(x))
-			return(__complex_pack(INFINITY,NAN));
-		return(__complex_pack(NAN,NAN));
+			return(__complex_pack(__builtin_huge_val(),__builtin_nan("")));
+		return(__complex_pack(__builtin_nan(""),__builtin_nan("")));
 	}
 
 	return(__complex_pack(exp_product(x,cos(y)),exp_product(x,sin(y))));
@@ -92,7 +92,7 @@ clog(double complex z)
 	double logarithm;
 
 	if(isinf(a) || isinf(b))
-		logarithm = INFINITY;
+		logarithm = __builtin_huge_val();
 	else if(larger >= 0.75 && larger <= 1.25)
 	{
 		double smaller = a > b ? b : a;
@@ -154,15 +154,15 @@ csqrt(double complex z)
 	double a,b;
 
 	if(isinf(y))
-		return(__complex_pack(INFINITY,y));
+		return(__complex_pack(__builtin_huge_val(),y));
 	if(isinf(x))
 	{
 		if(signbit(x))
-			return(__complex_pack(isnan(y) ? y : 0.0,copysign(INFINITY,y)));
-		return(__complex_pack(INFINITY,isnan(y) ? y : copysign(0.0,y)));
+			return(__complex_pack(isnan(y) ? y : 0.0,copysign(__builtin_huge_val(),y)));
+		return(__complex_pack(__builtin_huge_val(),isnan(y) ? y : copysign(0.0,y)));
 	}
 	if(isnan(x) || isnan(y))
-		return(__complex_pack(NAN,NAN));
+		return(__complex_pack(__builtin_nan(""),__builtin_nan("")));
 	if(y == 0.0)
 	{
 		if(x < 0.0)
@@ -207,9 +207,9 @@ csin(double complex z)
 	if(x == 0.0)
 		return(__complex_pack(x,sinh(y)));
 	if(y == 0.0 && !isfinite(x))
-		return(__complex_pack(NAN,y));
+		return(__complex_pack(__builtin_nan(""),y));
 	if(isinf(y) && !isfinite(x))
-		return(__complex_pack(NAN,copysign(INFINITY,y)));
+		return(__complex_pack(__builtin_nan(""),copysign(__builtin_huge_val(),y)));
 
 	return(__complex_pack(hyperbolic_product(y,sin(x),FALSE),
 		hyperbolic_product(y,cos(x),TRUE)));
@@ -223,9 +223,9 @@ ccos(double complex z)
 	if(x == 0.0)
 		return(__complex_pack(cosh(y),copysign(0.0,signbit(y) ? x : -x)));
 	if(y == 0.0 && !isfinite(x))
-		return(__complex_pack(NAN,y));
+		return(__complex_pack(__builtin_nan(""),y));
 	if(isinf(y) && !isfinite(x))
-		return(__complex_pack(INFINITY,NAN));
+		return(__complex_pack(__builtin_huge_val(),__builtin_nan("")));
 
 	return(__complex_pack(hyperbolic_product(y,cos(x),FALSE),
 		-hyperbolic_product(y,sin(x),TRUE)));
@@ -244,7 +244,7 @@ ctan(double complex z)
 	if(isinf(y) && !isfinite(x))
 		return(__complex_pack(0.0,copysign(1.0,y)));
 	if(!isfinite(x))
-		return(__complex_pack(NAN,NAN));
+		return(__complex_pack(__builtin_nan(""),__builtin_nan("")));
 
 	c = cos(x);
 	s = sin(x);

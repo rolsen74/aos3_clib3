@@ -372,7 +372,7 @@ cacos(double complex z)
 	if (isnan(x) || isnan(y)) {
 		/* cacos(+-Inf + I*NaN) = NaN + I*opt(-)Inf */
 		if (isinf(x))
-			return (__complex_pack(y + y, -INFINITY));
+			return (__complex_pack(y + y, -__builtin_huge_val()));
 		/* cacos(NaN + I*+-Inf) = NaN + I*-+Inf */
 		if (isinf(y))
 			return (__complex_pack(x + x, -y));

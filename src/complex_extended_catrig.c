@@ -412,7 +412,7 @@ cacosl(long double complex z)
 	if (__builtin_isnan(x) || __builtin_isnan(y)) {
 		/* cacosl(+-Inf + I*NaN) = NaN + I*opt(-)Inf */
 		if (__builtin_isinf(x))
-			return (__complex_packl(y + y, -INFINITY));
+			return (__complex_packl(y + y, -__builtin_huge_vall()));
 		/* cacosl(NaN + I*+-Inf) = NaN + I*-+Inf */
 		if (__builtin_isinf(y))
 			return (__complex_packl(x + x, -y));
