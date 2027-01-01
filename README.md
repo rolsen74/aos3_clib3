@@ -46,7 +46,27 @@ Run `make clean` to remove build files from `bin/` and `obj/`.
 Use `make V=1` to show the full build commands.
 
 Run `make shared-test CLANG=/path/to/clang VAMOS=/path/to/vamos` to build
-and run the 68000 smoke tests.
+and run the 68000 smoke and C library tests.
+
+`make libc-test` builds `obj/shared/CLib3Test` with `aos3-clang`.
+In AmigaOS 3, install the matching `bin/clib3.library` into `LIBS:` and
+run `CLib3Test` from a writable current directory. With no arguments it
+checks the exported functions from `string.h`, `stdio.h`, and `stdlib.h`
+and returns 0 on success or 20 on a failed check. The `string`, `stdio`,
+and `stdlib` arguments run those groups separately. `ctermid` is checked
+when built with `SHARED_UNIX=1`.
+
+| Argument | Expected return code | Coverage |
+| --- | --- | --- |
+| `exit` | 5 | Run `atexit` handlers and destructors via `exit` |
+| `_exit` | 6 | Terminate without running `atexit` handlers |
+| `_Exit` | 7 | Terminate without running `atexit` handlers |
+| `abort` | 20 | Terminate abnormally without running `atexit` handlers |
+| `slab` | 0 | Enable the slab allocator and exercise its statistics and cleanup calls |
+| `shell` | 0 | Run an AmigaDOS command through `system` and capture output through `popen` and `pclose` |
+
+Use the `shell` case in a full AmigaOS guest with `PIPE:` available.
+Successful normal runs print `atexit LIFO and destructor OK` during cleanup.
 
 `shared/library.c` defines the Exec vector table. The C runtime entries
 and their order are listed in `shared/exports.def`. Update

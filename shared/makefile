@@ -18,7 +18,7 @@ PROFILE_STAMP := $(OBJDIR)/.profile-$(WITH_UNIX)-$(WITH_NET)
 
 HEADERS := $(shell find ../include -type f -name '*.h')
 
-.PHONY: all install clean test
+.PHONY: all install clean test libc-test
 
 all: $(OUTPUT)/$(TARGET) $(OBJDIR)/libclib3-import.a $(OBJDIR)/clib3crt0.o
 
@@ -106,9 +106,16 @@ $(OBJDIR)/smoke: smoke.c interface.h exports.def $(HEADERS) $(OBJDIR)/clib3crt0.
 		-nostdlib -fuse-ld=lld -I../include "$(OBJDIR)/clib3crt0.o" smoke.c \
 		"$(OBJDIR)/libclib3-import.a" "$(LIBGCC)" -Wl,-e,_entry -o "$@"
 
-test: all $(OBJDIR)/smoke
+$(OBJDIR)/CLib3Test: ../test_programs/libc_regression.c $(HEADERS) $(OBJDIR)/clib3crt0.o $(OBJDIR)/libclib3-import.a $(LIBGCC)
+	$(call status,Linking,$(notdir $@))
+	$(Q)$(CC) -m68000 -Os -fno-builtin $(PROFILE_FLAGS) -nostdlib -fuse-ld=lld -I../include \
+		"$(OBJDIR)/clib3crt0.o" "$<" "$(OBJDIR)/libclib3-import.a" "$(LIBGCC)" -Wl,-e,_entry -o "$@"
+
+libc-test: $(OBJDIR)/CLib3Test
+
+test: all $(OBJDIR)/smoke libc-test
 	$(call status,Testing,smoke)
-	$(Q)./test.sh "$(VAMOS)" "$(abspath $(OUTPUT))" "$(abspath $(OBJDIR)/smoke)"
+	$(Q)./test.sh "$(VAMOS)" "$(abspath $(OUTPUT))" "$(abspath $(OBJDIR)/smoke)" "$(abspath $(OBJDIR)/CLib3Test)"
 
 $(addprefix $(OBJDIR)/,library.o runtime.o client.o constructors.o main.o clib3crt0.o vectors.o imports.o dispatch.o image.o): makefile toolchain.mk
 

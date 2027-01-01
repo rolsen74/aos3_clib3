@@ -8,7 +8,7 @@
 #include "interface.h"
 #include "version.h"
 
-#define REQUIRED_VERSION "v " CLIB3_STRINGIFY ( CLIB3_LIBRARY_VERSION ) "+"
+#define REQUIRED_VERSION " v" CLIB3_STRINGIFY ( CLIB3_LIBRARY_VERSION ) ".0+ "
 
 struct Library *		   Clib3Base;
 struct ExecBase *		   SysBase __attribute__ ( ( weak ) );
@@ -74,16 +74,16 @@ show_startup_error ( struct ExecBase * SysBase, const struct Process * process, 
 int
 _start ( void )
 {
-	static const char		missing[]	   = "Cannot open " CLIB3_LIBRARY_NAME " (" REQUIRED_VERSION ").\n";
-	static const char		incompatible[] = "Cannot start with the installed " CLIB3_LIBRARY_NAME ".\n";
-	struct Process *		process;
+	static const char			   missing[]	  = "Cannot open " CLIB3_LIBRARY_NAME " (" REQUIRED_VERSION ").";
+	static const char			   incompatible[] = "Cannot start with the installed " CLIB3_LIBRARY_NAME ".";
+	struct Process *			   process;
 	static struct Clib3Application application = { main, clib3_configure, __CTOR_LIST__, __DTOR_LIST__, NULL, set_bases };
-	BOOL					started		= FALSE;
-	int						result		= 20;
+	BOOL						   started	   = FALSE;
+	int							   result	   = 20;
 
 	application.workbench = NULL;
-	SysBase = *(struct ExecBase **)4;
-	process = (struct Process *)FindTask ( NULL );
+	SysBase				  = *(struct ExecBase **)4;
+	process				  = (struct Process *)FindTask ( NULL );
 	if ( ! process->pr_CLI )
 	{
 		struct MsgPort * port = &process->pr_MsgPort;
