@@ -41,12 +41,15 @@
 
 /****************************************************************************/
 
-/* Floating-point environment access is not implemented. */
 int
-feupdateenv(const fenv_t * envp)
+feupdateenv(const fenv_t *envp)
 {
-	(void)envp;
-	return(-1);
+	int excepts = fetestexcept(FE_ALL_EXCEPT);
+
+	if(fesetenv(envp) != 0)
+		return(-1);
+
+	return(feraiseexcept(excepts));
 }
 
 /****************************************************************************/

@@ -35,17 +35,26 @@
 #include "math_headers.h"
 #endif /* _MATH_HEADERS_H */
 
+#include "fenv_m68k.h"
+
 /****************************************************************************/
 
 #if defined(FLOATING_POINT_SUPPORT)
 
 /****************************************************************************/
 
-/* Floating-point environment access is not implemented. */
 int
 fegetround(void)
 {
-	return(-1);
+#if defined(M68881_FLOATING_POINT_SUPPORT)
+	switch(read_fpcr() & FPCR_ROUND_MASK)
+	{
+		case 0x10U: return(FE_TOWARDZERO);
+		case 0x20U: return(FE_DOWNWARD);
+		case 0x30U: return(FE_UPWARD);
+	}
+#endif
+	return(FE_TONEAREST);
 }
 
 /****************************************************************************/

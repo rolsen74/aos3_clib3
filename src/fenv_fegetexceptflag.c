@@ -41,14 +41,13 @@
 
 /****************************************************************************/
 
-/* Floating-point environment access is not implemented. */
 int
 fegetexceptflag(fexcept_t *flagp,int excepts)
 {
-	if((excepts & FE_ALL_EXCEPT) != 0)
+	if(flagp == NULL)
 		return(-1);
 
-	*flagp = 0;
+	*flagp = fetestexcept(excepts);
 	return(0);
 }
 

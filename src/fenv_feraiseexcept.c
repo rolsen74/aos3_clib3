@@ -35,17 +35,54 @@
 #include "math_headers.h"
 #endif /* _MATH_HEADERS_H */
 
+#include "fenv_m68k.h"
+
 /****************************************************************************/
 
 #if defined(FLOATING_POINT_SUPPORT)
 
 /****************************************************************************/
 
-/* Floating-point environment access is not implemented. */
 int
 feraiseexcept(int excepts)
 {
+#if defined(M68881_FLOATING_POINT_SUPPORT)
+	unsigned int enabled = read_fpcr() & FPCR_ENABLE_MASK;
+	volatile double result;
+	double operand;
+
+	/* Execute an FPU operation when the caller has enabled a trap. */
+	if((excepts & FE_INVALID) && (enabled & 0x2000U))
+	{
+		operand = 0.0;
+		__asm __volatile("fdiv%.x %0,%0\n\tfnop" : "+f" (operand));
+	}
+	if((excepts & FE_DIVBYZERO) && (enabled & 0x0400U))
+	{
+		operand = 1.0;
+		__asm __volatile("fdiv%.x %1,%0\n\tfnop" : "+f" (operand) : "f" (0.0));
+	}
+	if((excepts & FE_OVERFLOW) && (enabled & 0x1000U))
+	{
+		operand = DBL_MAX;
+		__asm __volatile("fmul%.x %0,%0\n\tfmove%.d %0,%1\n\tfnop" : "+f" (operand), "=m" (result));
+	}
+	if((excepts & FE_UNDERFLOW) && (enabled & 0x0800U))
+	{
+		operand = DBL_MIN;
+		__asm __volatile("fmul%.x %0,%0\n\tfmove%.d %0,%1\n\tfnop" : "+f" (operand), "=m" (result));
+	}
+	if((excepts & FE_INEXACT) && (enabled & 0x0200U))
+	{
+		operand = 1.0;
+		__asm __volatile("fdiv%.x %1,%0\n\tfnop" : "+f" (operand) : "f" (3.0));
+	}
+
+	write_fpsr(read_fpsr() | native_exceptions(excepts));
+	return(0);
+#else
 	return((excepts & FE_ALL_EXCEPT) == 0 ? 0 : -1);
+#endif
 }
 
 /****************************************************************************/

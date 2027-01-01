@@ -60,6 +60,8 @@ extern "C" {
 
 /****************************************************************************/
 
+/* The software fenv API reports nearest rounding and does not expose
+   accrued exception flags. The 68881 math library supports both. */
 typedef int fenv_t;
 
 /****************************************************************************/

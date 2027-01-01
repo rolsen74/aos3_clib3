@@ -35,18 +35,23 @@
 #include "math_headers.h"
 #endif /* _MATH_HEADERS_H */
 
+#include "fenv_m68k.h"
+
 /****************************************************************************/
 
 #if defined(FLOATING_POINT_SUPPORT)
 
 /****************************************************************************/
 
-/* The runtime tracks no exception flags. This API has no error return. */
 int
 fetestexcept(int excepts)
 {
+#if defined(M68881_FLOATING_POINT_SUPPORT)
+	return(public_exceptions(read_fpsr()) & excepts);
+#else
 	(void)excepts;
 	return(0);
+#endif
 }
 
 /****************************************************************************/

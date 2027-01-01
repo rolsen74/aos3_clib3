@@ -35,18 +35,28 @@
 #include "math_headers.h"
 #endif /* _MATH_HEADERS_H */
 
+#include "fenv_m68k.h"
+
 /****************************************************************************/
 
 #if defined(FLOATING_POINT_SUPPORT)
 
 /****************************************************************************/
 
-/* Floating-point environment access is not implemented. */
 int
-fesetenv(const fenv_t * envp)
+fesetenv(const fenv_t *envp)
 {
-	(void)envp;
-	return(-1);
+	unsigned int value = envp == FE_DFL_ENV ? 0 : (unsigned int)*envp;
+
+#if defined(M68881_FLOATING_POINT_SUPPORT)
+	/* Keep condition codes and the quotient, but discard transient exceptions. */
+	write_fpsr((read_fpsr() & ~(FPSR_CURRENT_MASK | FPSR_ACCRUED_MASK))
+		| (value & FPSR_ACCRUED_MASK));
+	write_fpcr(value >> 16);
+	return(0);
+#else
+	return(value == 0 ? 0 : -1);
+#endif
 }
 
 /****************************************************************************/

@@ -35,21 +35,36 @@
 #include "math_headers.h"
 #endif /* _MATH_HEADERS_H */
 
+#include "fenv_m68k.h"
+
 /****************************************************************************/
 
 #if defined(FLOATING_POINT_SUPPORT)
 
 /****************************************************************************/
 
-/* Floating-point environment access is not implemented. */
 int
 fesetround(int rounds)
 {
-	(void)rounds;
-	return(-1);
+#if defined(M68881_FLOATING_POINT_SUPPORT)
+	unsigned int mode;
+
+	switch(rounds)
+	{
+		case FE_TONEAREST: mode = 0; break;
+		case FE_TOWARDZERO: mode = 0x10U; break;
+		case FE_DOWNWARD: mode = 0x20U; break;
+		case FE_UPWARD: mode = 0x30U; break;
+		default: return(-1);
+	}
+
+	write_fpcr((read_fpcr() & ~FPCR_ROUND_MASK) | mode);
+	return(0);
+#else
+	return(rounds == FE_TONEAREST ? 0 : -1);
+#endif
 }
 
-/* Keep the original entry point available for existing callers. */
 int
 fetestround(int rounds)
 {

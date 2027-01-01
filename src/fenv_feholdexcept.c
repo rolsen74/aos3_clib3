@@ -35,18 +35,25 @@
 #include "math_headers.h"
 #endif /* _MATH_HEADERS_H */
 
+#include "fenv_m68k.h"
+
 /****************************************************************************/
 
 #if defined(FLOATING_POINT_SUPPORT)
 
 /****************************************************************************/
 
-/* Floating-point environment access is not implemented. */
 int
-feholdexcept(fenv_t * envp)
+feholdexcept(fenv_t *envp)
 {
-	(void)envp;
-	return(-1);
+	if(fegetenv(envp) != 0)
+		return(-1);
+
+#if defined(M68881_FLOATING_POINT_SUPPORT)
+	write_fpcr(read_fpcr() & ~FPCR_ENABLE_MASK);
+	write_fpsr(read_fpsr() & ~FPSR_ACCRUED_MASK);
+#endif
+	return(0);
 }
 
 /****************************************************************************/
