@@ -43,9 +43,20 @@
 
 /****************************************************************************/
 
+#include "wchar_convert.h"
+
 uintmax_t
-wcstoumax(const wchar_t *str, char **ptr, int base)
+wcstoumax(const wchar_t *str,wchar_t **ptr,int base)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	uintmax_t value;
+	int negative,overflow;
+
+	value = __wchar_parse_integer(str,ptr,base,UINTMAX_MAX,UINTMAX_MAX,&negative,&overflow);
+	if(overflow)
+	{
+		__set_errno(ERANGE);
+		return(UINTMAX_MAX);
+	}
+
+	return(negative ? -value : value);
 }

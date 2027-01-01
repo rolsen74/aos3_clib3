@@ -202,6 +202,8 @@ C_LIB = \
 	inttypes_imaxabs.o \
 	inttypes_strtoimax.o \
 	inttypes_strtoumax.o \
+	inttypes_wcstoimax.o \
+	inttypes_wcstoumax.o \
 	libgen_basename.o \
 	libgen_dirname.o \
 	locale_init_exit.o \

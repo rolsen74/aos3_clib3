@@ -34,11 +34,9 @@
 
 /****************************************************************************/
 
-#if defined(USE_64_BIT_INTS)
-typedef unsigned long long wchar_uint_t;
-#else
-typedef unsigned long wchar_uint_t;
-#endif
+#include <stdint.h>
+
+typedef uintmax_t wchar_uint_t;
 
 extern wchar_uint_t __wchar_parse_integer(const wchar_t *str, wchar_t **end,
 	int base, wchar_uint_t positive_limit, wchar_uint_t negative_limit,
