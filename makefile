@@ -275,6 +275,8 @@ C_LIB = \
 	stdio_getc.o \
 	stdio_getc_unlocked.o \
 	stdio_getchar.o \
+	stdio_getdelim.o \
+	stdio_getline.o \
 	stdio_getchar_unlocked.o \
 	stdio_gets.o \
 	stdio_get_fd.o \

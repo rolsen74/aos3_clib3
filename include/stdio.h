@@ -400,6 +400,8 @@ extern int putchar_unlocked(int c);
 
 extern FILE * fdopen(int file_descriptor, const char * type);
 extern int fileno(FILE * file);
+extern ssize_t getdelim(char **line,size_t *capacity,int delimiter,FILE *stream);
+extern ssize_t getline(char **line,size_t *capacity,FILE *stream);
 extern int asprintf(char **ret, const char *format, ...);
 extern int vsnprintf(char *s,size_t size,const char *format,va_list arg);
 extern int pclose(FILE *stream);
