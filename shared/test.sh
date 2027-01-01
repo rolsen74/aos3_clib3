@@ -7,11 +7,11 @@ version=$(awk '$2 == "CLIB3_LIBRARY_VERSION" {print $3}' "$(dirname "$0")/versio
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
 mkdir "$scratch/volumes" "$scratch/empty"
-cp "$output/smoke" "$scratch/smoke"
+cp "$3" "$scratch/smoke"
 
 run()
 {
-    "$runner" --vols-base-dir "$scratch/volumes" -C 68000 \
+    "$runner" --vols-base-dir "$scratch/volumes" -C 68000 -m 8192 \
         -V "clib3libs:$1" -a libs:clib3libs: "$scratch/smoke" smoke
 }
 
@@ -26,7 +26,7 @@ done
 status=0
 run "$scratch/empty" > "$scratch/missing.log" 2>&1 || status=$?
 if [ "$status" -ne 20 ] ||
-    ! grep -Fxq "Cannot open clib3.library (version $version or newer required)." "$scratch/missing.log"; then
+    ! grep -Fxq "Cannot open clib3.library (v $version+)." "$scratch/missing.log"; then
     cat "$scratch/missing.log"
     exit 1
 fi

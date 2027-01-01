@@ -77,7 +77,12 @@ extern int getopt_long(int argc, char * const argv[], const char *optstring,
 /*extern int getopt_long_only(int argc, char * const argv[], const char *optstring,
 		const struct option *longopts, int *longindex);
 */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern int optreset;
+#else
+extern int *__clib3_addr_optreset(void);
+#define optreset (*__clib3_addr_optreset())
+#endif
 
 /****************************************************************************/
 

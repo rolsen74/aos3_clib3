@@ -47,12 +47,10 @@ int
 fcntl(int file_descriptor, int cmd, ... /* int arg */ )
 {
 	struct file_action_message fam;
-	struct flock * l;
 	int vacant_slot;
 	int result = ERROR;
 	struct fd * fd = NULL;
 	va_list arg;
-	int error;
 	int flags;
 	int fdbase;
 	int i;
@@ -86,6 +84,9 @@ fcntl(int file_descriptor, int cmd, ... /* int arg */ )
 		case F_GETLK:
 		case F_SETLK:
 		case F_SETLKW:
+		{
+			struct flock * l;
+			int error;
 
 			SHOWMSG("cmd=F_GETLK/F_SETLK/F_SETLKW");
 
@@ -136,6 +137,7 @@ fcntl(int file_descriptor, int cmd, ... /* int arg */ )
 			result = OK;
 
 			break;
+		}
 #endif /* UNIX_PATH_SEMANTICS */
 
 		case F_GETFL:

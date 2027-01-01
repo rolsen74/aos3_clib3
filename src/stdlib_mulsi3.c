@@ -48,18 +48,19 @@
 asm("                               \n\
                                     \n\
 	.text                            \n\
-	.even                            \n\
+	.p2align 1                            \n\
                                     \n\
-	.globl	___mulsi3               \n\
-	.globl	___UtilityBase          \n\
+	.globl\t___mulsi3               \n\
+	.globl\t___UtilityBase          \n\
                                     \n\
-| D0 = D0 * D1                      \n\
+\n\
                                     \n\
 ___mulsi3:                          \n\
                                     \n\
-	moveml	sp@(4),d0/d1            \n\
-	movel	"A4(___UtilityBase)",a0    \n\
-	jmp		a0@(-138:W)             \n\
+	movem.l\t(4,%sp),%d0/%d1            \n\
+	move.l\t"A4(___UtilityBase)",%a0    \n\
+	lea\t(-138,%a0),%a0 \n\
+	jmp\t(%a0) \n\
                                     \n\
 ");
 #else

@@ -38,7 +38,7 @@
 /****************************************************************************/
 
 int
-__unlockfile(FILE *stream,int c)
+__unlockfile(FILE * UNUSED stream,int c)
 {
 	funlockfile(stream);
 

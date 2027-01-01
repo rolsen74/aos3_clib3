@@ -56,7 +56,7 @@ struct format_hook_data
 
 /****************************************************************************/
 
-STATIC VOID
+STATIC ULONG
 format_hook_function(
 	struct Hook *			hook,
 	struct Locale *	UNUSED	unused_locale,
@@ -81,6 +81,8 @@ format_hook_function(
 			data->len = 0;
 		}
 	}
+
+	return 0;
 }
 
 /****************************************************************************/

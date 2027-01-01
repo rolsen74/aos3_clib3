@@ -62,7 +62,7 @@
 /****************************************************************************/
 
 __static char *
-__strdup(const char *s,const char * file,int line)
+__strdup(const char *s,const char * UNUSED file,int UNUSED line)
 {
 	char * result = NULL;
 	size_t total_size;

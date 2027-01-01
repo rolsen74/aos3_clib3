@@ -39,18 +39,18 @@
 asm("                         \n\
                               \n\
 	.text                      \n\
-	.even                      \n\
+	.p2align 1                      \n\
                               \n\
-	.globl	___modsi3         \n\
-	.globl	___divsi4         \n\
+	.globl\t___modsi3         \n\
+	.globl\t___divsi4         \n\
                               \n\
-| D1.L = D0.L % D1.L signed   \n\
+\n\
                               \n\
 ___modsi3:                    \n\
                               \n\
-	moveml	sp@(4:W),d0/d1    \n\
-	jbsr	___divsi4            \n\
-	movel	d1,d0                \n\
+	movem.l\t(4,%sp),%d0/%d1    \n\
+	jsr\t___divsi4            \n\
+	move.l\t%d1,%d0                \n\
 	rts                        \n\
                               \n\
 ");

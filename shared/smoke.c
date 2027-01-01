@@ -17,6 +17,15 @@ extern const ULONG clib3_client_abi;
 typedef LONG (*Run)(struct Library *base __asm("a6"), const struct Clib3Application *application __asm("a0"),
                     ULONG abi __asm("d0"), BOOL *started __asm("a1"));
 
+enum {
+#define CLIB3_FUNCTION(name) smoke_vector_##name,
+#define CLIB3_DATA(name) smoke_vector_data_##name,
+#include "exports.def"
+#undef CLIB3_FUNCTION
+#undef CLIB3_DATA
+    smoke_vector_count
+};
+
 static void *outer_allocation;
 static int *outer_errno;
 static FILE *outer_stdout;
@@ -70,7 +79,9 @@ static int inner(int argc, char **argv)
 static int run_nested(void)
 {
     static const Clib3Callback no_callbacks[] = { NULL, NULL };
-    const struct Clib3Application application = { inner, NULL, no_callbacks, no_callbacks, NULL, NULL };
+    const struct Clib3Application application = {
+        inner, NULL, no_callbacks, no_callbacks, NULL, NULL
+    };
     BOOL started;
     int result;
 
@@ -85,10 +96,32 @@ static int compare(const void *left, const void *right)
     return *(const int *)left - *(const int *)right;
 }
 
+static int preserves_a4(void)
+{
+    unsigned long value;
+    __asm__ volatile(
+        "move.l %%a4,-(%%sp)\n\t"
+        "move.l #0x12345678,%%a4\n\t"
+        "jsr ___clib3_addr_errno\n\t"
+        "move.l %%a4,%0\n\t"
+        "move.l (%%sp)+,%%a4"
+        : "=d"(value)
+        :
+        : "d0", "d1", "a0", "a1", "cc", "memory");
+    return value == 0x12345678;
+}
+
 int main(int argc, char **argv)
 {
     char text[24];
     int values[] = { 2, 1, 3 };
+    size_t (*strlen_vector)(const char *) =
+        (void *)((UBYTE *)Clib3Base - CLIB3_FIRST_RUNTIME_LVO - 6 * smoke_vector_strlen);
+
+    if (Clib3Base->lib_NegSize < CLIB3_RUN_VECTOR + 6 * smoke_vector_count ||
+        strlen_vector("Exec vectors") != 12)
+        return 11;
+
     outer_allocation = malloc(53);
     outer_errno = &errno;
     outer_stdout = stdout;
@@ -104,6 +137,8 @@ int main(int argc, char **argv)
         return 16;
     if (setjmp(outer_jump) == 0)
         longjmp(outer_jump, 1);
+    if (!preserves_a4())
+        return 17;
     if (snprintf(text, sizeof(text), "%d %.2f", 17, 1.25) != 7 || strcmp(text, "17 1.25") != 0)
         return 19;
     puts("outer context OK");

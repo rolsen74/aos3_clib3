@@ -972,7 +972,7 @@ extern int __select(int num_fds,fd_set *read_fds,fd_set *write_fds,fd_set *excep
   BOOL _ProcessIsServer__re = \
   ({ \
   register struct Library * const __ProcessIsServer__bn __asm("a6") = (struct Library *) (__SocketBase);\
-  register BOOL __ProcessIsServer__re __asm("d0"); \
+  register LONG __ProcessIsServer__re __asm("d0"); \
   register struct Process * __ProcessIsServer_pr __asm("a0") = (_ProcessIsServer_pr); \
   __asm volatile ("jsr a6@(-690:W)" \
   : "=r"(__ProcessIsServer__re), "+r"(__ProcessIsServer_pr) \

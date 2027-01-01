@@ -769,8 +769,10 @@ __slab_exit(void)
 		struct SlabNode * sn_next;
 		struct MinNode * mn;
 		struct MinNode * mn_next;
-		size_t slab_count = 0, total_slab_size = 0;
-		size_t single_allocation_count = 0, total_single_allocation_size = 0;
+		size_t slab_count = 0;
+		size_t UNUSED total_slab_size = 0;
+		size_t single_allocation_count = 0;
+		size_t UNUSED total_single_allocation_size = 0;
 		int i, j;
 
 		#if DEBUG

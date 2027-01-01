@@ -54,8 +54,6 @@ getnetbyaddr(in_addr_t net,int type)
 	result = __getnetbyaddr((ULONG)net,type);
 	PROFILE_ON();
 
- out:
-
 	if(__check_abort_enabled)
 		__check_abort();
 

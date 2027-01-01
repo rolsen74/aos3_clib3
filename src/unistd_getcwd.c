@@ -62,7 +62,7 @@
 /****************************************************************************/
 
 __static char *
-__getcwd(char * buffer,size_t buffer_size,const char *file,int line)
+__getcwd(char * buffer,size_t buffer_size,const char * UNUSED file,int UNUSED line)
 {
 	#if defined(UNIX_PATH_SEMANTICS)
 	struct name_translation_info buffer_nti;

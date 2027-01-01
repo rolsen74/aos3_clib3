@@ -137,7 +137,12 @@ struct protoent
 
 /****************************************************************************/
 
+#ifdef CLIB3_BUILDING_RUNTIME
 extern int h_errno;
+#else
+extern int *__clib3_addr_h_errno(void);
+#define h_errno (*__clib3_addr_h_errno())
+#endif
 
 /****************************************************************************/
 

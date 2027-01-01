@@ -58,7 +58,12 @@ extern "C" {
 
 /****************************************************************************/
 
+#ifdef CLIB3_BUILDING_RUNTIME
 extern double __huge_val;
+#else
+extern double *__clib3_addr___huge_val(void);
+#define __huge_val (*__clib3_addr___huge_val())
+#endif
 
 /****************************************************************************/
 
@@ -128,7 +133,12 @@ extern double tanh(double x);
 
 /****************************************************************************/
 
+#ifdef CLIB3_BUILDING_RUNTIME
 extern float __huge_val_float;
+#else
+extern float *__clib3_addr___huge_val_float(void);
+#define __huge_val_float (*__clib3_addr___huge_val_float())
+#endif
 
 /****************************************************************************/
 
@@ -141,8 +151,18 @@ extern float __huge_val_float;
 
 /****************************************************************************/
 
+#ifdef CLIB3_BUILDING_RUNTIME
 extern float __infinity;
+#else
+extern float *__clib3_addr___infinity(void);
+#define __infinity (*__clib3_addr___infinity())
+#endif
+#ifdef CLIB3_BUILDING_RUNTIME
 extern float __nan;
+#else
+extern float *__clib3_addr___nan(void);
+#define __nan (*__clib3_addr___nan())
+#endif
 
 /****************************************************************************/
 

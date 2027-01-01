@@ -171,7 +171,12 @@ typedef struct
 /****************************************************************************/
 
 /* Anchor for the buffered standard I/O streams */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern struct iob ** __iob;
+#else
+extern struct iob ***__clib3_addr___iob(void);
+#define __iob (*__clib3_addr___iob())
+#endif
 
 /****************************************************************************/
 

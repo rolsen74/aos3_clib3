@@ -38,17 +38,18 @@
 asm("                            \n\
                                  \n\
 	.text                         \n\
-	.even                         \n\
+	.p2align 1                         \n\
                                  \n\
-	.globl	___divsi3            \n\
-	.globl	___udivsi4           \n\
+	.globl\t___divsi3            \n\
+	.globl\t___udivsi4           \n\
                                  \n\
-| D0.L = D0.L / D1.L signed      \n\
+\n\
                                  \n\
 ___divsi3:                       \n\
                                  \n\
-	moveml	sp@(4:W),d0/d1       \n\
-	jbra	___divsi4               \n\
+	movem.l\t(4,%sp),%d0/%d1       \n\
+	move.l\t#___divsi4,%a0 \n\
+	jmp\t(%a0) \n\
                                  \n\
 ");
 #else

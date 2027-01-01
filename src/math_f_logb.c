@@ -65,7 +65,7 @@ logbf(float x)
 	if(bits >= 0x7f800000U)
 		return bits == 0x7f800000U ? __inff() : x;
 
-	return (float)ilogbf(x);
+	return ilogbf(x);
 }
 
 /****************************************************************************/

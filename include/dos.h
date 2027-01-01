@@ -102,18 +102,33 @@ extern "C" {
  * global variable initialized by the startup code, whose name you might
  * not even know exactly.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern struct WBStartup * __WBenchMsg;
+#else
+extern struct WBStartup **__clib3_addr___WBenchMsg(void);
+#define __WBenchMsg (*__clib3_addr___WBenchMsg())
+#endif
 #define WBenchMsg __WBenchMsg
 
 /****************************************************************************/
 
 /* This is filled in with a pointer to the name of the program being run. */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern char * __program_name;
+#else
+extern char **__clib3_addr___program_name(void);
+#define __program_name (*__clib3_addr___program_name())
+#endif
 
 /****************************************************************************/
 
 /* Set this to FALSE to disable all Ctrl+C checking in the program. */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern BOOL __check_abort_enabled;
+#else
+extern BOOL *__clib3_addr___check_abort_enabled(void);
+#define __check_abort_enabled (*__clib3_addr___check_abort_enabled())
+#endif
 
 /*
  * You can replace this function with your own and perform your own
@@ -132,7 +147,12 @@ extern void __check_abort(void);
  * configures the break signal only once. The default value of the
  * __break_signal_mask variable is SIGBREAKF_CTRL_C.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern ULONG __break_signal_mask;
+#else
+extern ULONG *__clib3_addr___break_signal_mask(void);
+#define __break_signal_mask (*__clib3_addr___break_signal_mask())
+#endif
 
 /****************************************************************************/
 
@@ -181,7 +201,12 @@ extern int __get_default_file(int file_descriptor,long * file_ptr);
  * Whether or not your program is running as a daemon can be tested by
  * checking the global __is_daemon variable described below.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern BOOL __check_daemon_startup;
+#else
+extern BOOL *__clib3_addr___check_daemon_startup(void);
+#define __check_daemon_startup (*__clib3_addr___check_daemon_startup())
+#endif
 
 /****************************************************************************/
 
@@ -191,7 +216,12 @@ extern BOOL __check_daemon_startup;
  * that you need to have set __check_daemon_startup to TRUE before
  * you can rely upon __is_daemon to be initialized correctly.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern BOOL __is_daemon;
+#else
+extern BOOL *__clib3_addr___is_daemon(void);
+#define __is_daemon (*__clib3_addr___is_daemon())
+#endif
 
 /****************************************************************************/
 
@@ -201,7 +231,12 @@ extern BOOL __is_daemon;
  * released, will actually get released. If set to TRUE all memory
  * allocations will persist until the program exits.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern BOOL __never_free;
+#else
+extern BOOL *__clib3_addr___never_free(void);
+#define __never_free (*__clib3_addr___never_free())
+#endif
 
 /****************************************************************************/
 
@@ -215,7 +250,12 @@ extern BOOL __never_free;
  * is performed. If this feature is enabled, a minimum threshold value
  * of 250000 bytes is recommended.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern ULONG __free_memory_threshold;
+#else
+extern ULONG *__clib3_addr___free_memory_threshold(void);
+#define __free_memory_threshold (*__clib3_addr___free_memory_threshold())
+#endif
 
 /****************************************************************************/
 
@@ -256,7 +296,12 @@ extern void __reset_max_mem_stats(void);
  * must return NULL. That function is expected to print an error message
  * and to call abort().
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern void (*__alloca_trap)(void);
+#else
+extern void (**__clib3_addr___alloca_trap(void))(void);
+#define __alloca_trap (*__clib3_addr___alloca_trap())
+#endif
 
 /****************************************************************************/
 
@@ -275,8 +320,18 @@ extern void (*__alloca_trap)(void);
  * please provide a fitting error message, too. Note that you cannot
  * request a minimum version number lower than 37.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern int __minimum_os_lib_version;
+#else
+extern int *__clib3_addr___minimum_os_lib_version(void);
+#define __minimum_os_lib_version (*__clib3_addr___minimum_os_lib_version())
+#endif
+#ifdef CLIB3_BUILDING_RUNTIME
 extern char * __minimum_os_lib_error;
+#else
+extern char **__clib3_addr___minimum_os_lib_error(void);
+#define __minimum_os_lib_error (*__clib3_addr___minimum_os_lib_error())
+#endif
 
 /*
  * If your program is launched from Workbench it will not necessarily
@@ -288,14 +343,24 @@ extern char * __minimum_os_lib_error;
  * request a specific window specification, this will also override
  * any tool window definition stored in the program's icon.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern char * __stdio_window_specification;
+#else
+extern char **__clib3_addr___stdio_window_specification(void);
+#define __stdio_window_specification (*__clib3_addr___stdio_window_specification())
+#endif
 
 /*
  * If set to TRUE, your program's process->pr_WindowPtr will be set to -1
  * when it starts. The process->pr_WindowPtr will be automatically restored
  * to the initial value before it exits.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern BOOL __disable_dos_requesters;
+#else
+extern BOOL *__clib3_addr___disable_dos_requesters(void);
+#define __disable_dos_requesters (*__clib3_addr___disable_dos_requesters())
+#endif
 
 /*
  * If set to TRUE, your program will disconnect itself from the shell it was
@@ -305,7 +370,12 @@ extern BOOL __disable_dos_requesters;
  * Also, note that when a program is run in the background, its input and
  * output streams will be connected to NIL:.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern BOOL __detach;
+#else
+extern BOOL *__clib3_addr___detach(void);
+#define __detach (*__clib3_addr___detach())
+#endif
 
 /*
  * If this function pointer is not NULL, it must point to a function which
@@ -316,21 +386,36 @@ extern BOOL __detach;
  * At the time this function is invoked, dos.library and utility.library
  * have already been opened for you.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern BOOL (* __check_detach)(void);
+#else
+extern BOOL (**__clib3_addr___check_detach(void))(void);
+#define __check_detach (*__clib3_addr___check_detach())
+#endif
 
 /*
  * If this pointer is not NULL, it refers the name that will be given to
  * the process which is created when the program detaches. The default
  * is to reuse the program name instead.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern char * __process_name;
+#else
+extern char **__clib3_addr___process_name(void);
+#define __process_name (*__clib3_addr___process_name())
+#endif
 
 /*
  * This variable controls the task priority of the program, when running.
  * It must be in the range -128..127 to be useful. By default, the task
  * priority will not be changed.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern int __priority;
+#else
+extern int *__clib3_addr___priority(void);
+#define __priority (*__clib3_addr___priority())
+#endif
 
 /*
  * This variable can be set up to contain the minimum stack size the program
@@ -341,7 +426,12 @@ extern int __priority;
  * If this variable is set to 0 (the default) then no stack size test will
  * be performed upon startup.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern unsigned int __stack_size;
+#else
+extern unsigned int *__clib3_addr___stack_size(void);
+#define __stack_size (*__clib3_addr___stack_size())
+#endif
 
 /*
  * If this function pointer is not NULL, it must point to a function which
@@ -352,7 +442,12 @@ extern unsigned int __stack_size;
  * At the time this function is invoked, dos.library and utility.library
  * have already been opened for you.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern unsigned int (* __get_default_stack_size)(void);
+#else
+extern unsigned int (**__clib3_addr___get_default_stack_size(void))(void);
+#define __get_default_stack_size (*__clib3_addr___get_default_stack_size())
+#endif
 
 /****************************************************************************/
 
@@ -366,7 +461,12 @@ extern unsigned int (* __get_default_stack_size)(void);
  * TRUE, has the effect of opening locale.library and obtaining the
  * default locale.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern BOOL __open_locale;
+#else
+extern BOOL *__clib3_addr___open_locale(void);
+#define __open_locale (*__clib3_addr___open_locale())
+#endif
 
 /*
  * Two functions control how this library uses the locale.library API to
@@ -390,7 +490,12 @@ extern void __locale_exit(void);
  * from certain functions regardless of whether the path names are translated
  * or not.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern BOOL __unix_path_semantics;
+#else
+extern BOOL *__clib3_addr___unix_path_semantics(void);
+#define __unix_path_semantics (*__clib3_addr___unix_path_semantics())
+#endif
 
 /****************************************************************************/
 
@@ -489,7 +594,12 @@ extern BOOL __thread_safe_errno_h_errno;
  * shell environment variable "DISABLE_COMMANDLINE_WILDCARD_EXPANSION"
  * is set.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern BOOL __expand_wildcard_args;
+#else
+extern BOOL *__clib3_addr___expand_wildcard_args(void);
+#define __expand_wildcard_args (*__clib3_addr___expand_wildcard_args())
+#endif
 
 /*
  * Similar to the boolean flag value __expand_wildcard_args described above,
@@ -500,7 +610,12 @@ extern BOOL __expand_wildcard_args;
  * your own check function and then assign it to the
  * __expand_wildcard_args_check pointer.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern BOOL (*__expand_wildcard_args_check)(void);
+#else
+extern BOOL (**__clib3_addr___expand_wildcard_args_check(void))(void);
+#define __expand_wildcard_args_check (*__clib3_addr___expand_wildcard_args_check())
+#endif
 
 /****************************************************************************/
 
@@ -509,8 +624,18 @@ extern BOOL (*__expand_wildcard_args_check)(void);
  * ("/gcc/bin:/SDK/C:/SDK/Local/C:/C:.") as used by the execvp()
  * function.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern const char * __default_path_delimiter;
+#else
+extern const char **__clib3_addr___default_path_delimiter(void);
+#define __default_path_delimiter (*__clib3_addr___default_path_delimiter())
+#endif
+#ifdef CLIB3_BUILDING_RUNTIME
 extern const char * __default_path;
+#else
+extern const char **__clib3_addr___default_path(void);
+#define __default_path (*__clib3_addr___default_path())
+#endif
 
 /****************************************************************************/
 
@@ -535,7 +660,12 @@ extern const char * __default_path;
  * which essentially do nothing at all. You will have to implement these
  * yourself if you want to use them.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern char ** environ;
+#else
+extern char ***__clib3_addr_environ(void);
+#define environ (*__clib3_addr_environ())
+#endif
 
 extern int __execve_environ_init(char * const envp[]);
 extern void __execve_environ_exit(char * const envp[]);
@@ -561,7 +691,12 @@ extern void __execve_exit(int return_code);
  * reported as being "in use". This is the default behaviour. If you want the
  * deletion to fail instead, set '__unlink_retries' to FALSE.
  */
+#ifdef CLIB3_BUILDING_RUNTIME
 extern BOOL __unlink_retries;
+#else
+extern BOOL *__clib3_addr___unlink_retries(void);
+#define __unlink_retries (*__clib3_addr___unlink_retries())
+#endif
 
 /****************************************************************************/
 

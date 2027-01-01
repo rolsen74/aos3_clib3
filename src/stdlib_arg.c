@@ -121,7 +121,9 @@ ARG_CONSTRUCTOR(arg_init)
 	/* Shell startup? */
 	if(__WBenchMsg == NULL)
 	{
-		BOOL					expand_wildcard_args;
+		#if defined(UNIX_PATH_SEMANTICS)
+		BOOL expand_wildcard_args;
+		#endif
 		size_t					number_of_arguments;
 		const unsigned char *	arg_str;
 		size_t					arg_len;

@@ -46,7 +46,7 @@
 /****************************************************************************/
 
 long
-ulimit(int cmd,long newlim)
+ulimit(int cmd,long UNUSED newlim)
 {
 	long ret = -1;
 

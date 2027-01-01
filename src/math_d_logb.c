@@ -66,7 +66,7 @@ logb(double x)
 		return __inf();
 	}
 
-	return (double)ilogb(x);
+	return ilogb(x);
 }
 
 /****************************************************************************/

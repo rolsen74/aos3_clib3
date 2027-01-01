@@ -43,7 +43,7 @@
    to use the environment data. If your function succeeds, return 0 and
    a negative value if it fails. */
 int
-__execve_environ_init(char * const envp[])
+__execve_environ_init(char * const UNUSED envp[])
 {
 	return(0);
 }

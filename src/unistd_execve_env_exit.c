@@ -42,6 +42,6 @@
    do whatever is necessary to clean up after what a previous call to the
    __execve_environ_init() function did. */
 void
-__execve_environ_exit(char * const envp[])
+__execve_environ_exit(char * const UNUSED envp[])
 {
 }

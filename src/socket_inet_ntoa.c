@@ -61,8 +61,6 @@ inet_ntoa(struct in_addr in)
 	if(__check_abort_enabled)
 		__check_abort();
 
- out:
-
 	RETURN(result);
 	return(result);
 }

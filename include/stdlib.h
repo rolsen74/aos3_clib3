@@ -177,7 +177,12 @@ extern int rand_r(unsigned int * seed);
  * unsigned long __slab_max_size = 4096;
  */
 
+#ifdef CLIB3_BUILDING_RUNTIME
 extern unsigned long __slab_max_size;
+#else
+extern unsigned long *__clib3_addr___slab_max_size(void);
+#define __slab_max_size (*__clib3_addr___slab_max_size())
+#endif
 
 /*
  * The slab allocator will periodically free all currently unused memory.
@@ -190,7 +195,12 @@ extern unsigned long __slab_max_size;
  * unsigned long __slab_purge_threshold = 512 * 1024;
  */
 
+#ifdef CLIB3_BUILDING_RUNTIME
 extern unsigned long __slab_purge_threshold;
+#else
+extern unsigned long *__clib3_addr___slab_purge_threshold(void);
+#define __slab_purge_threshold (*__clib3_addr___slab_purge_threshold())
+#endif
 
 /****************************************************************************/
 

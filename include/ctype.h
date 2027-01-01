@@ -81,7 +81,12 @@ extern int toupper(int c);
 
 /****************************************************************************/
 
+#ifdef CLIB3_BUILDING_RUNTIME
 extern const unsigned char __ctype_table[];
+#else
+extern const unsigned char *__clib3_addr___ctype_table(void);
+#define __ctype_table __clib3_addr___ctype_table()
+#endif
 
 /****************************************************************************/
 

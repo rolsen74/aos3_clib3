@@ -94,6 +94,50 @@ extern struct Library * NOCOMMON MathIeeeSingBasBase;
 extern struct Library * NOCOMMON MathIeeeDoubBasBase;
 extern struct Library * NOCOMMON MathIeeeDoubTransBase;
 
+unsigned long __fixunsdfsi(double x);
+float __addsf3(float x, float y);
+float __divsf3(float x, float y);
+signed long __fixsfsi(float x);
+unsigned long __fixunssfsi(float x);
+float __floatsisf(signed long x);
+float __mulsf3(float x, float y);
+float __negsf2(float x);
+float __subsf3(float x, float y);
+
+#if defined(__clang__)
+/* The Amiga math library passes IEEE single-precision bits in data registers. */
+static inline ULONG
+clib3_ieee_float1(unsigned offset, float value)
+{
+	typedef ULONG (*Entry)(struct Library *base __asm("a6"), ULONG bits __asm("d0"));
+	return ((Entry)((char *)MathIeeeSingBasBase - offset))
+		(MathIeeeSingBasBase, __builtin_bit_cast(ULONG, value));
+}
+
+static inline float
+clib3_ieee_float2(unsigned offset, float left, float right)
+{
+	typedef ULONG (*Entry)(struct Library *base __asm("a6"), ULONG lhs __asm("d0"), ULONG rhs __asm("d1"));
+	ULONG bits = ((Entry)((char *)MathIeeeSingBasBase - offset))
+		(MathIeeeSingBasBase, __builtin_bit_cast(ULONG, left), __builtin_bit_cast(ULONG, right));
+	return __builtin_bit_cast(float, bits);
+}
+
+#undef IEEESPFix
+#undef IEEESPNeg
+#undef IEEESPAdd
+#undef IEEESPSub
+#undef IEEESPMul
+#undef IEEESPDiv
+#define IEEESPFix(value) ((LONG)clib3_ieee_float1(30, (value)))
+#define IEEESPNeg(value) __builtin_bit_cast(float, clib3_ieee_float1(60, (value)))
+#define IEEESPAdd(left, right) clib3_ieee_float2(66, (left), (right))
+#define IEEESPSub(left, right) clib3_ieee_float2(72, (left), (right))
+#define IEEESPMul(left, right) clib3_ieee_float2(78, (left), (right))
+#define IEEESPDiv(left, right) clib3_ieee_float2(84, (left), (right))
+#endif
+
+
 /****************************************************************************/
 
 #endif /* IEEE_FLOATING_POINT_SUPPORT */

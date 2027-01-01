@@ -48,15 +48,16 @@
 asm("                               \n\
                                     \n\
 	.text                            \n\
-	.even                            \n\
+	.p2align 1                            \n\
                                     \n\
-	.globl	___divsi4               \n\
-	.globl	___UtilityBase          \n\
+	.globl\t___divsi4               \n\
+	.globl\t___UtilityBase          \n\
                                     \n\
 ___divsi4:                          \n\
                                     \n\
-	movel	"A4(___UtilityBase)",a0    \n\
-	jmp		a0@(-150:W)             \n\
+	move.l\t"A4(___UtilityBase)",%a0    \n\
+	lea\t(-150,%a0),%a0 \n\
+	jmp\t(%a0) \n\
                                     \n\
 ");
 #else

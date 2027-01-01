@@ -94,10 +94,30 @@ extern "C" {
 
 /****************************************************************************/
 
+#ifdef CLIB3_BUILDING_RUNTIME
 extern int opterr;
+#else
+extern int *__clib3_addr_opterr(void);
+#define opterr (*__clib3_addr_opterr())
+#endif
+#ifdef CLIB3_BUILDING_RUNTIME
 extern int optind;
+#else
+extern int *__clib3_addr_optind(void);
+#define optind (*__clib3_addr_optind())
+#endif
+#ifdef CLIB3_BUILDING_RUNTIME
 extern int optopt;
+#else
+extern int *__clib3_addr_optopt(void);
+#define optopt (*__clib3_addr_optopt())
+#endif
+#ifdef CLIB3_BUILDING_RUNTIME
 extern char * optarg;
+#else
+extern char **__clib3_addr_optarg(void);
+#define optarg (*__clib3_addr_optarg())
+#endif
 
 /****************************************************************************/
 

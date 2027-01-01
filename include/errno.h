@@ -49,7 +49,12 @@ extern "C" {
 
 /****************************************************************************/
 
+#ifdef CLIB3_BUILDING_RUNTIME
 extern int errno;
+#else
+extern int *__clib3_addr_errno(void);
+#define errno (*__clib3_addr_errno())
+#endif
 #if defined(__m68k__)
 extern int *__errno(void);
 #endif

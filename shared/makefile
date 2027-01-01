@@ -1,98 +1,117 @@
-# The resident image uses GNU ld's Amiga data-to-data relocation table.
-CC = m68k-amigaos-gcc
-LD = m68k-amigaos-ld
-NM = m68k-amigaos-nm
-AR = m68k-amigaos-ar
+# The runtime image uses standard 32-bit Hunk relocations.
+include toolchain.mk ../src/objects.mk
 PYTHON ?= python3
-CLANG ?= clang
 VAMOS ?= vamos
 OUTPUT ?= ../bin
+TARGET := clib3.library
+INSTALLDIR ?= /mnt/d/WinUAE_Share
+INSTALLNAME ?= $(TARGET)
 OBJDIR := $(if $(filter $(abspath ../bin),$(abspath $(OUTPUT))),../obj/shared,$(OUTPUT)/obj)
-CFLAGS ?= -Os
-LIBGCC ?= $(shell $(CC) -m68000 -print-libgcc-file-name)
-LD_SCRIPT ?= $(shell $(CC) -print-file-name=ldscripts/amiga_bss.x)
-PROFILE := ../obj/small_data
+CFLAGS ?= -Os -fno-builtin
+LIBGCC ?= $(abspath $(shell $(CLANG) -print-resource-dir)/../../../sdk/clib3/lib/libgcc.a)
+PROFILE := ../obj/runtime
+
+WITH_UNIX := $(if $(filter 1,$(SHARED_UNIX)),1,0)
+WITH_NET := $(if $(filter 1,$(SHARED_NET)),1,0)
+PROFILE_FLAGS := -DCLIB3_WITH_UNIX=$(WITH_UNIX) -DCLIB3_WITH_NET=$(WITH_NET)
+PROFILE_STAMP := $(OBJDIR)/.profile-$(WITH_UNIX)-$(WITH_NET)
 
 HEADERS := $(shell find ../include -type f -name '*.h')
 
-.PHONY: all clean test
+.PHONY: all install clean test
 
-GENERATED := $(OUTPUT)/vectors.S $(OUTPUT)/imports.S $(OUTPUT)/exports.txt \
-    $(patsubst ../include/%,$(OUTPUT)/include/%,$(HEADERS))
+all: $(OUTPUT)/$(TARGET) $(OBJDIR)/libclib3-import.a $(OBJDIR)/clib3crt0.o
 
-all: $(OUTPUT)/clib3.library $(OUTPUT)/libclib3-import.a $(OBJDIR)/clib3crt0.o $(GENERATED)
+install: $(OUTPUT)/$(TARGET)
+	$(call status,Installing,$(INSTALLDIR)/$(INSTALLNAME))
+	$(Q)install -D -m 755 "$<" "$(INSTALLDIR)/$(INSTALLNAME)"
 
 $(OUTPUT) $(OBJDIR):
-	mkdir -p "$@"
+	$(Q)mkdir -p "$@"
 
-$(OBJDIR)/resident.o: resident.c interface.h version.h | $(OBJDIR)
-	$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) -fno-toplevel-reorder -c "$<" -o "$@"
+$(OBJDIR)/library.o: library.c interface.h version.h exports.def $(PROFILE_STAMP) | $(OBJDIR)
+	$(call status,Compiling,$(notdir $<))
+	$(Q)$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) $(NDK_CFLAGS) $(PROFILE_FLAGS) -c "$<" -o "$@"
 
 $(OBJDIR)/runtime.o: runtime.c interface.h | $(OBJDIR)
-	$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) -fbaserel -c "$<" -o "$@"
+	$(call status,Compiling,$(notdir $<))
+	$(Q)$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) -c "$<" -o "$@"
 
-$(OBJDIR)/client.o: client.c interface.h version.h | $(OBJDIR)
-	$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) -ffixed-a4 -c "$<" -o "$@"
+$(OBJDIR)/client.o: client.c interface.h version.h $(PROFILE_STAMP) | $(OBJDIR)
+	$(call status,Compiling,$(notdir $<))
+	$(Q)$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) $(PROFILE_FLAGS) -c "$<" -o "$@"
 
 $(OBJDIR)/constructors.o: ../src/stdlib_constructor_begin.c interface.h $(HEADERS) | $(OBJDIR)
-	$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) -fbaserel -DSMALL_DATA -DCLIB2_HUNK_LISTS \
-		-DCLIB3_SHARED_RUNTIME -DNDEBUG -I../include -I../src -c "$<" -o "$@"
+	$(call status,Compiling,$(notdir $<))
+	$(Q)$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) -DCLIB2_HUNK_LISTS \
+		-DCLIB3_BUILDING_RUNTIME -DCLIB3_SHARED_RUNTIME -DNDEBUG -I../include -I../src -c "$<" -o "$@"
 
 $(OBJDIR)/main.o: ../src/stdlib_main.c interface.h $(HEADERS) | $(OBJDIR)
-	$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) -fbaserel -DSMALL_DATA -DCLIB2_HUNK_LISTS \
-		-DCLIB3_SHARED_RUNTIME -DUSE_64_BIT_INTS -DNDEBUG -I../include -I../src -c "$<" -o "$@"
-
-$(OBJDIR)/run.o: run.S | $(OBJDIR)
-	$(CC) -m68000 -c "$<" -o "$@"
+	$(call status,Compiling,$(notdir $<))
+	$(Q)$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) $(NDK_CFLAGS) -DCLIB2_HUNK_LISTS \
+		-DCLIB3_BUILDING_RUNTIME -DCLIB3_SHARED_RUNTIME -DUSE_64_BIT_INTS -DNDEBUG -I../include -I../src -c "$<" -o "$@"
 
 $(OBJDIR)/clib3crt0.o: entry.S | $(OBJDIR)
-	$(CC) -m68000 -c "$<" -o "$@"
+	$(call status,Assembling,$(notdir $<))
+	$(Q)$(CC) -m68000 -c "$<" -o "$@"
 
-# Prefer math's FP-capable stdio and wchar implementations and optionally
-# select the Unix and net profiles from the resident's object manifest.
--include $(PROFILE)/shared-objects.mk
-UNIX_NAMES := $(if $(filter 1,$(SHARED_UNIX)),$(UNIX_NAMES))
-NET_NAMES := $(if $(filter 1,$(SHARED_NET)),$(NET_NAMES))
+# Prefer math's FP-capable stdio and wchar implementations.
+UNIX_PROFILE := $(if $(filter 1,$(SHARED_UNIX)),$(UNIX_NAMES))
+NET_PROFILE := $(if $(filter 1,$(SHARED_NET)),$(NET_NAMES))
 MATH_OBJECTS := $(addprefix $(PROFILE)/libm_objs/,$(MATH_NAMES))
-C_OBJECTS := $(addprefix $(PROFILE)/libc_objs/,    $(filter-out $(MATH_NAMES) $(UNIX_NAMES) $(NET_NAMES) stdlib_constructor_begin.o stdlib_main.o,$(C_NAMES)))
-UNIX_OBJECTS := $(addprefix $(PROFILE)/libunix_objs/,$(filter-out $(MATH_NAMES) $(NET_NAMES) stdlib_main.o,$(UNIX_NAMES)))
-NET_OBJECTS := $(addprefix $(PROFILE)/libnet_objs/,$(filter-out $(MATH_NAMES),$(NET_NAMES)))
+C_OBJECTS := $(addprefix $(PROFILE)/libc_objs/,    $(filter-out $(MATH_NAMES) $(UNIX_PROFILE) $(NET_PROFILE) stdlib_constructor_begin.o stdlib_main.o,$(C_NAMES)))
+UNIX_OBJECTS := $(addprefix $(PROFILE)/libunix_objs/,$(filter-out $(MATH_NAMES) $(NET_PROFILE) stdlib_main.o,$(UNIX_PROFILE)))
+NET_OBJECTS := $(addprefix $(PROFILE)/libnet_objs/,$(filter-out $(MATH_NAMES),$(NET_PROFILE)))
 OBJECTS := $(C_OBJECTS) $(MATH_OBJECTS) $(UNIX_OBJECTS) $(NET_OBJECTS)
 SUPPORT := $(PROFILE)/libamiga_objs/libamiga.a $(PROFILE)/libdebug_objs/libdebug.a
-PROFILE_STAMP := $(OUTPUT)/.profile-$(if $(UNIX_NAMES),unix,native)-$(if $(NET_NAMES),net,local)
+$(PROFILE_STAMP): | $(OBJDIR)
+	$(Q)rm -f "$(OBJDIR)"/.profile-*
+	$(Q)touch "$@"
 
-$(PROFILE_STAMP): | $(OUTPUT)
-	rm -f "$(OUTPUT)"/.profile-*
-	touch "$@"
+$(OBJDIR)/vectors.o: vectors.c interface.h exports.def $(PROFILE_STAMP)
+	$(call status,Compiling,$(notdir $<))
+	$(Q)$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) $(PROFILE_FLAGS) -c "$<" -o "$@"
 
-$(GENERATED) &: makefile generate.py interface.h $(LIBGCC) $(OBJECTS) $(SUPPORT) $(HEADERS) $(PROFILE_STAMP) | $(OUTPUT)
-	test -n "$(strip $(C_OBJECTS))" && test -n "$(strip $(MATH_OBJECTS))"
-	rm -rf "$(OUTPUT)/include"
-	mkdir -p "$(OUTPUT)/include"
-	cp -R ../include/. "$(OUTPUT)/include/"
-	$(PYTHON) generate.py --profile "$(notdir $(PROFILE_STAMP))" --nm "$(NM)" --libgcc "$(LIBGCC)" --include ../include --output "$(OUTPUT)" $(OBJECTS)
+$(OBJDIR)/imports.o: imports.S interface.h exports.def $(PROFILE_STAMP)
+	$(call status,Assembling,$(notdir $<))
+	$(Q)$(CC) -m68000 $(CPPFLAGS) $(PROFILE_FLAGS) -c "$<" -o "$@"
 
-$(OBJDIR)/vectors.o: $(OUTPUT)/vectors.S | $(OBJDIR)
-	$(CC) -m68000 -c "$(OUTPUT)/vectors.S" -o "$@"
+$(OBJDIR)/dispatch.o: dispatch.S exports.def $(PROFILE_STAMP)
+	$(call status,Assembling,$(notdir $<))
+	$(Q)$(CC) -m68000 $(CPPFLAGS) $(PROFILE_FLAGS) -c "$<" -o "$@"
 
-$(OBJDIR)/imports.o: $(OUTPUT)/imports.S | $(OBJDIR)
-	$(CC) -m68000 -c "$(OUTPUT)/imports.S" -o "$@"
+$(OBJDIR)/libclib3-import.a: $(OBJDIR)/client.o $(OBJDIR)/imports.o
+	$(call status,Archiving,$(notdir $@))
+	$(Q)$(AR) rcs "$@" $^
 
-$(OUTPUT)/libclib3-import.a: $(OBJDIR)/client.o $(OBJDIR)/imports.o | $(OUTPUT)
-	$(AR) rcs "$@" $^
+$(OBJDIR)/runtime.hunk: $(OBJDIR)/vectors.o $(OBJDIR)/runtime.o $(OBJDIR)/constructors.o $(OBJDIR)/main.o $(OBJECTS) $(SUPPORT) $(LIBGCC) ../src/objects.mk
+	$(call status,Linking,$(notdir $@))
+	$(Q)$(LD) -e _clib3_runtime_main --strip-debug -o "$@" $(filter-out ../src/objects.mk,$^)
 
-$(OUTPUT)/clib3.library: $(OBJDIR)/resident.o $(OBJDIR)/run.o $(OBJDIR)/runtime.o 		$(OBJDIR)/vectors.o $(OBJDIR)/constructors.o $(OBJDIR)/main.o $(OBJECTS) $(SUPPORT) | $(OUTPUT)
-	$(LD) -m amiga_bss -T "$(LD_SCRIPT)" -amiga-datadata-reloc -o "$@" 		$^ "$(LIBGCC)"
+$(OBJDIR)/runtime.bin: $(OBJDIR)/runtime.hunk pack-runtime.py
+	$(call status,Packing,$(notdir $@))
+	$(Q)$(PYTHON) pack-runtime.py "$<" "$@"
 
-$(OUTPUT)/smoke: smoke.c interface.h $(OBJDIR)/clib3crt0.o $(OUTPUT)/libclib3-import.a $(GENERATED)
-	$(CLANG) --target=m68k-unknown-amigaos3 -m68000 -Os -ffixed-a4 -fno-builtin \
-		-nostdlib -fuse-ld=lld -I"$(OUTPUT)/include" "$(OBJDIR)/clib3crt0.o" smoke.c \
-		"$(OUTPUT)/libclib3-import.a" "$(LIBGCC)" -Wl,-e,_entry -o "$@"
+$(OBJDIR)/image.o: image.S $(OBJDIR)/runtime.bin
+	$(call status,Assembling,$(notdir $<))
+	$(Q)$(CC) -m68000 -DCLIB3_IMAGE='"$(OBJDIR)/runtime.bin"' -c "$<" -o "$@"
 
-test: all $(OUTPUT)/smoke
-	./test.sh "$(VAMOS)" "$(abspath $(OUTPUT))"
+$(OUTPUT)/$(TARGET): $(OBJDIR)/library.o $(OBJDIR)/dispatch.o $(OBJDIR)/image.o | $(OUTPUT)
+	$(call status,Linking,$(notdir $@))
+	$(Q)$(LD) -e __start -o "$@" $^
+
+$(OBJDIR)/smoke: smoke.c interface.h exports.def $(HEADERS) $(OBJDIR)/clib3crt0.o $(OBJDIR)/libclib3-import.a
+	$(call status,Linking,$(notdir $@))
+	$(Q)$(CLANG) --no-default-config --target=m68k-unknown-amigaos3 -m68000 -Os -fno-builtin $(PROFILE_FLAGS) \
+		-nostdlib -fuse-ld=lld -I../include "$(OBJDIR)/clib3crt0.o" smoke.c \
+		"$(OBJDIR)/libclib3-import.a" "$(LIBGCC)" -Wl,-e,_entry -o "$@"
+
+test: all $(OBJDIR)/smoke
+	$(call status,Testing,smoke)
+	$(Q)./test.sh "$(VAMOS)" "$(abspath $(OUTPUT))" "$(abspath $(OBJDIR)/smoke)"
+
+$(addprefix $(OBJDIR)/,library.o runtime.o client.o constructors.o main.o clib3crt0.o vectors.o imports.o dispatch.o image.o): makefile toolchain.mk
 
 clean:
-	rm -rf "$(OUTPUT)/include" "$(OBJDIR)"
-	rm -f "$(OUTPUT)"/.profile-* $(addprefix "$(OUTPUT)"/,		clib3.library libclib3-import.a clib3crt0.o exports.txt vectors.S imports.S \
-		resident.o runtime.o client.o constructors.o main.o run.o vectors.o imports.o smoke)
+	$(Q)rm -rf "$(OBJDIR)"
+	$(Q)rm -f "$(OUTPUT)/$(TARGET)"

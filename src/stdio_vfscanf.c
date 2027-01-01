@@ -1287,7 +1287,7 @@ scan_format(FILE *stream,const wchar_t **input,const char *format,
 			{
 				if(NOT assignment_suppressed)
 				{
-					void * next_parameter;
+					void * UNUSED next_parameter;
 
 					assert( arg != NULL );
 

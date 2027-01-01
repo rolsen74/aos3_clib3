@@ -109,7 +109,7 @@ STATIC VOID delete_file_lock_node(struct FileLockNode *fln);
 STATIC LONG create_file_lock_node(struct fd *fd, struct FileLockNode **result_ptr);
 STATIC LONG find_file_lock_node_by_file_handle(struct FileLockSemaphore *fls, BPTR file_handle, struct FileLockNode **result_ptr);
 STATIC LONG find_file_lock_node_by_drawer_and_name(struct FileLockSemaphore *fls, BPTR dir_lock, STRPTR file_name, struct FileLockNode **result_ptr);
-STATIC struct LockedRegionNode *find_colliding_region(struct FileLockNode *fln, LONG start, LONG stop, BOOL shared);
+STATIC struct LockedRegionNode *find_colliding_region(struct FileLockNode *fln, LONG start, LONG stop, LONG shared);
 STATIC VOID cleanup_locked_records(struct fd * fd);
 
 /****************************************************************************/
@@ -139,7 +139,6 @@ obtain_file_lock_semaphore(BOOL shared)
 	if(FileLockSemaphore == NULL && __file_lock_semaphore_name != NULL && __file_lock_semaphore_name[0] != '\0')
 	{
 		struct FileLockSemaphore * fls = NULL;
-		char * semaphore_name_copy = NULL;
 
 		/* We allocate the new semaphore first, so that we don't spend
 		   any time in Forbid() allocating memory. */
@@ -176,8 +175,6 @@ obtain_file_lock_semaphore(BOOL shared)
 
 				FileLockSemaphore = fls;
 				fls = NULL;
-
-				semaphore_name_copy = NULL;
 			}
 			else
 			{
@@ -573,7 +570,7 @@ find_file_lock_node_by_file_handle(
 /****************************************************************************/
 
 STATIC struct LockedRegionNode *
-find_colliding_region(struct FileLockNode * fln,LONG start,LONG stop,BOOL shared)
+find_colliding_region(struct FileLockNode * fln,LONG start,LONG stop,LONG shared)
 {
 	struct LockedRegionNode * result = NULL;
 	struct LockedRegionNode * lrn;

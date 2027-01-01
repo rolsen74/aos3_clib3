@@ -1,7 +1,8 @@
     .text
     .globl _entry
 _entry:
-    jmp __start
+    move.l #__start,%a0
+    jmp (%a0)
 
     .section .list___CTOR_LISA__,"ax"
     .globl ___CTOR_LIST__

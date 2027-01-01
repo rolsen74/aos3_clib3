@@ -72,9 +72,9 @@ __assertion_failure(
 		if(__no_standard_io || __WBenchMsg != NULL)
 		{
 
-			struct Library * IntuitionBase;
+			struct IntuitionBase * IntuitionBase;
 
-			IntuitionBase = OpenLibrary("intuition.library",37);
+			IntuitionBase = (struct IntuitionBase *)OpenLibrary("intuition.library",37);
 
 			if(IntuitionBase != NULL)
 			{
@@ -90,7 +90,7 @@ __assertion_failure(
 				EasyRequest(NULL,&es,NULL,
 					expression,file_name,line_number);
 
-				CloseLibrary(IntuitionBase);
+				CloseLibrary((struct Library *)IntuitionBase);
 			}
 
 			abort();
@@ -113,9 +113,9 @@ __assertion_failure(
 			else
 			{
 				
-				struct Library * DOSBase;
+				struct DosLibrary * DOSBase;
 
-				DOSBase = OpenLibrary("dos.library",37);
+				DOSBase = (struct DosLibrary *)OpenLibrary("dos.library",37);
 
 				if(DOSBase != NULL)
 				{
@@ -145,7 +145,7 @@ __assertion_failure(
 								expression);
 					}
 
-					CloseLibrary(DOSBase);
+					CloseLibrary((struct Library *)DOSBase);
 				}
 
 				_exit(EXIT_FAILURE);

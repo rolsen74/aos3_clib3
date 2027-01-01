@@ -244,7 +244,7 @@ close_libraries(VOID)
 
 	if(DOSBase != NULL)
 	{
-		CloseLibrary(DOSBase);
+		CloseLibrary((struct Library *)DOSBase);
 		DOSBase = NULL;
 	}
 }

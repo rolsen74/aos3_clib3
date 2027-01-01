@@ -2,8 +2,12 @@
 #define CLIB3_SHARED_VERSION_H
 
 #define CLIB3_LIBRARY_NAME "clib3.library"
-#define CLIB3_LIBRARY_VERSION 1
+#define CLIB3_LIBRARY_VERSION 3
 #define CLIB3_LIBRARY_REVISION 0
+
+#define CLIB3_ABI_REVISION 2
+#define CLIB3_ABI ((CLIB3_LIBRARY_VERSION << 24) | (CLIB3_ABI_REVISION << 8) | \
+                   (CLIB3_WITH_UNIX << 1) | CLIB3_WITH_NET)
 
 #define CLIB3_STRINGIFY_(value) #value
 #define CLIB3_STRINGIFY(value) CLIB3_STRINGIFY_(value)
