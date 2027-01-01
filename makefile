@@ -551,6 +551,7 @@ C_LIB = \
 	wchar_wcsrchr.o \
 	wchar_wcsrtombs.o \
 	wchar_wcsspn.o \
+	wchar_wcsstr.o \
 	wchar_wcstok.o \
 	wchar_wcstol.o \
 	wchar_wcstoll.o \
