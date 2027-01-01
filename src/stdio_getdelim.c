@@ -65,6 +65,7 @@ getdelim(char **line,size_t *capacity,int delimiter,FILE *stream)
 
 		(*line)[length++] = (char)c;
 		(*line)[length] = '\0';
+		result = (ssize_t)length;
 
 		if(c == (unsigned char)delimiter)
 			break;
@@ -72,8 +73,6 @@ getdelim(char **line,size_t *capacity,int delimiter,FILE *stream)
 
 	if(c == EOF && FLAG_IS_CLEAR(file->iob_Flags,IOBF_EOF_REACHED))
 		goto error;
-	if(length != 0)
-		result = (ssize_t)length;
 	goto out;
 
  unread:
@@ -85,6 +84,7 @@ getdelim(char **line,size_t *capacity,int delimiter,FILE *stream)
 	}
  error:
 	SET_FLAG(file->iob_Flags,IOBF_ERROR);
+	result = -1;
  out:
 	funlockfile(stream);
 	return(result);
