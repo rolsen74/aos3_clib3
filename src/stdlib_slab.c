@@ -566,6 +566,7 @@ __slab_free(void * address,size_t allocation_size)
 		if(slab_list != NULL)
 		{
 			struct SlabNode * sn;
+			volatile ULONG * use_count;
 
 			assert( chunk_size <= __slab_data.sd_StandardSlabSize );
 
@@ -654,12 +655,14 @@ __slab_free(void * address,size_t allocation_size)
 
 			assert( sn->sn_UseCount > 0 );
 
-			sn->sn_UseCount--;
+			/* Reload the count to avoid a privileged MOVE from SR on 68010 and later. */
+			use_count = &sn->sn_UseCount;
+			--*use_count;
 
 			/* If this slab is empty, mark it as unused and
 			 * allow it to be purged.
 			 */
-			if(sn->sn_UseCount == 0)
+			if(*use_count == 0)
 			{
 				D(("slab is now empty"));
 
