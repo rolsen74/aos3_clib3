@@ -38,7 +38,7 @@
 /****************************************************************************/
 
 size_t
-mbsrtowcs(wchar_t *pwcs,const char **src,size_t n,mbstate_t *ps)
+mbsnrtowcs(wchar_t *dst,const char **src,size_t input_limit,size_t len,mbstate_t *ps)
 {
 	const unsigned char *s;
 	size_t count = 0;
@@ -49,32 +49,43 @@ mbsrtowcs(wchar_t *pwcs,const char **src,size_t n,mbstate_t *ps)
 		return((size_t)-1);
 	}
 
-	s = (const unsigned char *)(*src);
+	s = (const unsigned char *)*src;
 	if(s == NULL)
 		return(0);
 
-	if(pwcs == NULL)
-		return(strlen(*src));
-
-	while(count < n)
+	while(count < input_limit && (dst == NULL || count < len))
 	{
-		unsigned char c = (*s++);
+		unsigned char c = s[count];
 
-		pwcs[count] = (wchar_t)c;
+		if(dst != NULL)
+			dst[count] = (wchar_t)c;
+
 		if(c == 0)
 		{
-			(*src) = NULL;
-			if(ps != NULL)
-				(*ps) = 0;
+			if(dst != NULL)
+			{
+				*src = NULL;
+				if(ps != NULL)
+					*ps = 0;
+			}
 			return(count);
 		}
 
 		count++;
 	}
 
-	(*src) = (const char *)s;
-	if(count != 0 && ps != NULL)
-		(*ps) = 0;
+	if(dst != NULL)
+	{
+		*src = (const char *)(s + count);
+		if(count != 0 && ps != NULL)
+			*ps = 0;
+	}
 
 	return(count);
+}
+
+size_t
+mbsrtowcs(wchar_t *dst,const char **src,size_t len,mbstate_t *ps)
+{
+	return(mbsnrtowcs(dst,src,(size_t)-1,len,ps));
 }
