@@ -791,6 +791,9 @@ MATH_LIB = \
 	math_d_lgamma.o \
 	math_f_lgamma.o \
 	math_d_llrint.o \
+	math_f_llrint.o \
+	math_d_llround.o \
+	math_f_llround.o \
 	math_d_log.o \
 	math_d_log10.o \
 	math_f_log10.o \
