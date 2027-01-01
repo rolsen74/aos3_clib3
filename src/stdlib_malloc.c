@@ -33,6 +33,8 @@
 
 /*#define DEBUG*/
 
+#include <stdint.h>
+
 #ifndef _STDLIB_HEADERS_H
 #include "stdlib_headers.h"
 #endif /* _STDLIB_HEADERS_H */
@@ -72,13 +74,125 @@ struct MemoryTree NOCOMMON __memory_tree;
 APTR			NOCOMMON __memory_pool;
 struct MinList	NOCOMMON __memory_list;
 
-/****************************************************************************/
+#define ALIGNED_BUCKETS 64
+
+static struct AlignedAllocation *aligned_allocations[ALIGNED_BUCKETS];
+
+STATIC void *allocate_memory(size_t size,BOOL never_free,const char *file,int line,int *error);
+
+STATIC size_t
+aligned_bucket(void *address)
+{
+	uintptr_t value = (uintptr_t)address;
+
+	return(((value >> 2) ^ (value >> 8) ^ (value >> 14) ^ (value >> 20) ^ (value >> 26))
+		& (ALIGNED_BUCKETS - 1));
+}
+
+struct AlignedAllocation **
+__find_aligned_memory(void *address)
+{
+	struct AlignedAllocation **link = &aligned_allocations[aligned_bucket(address)];
+
+	while(*link != NULL && (*link)->address != address)
+		link = &(*link)->next;
+
+	return(link);
+}
+
+/* The callback inspects the stack pointer, so keep it in the caller. */
+#define RECLAIM_ALLOCA_MEMORY(file,line) \
+	do \
+	{ \
+		__memory_lock(); \
+		if(__alloca_cleanup != NULL) \
+			(*__alloca_cleanup)(file,line); \
+		__memory_unlock(); \
+	} while(0)
+
+int
+posix_memalign(void **pointer,size_t alignment,size_t size)
+{
+	struct AlignedAllocation *entry;
+	struct AlignedAllocation **bucket;
+	size_t overhead;
+	int error = 0;
+
+	if(pointer == NULL || alignment < sizeof(void *) || (alignment & (alignment - 1)) != 0)
+		return(EINVAL);
+
+	if(size == 0)
+		size = 1;
+
+	if(alignment == sizeof(void *))
+	{
+		void *result;
+
+		RECLAIM_ALLOCA_MEMORY(NULL,0);
+		result = allocate_memory(size,FALSE,NULL,0,&error);
+		if(result == NULL)
+			return(error);
+
+		*pointer = result;
+		return(0);
+	}
+
+	overhead = sizeof(*entry) + alignment - 1;
+	if(size > (size_t)-1 - overhead)
+		return(ENOMEM);
+
+	RECLAIM_ALLOCA_MEMORY(NULL,0);
+	entry = allocate_memory(size + overhead,FALSE,NULL,0,&error);
+	if(entry == NULL)
+		return(error);
+
+	entry->size = size;
+	entry->address = (unsigned char *)(entry + 1)
+		+ ((-(uintptr_t)(entry + 1)) & (alignment - 1));
+
+	__memory_lock();
+	bucket = &aligned_allocations[aligned_bucket(entry->address)];
+	entry->next = *bucket;
+	*bucket = entry;
+	__memory_unlock();
+
+	*pointer = entry->address;
+	return(0);
+}
 
 void *
-__allocate_memory(size_t size,BOOL never_free,const char *debug_file_name UNUSED,int debug_line_number UNUSED)
+aligned_alloc(size_t alignment,size_t size)
+{
+	void *result;
+	int error;
+
+	if(alignment == 0 || (alignment & (alignment - 1)) != 0 || size % alignment != 0)
+	{
+		__set_errno(EINVAL);
+		return(NULL);
+	}
+
+	if(alignment < sizeof(void *))
+		alignment = sizeof(void *);
+
+	error = posix_memalign(&result,alignment,size);
+	if(error != 0)
+	{
+		__set_errno(error);
+		return(NULL);
+	}
+
+	return(result);
+}
+
+/****************************************************************************/
+
+STATIC void *
+allocate_memory(size_t size,BOOL never_free,const char *debug_file_name UNUSED,int debug_line_number UNUSED,int *error)
 {
 	struct MemoryNode * mn;
 	size_t allocation_size;
+	int failure = 0;
 	void * result = NULL;
 
 	#if defined(UNIX_PATH_SEMANTICS)
@@ -99,14 +213,14 @@ __allocate_memory(size_t size,BOOL never_free,const char *debug_file_name UNUSED
 	/* Zero length allocations are by default rejected. */
 	if(size == 0)
 	{
-		__set_errno(EINVAL);
+		failure = EINVAL;
 		goto out;
 	}
 
 	if(__free_memory_threshold > 0 && AvailMem(MEMF_ANY|MEMF_LARGEST) < __free_memory_threshold)
 	{
 		SHOWMSG("not enough free memory available to safely proceed with allocation");
-		__set_errno(ENOMEM);
+		failure = ENOMEM;
 		goto out;
 	}
 
@@ -131,7 +245,7 @@ __allocate_memory(size_t size,BOOL never_free,const char *debug_file_name UNUSED
 	/* Integer overflow has occured? */
 	if(size == 0 || allocation_size < size)
 	{
-		__set_errno(ENOMEM);
+		failure = ENOMEM;
 		goto out;
 	}
 
@@ -142,7 +256,7 @@ __allocate_memory(size_t size,BOOL never_free,const char *debug_file_name UNUSED
 	 */
 	if(allocation_size & MN_SIZE_NEVERFREE)
 	{
-		__set_errno(ENOMEM);
+		failure = ENOMEM;
 		goto out;
 	}
 
@@ -235,7 +349,7 @@ __allocate_memory(size_t size,BOOL never_free,const char *debug_file_name UNUSED
 	if(mn == NULL)
 	{
 		SHOWMSG("not enough memory");
-		__set_errno(ENOMEM);
+		failure = ENOMEM;
 		goto out;
 	}
 
@@ -317,9 +431,21 @@ __allocate_memory(size_t size,BOOL never_free,const char *debug_file_name UNUSED
 	}
 	#endif /* __MEM_DEBUG_LOG */
 
+	if(error != NULL)
+		*error = failure;
+	else if(failure != 0)
+		__set_errno(failure);
+
 	__memory_unlock();
 
 	return(result);
+}
+
+/****************************************************************************/
+void *
+__allocate_memory(size_t size,BOOL never_free,const char *file,int line)
+{
+	return(allocate_memory(size,never_free,file,line,NULL));
 }
 
 /****************************************************************************/
@@ -329,13 +455,7 @@ __malloc(size_t size,const char * file,int line)
 {
 	void * result = NULL;
 
-	__memory_lock();
-
-	/* Try to get rid of now unused memory. */
-	if(__alloca_cleanup != NULL)
-		(*__alloca_cleanup)(file,line);
-
-	__memory_unlock();
+	RECLAIM_ALLOCA_MEMORY(file,line);
 
 	#ifdef __MEM_DEBUG
 	{
@@ -405,6 +525,8 @@ __memory_unlock(void)
 STDLIB_DESTRUCTOR(stdlib_memory_exit)
 {
 	ENTER();
+
+	memset(aligned_allocations,0,sizeof(aligned_allocations));
 
 	#ifdef __MEM_DEBUG
 	{

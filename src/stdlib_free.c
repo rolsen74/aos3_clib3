@@ -521,6 +521,7 @@ VOID
 __free_memory(void * ptr,BOOL force,const char * file,int line)
 {
 	struct MemoryNode * mn;
+	struct AlignedAllocation **aligned;
 
 	assert(ptr != NULL);
 
@@ -533,6 +534,17 @@ __free_memory(void * ptr,BOOL force,const char * file,int line)
 			__check_memory_allocations(file,line);*/
 	}
 	#endif /* __MEM_DEBUG */
+
+	__memory_lock();
+	aligned = __find_aligned_memory(ptr);
+	if(*aligned != NULL)
+	{
+		struct AlignedAllocation *entry = *aligned;
+
+		*aligned = entry->next;
+		ptr = entry;
+	}
+	__memory_unlock();
 
 	mn = __find_memory_node(ptr);
 

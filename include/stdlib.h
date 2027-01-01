@@ -90,6 +90,8 @@ extern size_t wcstombs(char *s, const wchar_t *pwcs, size_t n);
 /****************************************************************************/
 
 extern void *malloc(size_t size);
+extern int posix_memalign(void **pointer,size_t alignment,size_t size);
+extern void *aligned_alloc(size_t alignment,size_t size);
 extern void *calloc(size_t num_elements,size_t element_size);
 extern void free(void *ptr);
 extern void *realloc(void *ptr,size_t size);

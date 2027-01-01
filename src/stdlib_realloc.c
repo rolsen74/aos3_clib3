@@ -78,12 +78,29 @@ __realloc(void *ptr,size_t size,const char * file,int line)
 	{
 		size_t old_size;
 		struct MemoryNode * mn;
+		struct AlignedAllocation **aligned;
 		BOOL reallocate;
 
 		assert( ptr != NULL );
 
 		__memory_lock();
 		locked = TRUE;
+
+		aligned = __find_aligned_memory(ptr);
+		if(*aligned != NULL)
+		{
+			struct AlignedAllocation *entry = *aligned;
+			size_t copied = size < entry->size ? size : entry->size;
+
+			result = __malloc(size,file,line);
+			if(result != NULL)
+			{
+				memcpy(result,ptr,copied);
+				*aligned = entry->next;
+				__free_memory(entry,FALSE,file,line);
+			}
+			goto out;
+		}
 
 		/* Try to find the allocation in the list. */
 		mn = __find_memory_node(ptr);

@@ -161,6 +161,16 @@ extern char * __getcwd(char * buffer,size_t buffer_size,const char *file,int lin
  */
 #define GET_MN_SIZE(mn) ((mn)->mn_Size & ~MN_SIZE_NEVERFREE)
 
+struct AlignedAllocation
+{
+	struct AlignedAllocation *next;
+	void *address;
+	size_t size;
+};
+
+/* The caller must hold the memory lock. */
+extern struct AlignedAllocation **__find_aligned_memory(void *address);
+
 struct MemoryNode
 {
 #ifdef __MEM_DEBUG
