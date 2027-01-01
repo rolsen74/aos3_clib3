@@ -41,6 +41,9 @@
 
 #ifndef _STDIO_HEADERS_H
 #include "stdio_headers.h"
+#include <wchar.h>
+#include <wctype.h>
+#include <stdint.h>
 #endif /* _STDIO_HEADERS_H */
 
 #ifndef _LOCALE_HEADERS_H
@@ -63,8 +66,89 @@
 
 /****************************************************************************/
 
-int
-vfscanf(FILE *stream, const char *format, va_list arg)
+STATIC int
+scan_get(FILE *stream,const wchar_t **input)
+{
+	if(input == NULL)
+		return(__getc(stream));
+
+	if(**input == L'\0')
+		return(EOF);
+
+	return(*(*input)++);
+}
+
+STATIC int
+scan_unget(int c,FILE *stream,const wchar_t **input)
+{
+	if(input == NULL)
+		return(ungetc(c,stream));
+
+	--(*input);
+	return(c);
+}
+
+STATIC BOOL
+in_wide_scanset(const wchar_t *set,size_t length,wint_t c)
+{
+	size_t i;
+
+	for(i = 0;i < length;i++)
+	{
+		if(set[i] == L'-' && i > 0 && i < length - 1)
+		{
+			if((wint_t)set[i-1] <= c && c <= (wint_t)set[i+1])
+				return(TRUE);
+			i++;
+		}
+		else if((wint_t)set[i] == c)
+		{
+			return(TRUE);
+		}
+	}
+	return(FALSE);
+}
+
+STATIC int
+store_scanned_char(void *dest,int position,int c,BOOL wide)
+{
+	if(wide)
+	{
+		if(dest != NULL)
+			((wchar_t *)dest)[position] = (wchar_t)c;
+	}
+	else
+	{
+		if((unsigned int)c > UCHAR_MAX)
+		{
+			__set_errno(EILSEQ);
+			return(-1);
+		}
+		if(dest != NULL)
+			((unsigned char *)dest)[position] = (unsigned char)c;
+	}
+	return(0);
+}
+
+#define SCAN_FORMAT_AT(index) (wide_format != NULL ? wide_format[(index)] : (unsigned char)format[(index)])
+#define SCAN_GET() scan_get(stream,input)
+#define SCAN_UNGET(c) scan_unget((c),stream,input)
+#define SCAN_SPACE(c) (wide_format != NULL ? iswspace((wint_t)(c)) : isspace(c))
+#define SCAN_LOWER(c) (wide_format != NULL ? towlower((wint_t)(c)) : tolower(c))
+#define SCAN_STORE(type,value) do { \
+	type *argument = va_arg(arg,type *); \
+	if(argument == NULL) \
+	{ \
+		__set_errno(EFAULT); \
+		goto out; \
+	} \
+	*argument = (type)(value); \
+} while(0)
+
+
+STATIC int
+scan_format(FILE *stream,const wchar_t **input,const char *format,
+	const wchar_t *wide_format,va_list arg)
 {
 	enum parameter_size_t
 	{
@@ -85,6 +169,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 	BOOL assignment_suppressed;
 	int maximum_field_width;
 	int result = EOF;
+	size_t format_pos = 0;
 	int num_conversions = 0;
 	int num_assignments = 0;
 	int conversion_type;
@@ -92,42 +177,40 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 	ENTER();
 
-	assert( stream != NULL && format != NULL );
-
 	if(__check_abort_enabled)
 		__check_abort();
 
-	flockfile(stream);
-
-	#if defined(CHECK_FOR_NULL_POINTERS)
+	if(stream != NULL)
 	{
-		if(stream == NULL || format == NULL)
+		flockfile(stream);
+		if(wide_format != NULL)
 		{
-			__set_errno(EFAULT);
-			goto out;
+			int orientation = fwide(stream,1);
+
+			if(orientation < 0)
+				__set_errno(EINVAL);
+			if(orientation <= 0)
+				goto out;
 		}
+		if(__fgetc_check(stream) < 0)
+			goto out;
+
+		if(wide_format == NULL)
+			clearerr(stream);
 	}
-	#endif /* CHECK_FOR_NULL_POINTERS */
 
-	if(__fgetc_check(stream) < 0)
-		goto out;
-
-	/* Just so we can detect errors and tell them apart from
-	   an 'end of file' condition. */
-	clearerr(stream);
-
-	while((c = (*(unsigned char *)format)) != '\0')
+	while((c = SCAN_FORMAT_AT(format_pos)) != '\0')
 	{
 		D(("next format character is '%lc'",c));
 
-		if(isspace(c))
+		if(SCAN_SPACE(c))
 		{
 			/* Skip all blank spaces in the stream. */
-			format++;
+			format_pos++;
 
-			while((c = __getc(stream)) != EOF)
+			while((c = SCAN_GET()) != EOF)
 			{
-				if(isspace(c))
+				if(SCAN_SPACE(c))
 				{
 					total_num_chars_read++;
 				}
@@ -136,7 +219,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 					/* End of the white space; we push the last
 					 * character read back into the stream.
 					 */
-					if(ungetc(c,stream) == EOF)
+					if(SCAN_UNGET(c) == EOF)
 						goto out;
 
 					/* Resume scanning. */
@@ -154,9 +237,9 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 			SHOWMSG("next character must match exactly");
 
 			/* Match the next character in the stream. */
-			format++;
+			format_pos++;
 
-			d = __getc(stream);
+			d = SCAN_GET();
 			if(d == EOF)
 			{
 				SHOWMSG("end of file");
@@ -177,7 +260,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 			{
 				SHOWMSG("it does not match");
 
-				if(ungetc(d,stream) == EOF)
+				if(SCAN_UNGET(d) == EOF)
 					goto out;
 
 				break;
@@ -187,9 +270,9 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 			continue;
 		}
 
-		format++;
+		format_pos++;
 
-		c = (*format);
+		c = SCAN_FORMAT_AT(format_pos);
 
 		if(c == '*')
 		{
@@ -199,9 +282,9 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 			 */
 			assignment_suppressed = TRUE;
 
-			format++;
+			format_pos++;
 
-			c = (*format);
+			c = SCAN_FORMAT_AT(format_pos);
 		}
 		else
 		{
@@ -217,7 +300,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 			/* This could be the field width specification. */
 			while(TRUE)
 			{
-				c = (*format);
+				c = SCAN_FORMAT_AT(format_pos);
 
 				if('0' <= c && c <= '9')
 				{
@@ -228,7 +311,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 					}
 
 					sum = 10 * sum + (c - '0');
-					format++;
+					format_pos++;
 				}
 				else
 				{
@@ -244,7 +327,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 			break;
 		}
 
-		c = (*format);
+		c = SCAN_FORMAT_AT(format_pos);
 
 		if(c == 'h')
 		{
@@ -253,7 +336,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 			SHOWMSG("short integer");
 
-			format++;
+			format_pos++;
 		}
 		else if (c == 'j')
 		{
@@ -261,7 +344,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 			SHOWMSG("largest integer");
 
-			format++;
+			format_pos++;
 		}
 		else if (c == 'l')
 		{
@@ -270,7 +353,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 			SHOWMSG("long integer");
 
-			format++;
+			format_pos++;
 		}
 		else if (c == 'L')
 		{
@@ -279,7 +362,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 			SHOWMSG("long double");
 
-			format++;
+			format_pos++;
 		}
 		else if (c == 't')
 		{
@@ -287,7 +370,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 			SHOWMSG("pointer difference");
 
-			format++;
+			format_pos++;
 		}
 		else if (c == 'z')
 		{
@@ -295,7 +378,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 			SHOWMSG("size");
 
-			format++;
+			format_pos++;
 		}
 		else if (c == '\0')
 		{
@@ -311,7 +394,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 		}
 
 		/* Now for the conversion type. */
-		c = (*format);
+		c = SCAN_FORMAT_AT(format_pos);
 		if(c == '\0')
 			break;
 
@@ -326,10 +409,10 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 				parameter_size = parameter_size_long_long;
 
-				format++;
+				format_pos++;
 
 				/* The conversion type follows. */
-				c = (*format);
+				c = SCAN_FORMAT_AT(format_pos);
 				if(c == '\0')
 					break;
 			}
@@ -343,10 +426,10 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 			SHOWMSG("byte-sized integer");
 
-			format++;
+			format_pos++;
 
 			/* The conversion type follows. */
-			c = (*format);
+			c = SCAN_FORMAT_AT(format_pos);
 			if(c == '\0')
 				break;
 		}
@@ -356,8 +439,8 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 			/* It's a pointer. */
 			case 'p':
 
-				conversion_type = 'x';
-				format++;
+				conversion_type = 'p';
+				format_pos++;
 				break;
 
 			/* It's a floating point number. */
@@ -366,11 +449,12 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 			case 'e':
 			case 'E':
 			case 'f':
+			case 'F':
 			case 'g':
 			case 'G':
 
 				conversion_type = 'f';
-				format++;
+				format_pos++;
 				break;
 
 			case 'c':	/* character(s) */
@@ -385,8 +469,8 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 			case '%':	/* the % character */
 			case '[':	/* a range of characters */
 
-				conversion_type = c;
-				format++;
+				conversion_type = c == 'X' ? 'x' : c;
+				format_pos++;
 				break;
 
 			default:
@@ -398,12 +482,11 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 		/* Skip any initial whitespace characters. Exceptions are %c, %n and %[. */
 		if(conversion_type != 'c' &&
 		   conversion_type != 'n' &&
-		   conversion_type != '%' &&
 		   conversion_type != '[')
 		{
-			while((c = __getc(stream)) != EOF)
+			while((c = SCAN_GET()) != EOF)
 			{
-				if(isspace(c))
+				if(SCAN_SPACE(c))
 				{
 					total_num_chars_read++;
 				}
@@ -412,7 +495,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 					/* End of the white space; we push the last
 					 * character read back into the stream.
 					 */
-					if(ungetc(c,stream) == EOF)
+					if(SCAN_UNGET(c) == EOF)
 						goto out;
 
 					/* Proceed with the conversion operation. */
@@ -427,7 +510,8 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 		if(conversion_type == 'c')
 		{
-			char * c_ptr;
+			void *c_ptr;
+			BOOL wide_result = parameter_size == parameter_size_long;
 			int i;
 
 			/* The maximum field width is actually the number
@@ -451,7 +535,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 				}
 				#endif /* CHECK_FOR_NULL_POINTERS */
 
-				c_ptr = va_arg(arg,char *);
+				c_ptr = wide_result ? (void *)va_arg(arg,wchar_t *) : (void *)va_arg(arg,char *);
 
 				assert( c_ptr != NULL );
 
@@ -472,7 +556,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 			for(i = 0 ; i < maximum_field_width ; i++)
 			{
-				c = __getc(stream);
+				c = SCAN_GET();
 				if(c == EOF)
 				{
 					/* Bail out if we hit the end of the stream. */
@@ -484,8 +568,8 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 				total_num_chars_read++;
 
-				if(NOT assignment_suppressed)
-					(*c_ptr++) = c;
+				if(store_scanned_char(c_ptr,num_chars_processed,c,wide_result) < 0)
+					goto out;
 
 				num_chars_processed++;
 			}
@@ -507,7 +591,8 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 				__long_double_t new_sum;
 				BOOL is_negative = FALSE;
 				BOOL decimal_point_matches = FALSE;
-				BOOL have_exponent = FALSE;
+				BOOL have_exponent = FALSE,exponent_digits = FALSE;
+				int item_start = total_num_chars_read;
 				void * next_parameter = NULL;
 
 				if(NOT assignment_suppressed)
@@ -540,7 +625,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 					{
 						SHOWMSG("extended format (long double)");
 
-						next_parameter = va_arg(arg,__long_double_t *);
+						next_parameter = va_arg(arg,long double *);
 					}
 
 					assert( next_parameter != NULL );
@@ -559,7 +644,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 				if(maximum_field_width != 0)
 				{
-					c = __getc(stream);
+					c = SCAN_GET();
 					if(c != EOF)
 					{
 						/* Skip the sign. */
@@ -588,7 +673,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 							D(("first character '%lc' is not a sign",c));
 
 							/* It's not a sign; reread this later. */
-							if(ungetc(c,stream) == EOF)
+							if(SCAN_UNGET(c) == EOF)
 							{
 								SHOWMSG("couldn't push this character back");
 								goto out;
@@ -609,12 +694,13 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 					size_t num_chars_read_so_far = 0;
 					size_t infinity_match = 0;
 					size_t nan_match = 0;
+					BOOL nan_payload_complete = FALSE;
 
-					while(maximum_field_width != 0 && num_chars_read_so_far < sizeof(chars_read_so_far) && (c = __getc(stream)) != EOF)
+					while(maximum_field_width != 0 && num_chars_read_so_far < sizeof(chars_read_so_far) && (c = SCAN_GET()) != EOF)
 					{
 						D(("c = '%lc'",c));
 
-						if(tolower(c) == infinity_string[infinity_match])
+						if(SCAN_LOWER(c) == infinity_string[infinity_match])
 						{
 							SHOWVALUE(infinity_match);
 
@@ -638,7 +724,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 							nan_match = 0;
 
-							if(ungetc(c,stream) == EOF)
+							if(SCAN_UNGET(c) == EOF)
 							{
 								SHOWMSG("couldn't push this character back");
 								goto out;
@@ -647,7 +733,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 							SHOWMSG("we have a match for inf");
 							break;
 						}
-						else if (tolower(c) == infinity_nan[nan_match])
+						else if (SCAN_LOWER(c) == infinity_nan[nan_match])
 						{
 							SHOWVALUE(nan_match);
 
@@ -664,7 +750,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 								SHOWMSG("we have a match for nan");
 
 								/* Check for the () to follow the nan. */
-								if(maximum_field_width != 0 && num_chars_read_so_far < sizeof(chars_read_so_far) && (c = __getc(stream)) != EOF)
+								if(maximum_field_width != 0 && num_chars_read_so_far < sizeof(chars_read_so_far) && (c = SCAN_GET()) != EOF)
 								{
 									/* Is this the opening parenthesis of the "nan()" keyword? */
 									if(c == '(')
@@ -677,7 +763,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 											maximum_field_width--;
 
 										/* Look for the closing parenthesis. */
-										while(maximum_field_width != 0 && (c = __getc(stream)) != EOF)
+										while(maximum_field_width != 0 && (c = SCAN_GET()) != EOF)
 										{
 											nan_match++;
 
@@ -685,12 +771,15 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 												maximum_field_width--;
 
 											if(c == ')')
+											{
+												nan_payload_complete = TRUE;
 												break;
+											}
 										}
 									}
 									else
 									{
-										if(ungetc(c,stream) == EOF)
+										if(SCAN_UNGET(c) == EOF)
 										{
 											SHOWMSG("couldn't push this character back");
 											goto out;
@@ -707,7 +796,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 							nan_match = infinity_match = 0;
 
-							if(ungetc(c,stream) == EOF)
+							if(SCAN_UNGET(c) == EOF)
 							{
 								SHOWMSG("couldn't push this character back");
 								goto out;
@@ -717,7 +806,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 							/* Let's try our best here... */
 							while(num_chars_read_so_far > 0)
-								ungetc(chars_read_so_far[--num_chars_read_so_far],stream);
+								SCAN_UNGET(chars_read_so_far[--num_chars_read_so_far]);
 
 							break;
 						}
@@ -725,13 +814,18 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 					SHOWVALUE(infinity_match);
 
+					if((infinity_match != 0 && infinity_match != 3 && infinity_match != sizeof(infinity_string)-1)
+					   || (nan_match != 0 && nan_match != 3 && !nan_payload_complete))
+						break;
+
 					if(infinity_match >= 3)
 					{
 						SHOWMSG("infinity");
 
 						sum = __inf();
 
-						total_num_chars_read = num_chars_processed = infinity_match;
+						total_num_chars_read += infinity_match;
+						num_chars_processed = infinity_match;
 					}
 					else if (nan_match >= 3)
 					{
@@ -739,7 +833,8 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 						sum = nan(NULL);
 
-						total_num_chars_read = num_chars_processed = nan_match;
+						total_num_chars_read += nan_match;
+						num_chars_processed = nan_match;
 					}
 				}
 
@@ -749,7 +844,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 					int radix = 10;
 
 					/* Check if there's a hex prefix introducing this number. */
-					if(maximum_field_width != 0 && (c = __getc(stream)) != EOF)
+					if(maximum_field_width != 0 && (c = SCAN_GET()) != EOF)
 					{
 						D(("c = '%lc'",c));
 
@@ -762,9 +857,9 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 							if(maximum_field_width > 0)
 								maximum_field_width--;
 
-							if(maximum_field_width != 0 && (c = __getc(stream)) != EOF)
+							if(maximum_field_width != 0 && (c = SCAN_GET()) != EOF)
 							{
-								if(tolower(c) == 'x')
+								if(SCAN_LOWER(c) == 'x')
 								{
 									SHOWMSG("found the 0x prefix; setting radix to 16");
 
@@ -773,7 +868,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 									radix = 16;
 
 									total_num_chars_read++;
-									num_chars_processed++;
+									num_chars_processed = 0;
 
 									if(maximum_field_width > 0)
 										maximum_field_width--;
@@ -781,7 +876,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 								else
 								{
 									/* Put this back. */
-									if(ungetc(c,stream) == EOF)
+									if(SCAN_UNGET(c) == EOF)
 									{
 										SHOWMSG("couldn't push this character back");
 										goto out;
@@ -792,7 +887,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 						else
 						{
 							/* Put this back. */
-							if(ungetc(c,stream) == EOF)
+							if(SCAN_UNGET(c) == EOF)
 							{
 								SHOWMSG("couldn't push this character back");
 								goto out;
@@ -804,7 +899,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 					{
 						int digit;
 
-						while(maximum_field_width != 0 && (c = __getc(stream)) != EOF)
+						while(maximum_field_width != 0 && (c = SCAN_GET()) != EOF)
 						{
 							/* Is this a digit? */
 							if('0' <= c && c <= '9')
@@ -824,7 +919,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 								if(new_sum < sum) /* overflow? */
 								{
 									/* Put this back. */
-									if(ungetc(c,stream) == EOF)
+									if(SCAN_UNGET(c) == EOF)
 									{
 										SHOWMSG("couldn't push this character back");
 										goto out;
@@ -840,7 +935,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 								D(("'%lc' is not a digit",c));
 
 								/* It's not a digit; reread this later. */
-								if(ungetc(c,stream) == EOF)
+								if(SCAN_UNGET(c) == EOF)
 								{
 									SHOWMSG("couldn't push this character back");
 									goto out;
@@ -856,7 +951,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 								maximum_field_width--;
 						}
 
-						if(c == EOF && num_chars_processed == 0 && num_conversions == 0)
+						if(c == EOF && num_chars_processed == 0 && num_conversions == 0 && total_num_chars_read == item_start)
 							goto out;
 					}
 
@@ -864,7 +959,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 					{
 						SHOWMSG("looking for decimal point");
 
-						c = __getc(stream);
+						c = SCAN_GET();
 						if(c != EOF)
 						{
 							D(("c = '%lc'",c));
@@ -929,7 +1024,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 							}
 							else
 							{
-								if(ungetc(c,stream) == EOF)
+								if(SCAN_UNGET(c) == EOF)
 								{
 									SHOWMSG("couldn't push this character back");
 									goto out;
@@ -943,10 +1038,9 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 							int digit;
 
 							SHOWMSG("found a decimal point");
-							num_chars_processed++;
 
 							/* Process all digits following the decimal point. */
-							while(maximum_field_width != 0 && (c = __getc(stream)) != EOF)
+							while(maximum_field_width != 0 && (c = SCAN_GET()) != EOF)
 							{
 								/* Is this a digit? */
 								if('0' <= c && c <= '9')
@@ -970,7 +1064,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 											SHOWMSG("got an overflow");
 
 											/* Put this back. */
-											if(ungetc(c,stream) == EOF)
+											if(SCAN_UNGET(c) == EOF)
 											{
 												SHOWMSG("couldn't push this character back");
 												goto out;
@@ -996,7 +1090,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 									SHOWMSG("found an exponent specifier");
 
 									total_num_chars_read++;
-									num_chars_processed++;
+
 
 									if(maximum_field_width > 0)
 										maximum_field_width--;
@@ -1006,7 +1100,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 								}
 								else
 								{
-									if(ungetc(c,stream) == EOF)
+									if(SCAN_UNGET(c) == EOF)
 									{
 										SHOWMSG("couldn't push this character back");
 										goto out;
@@ -1017,24 +1111,23 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 							}
 						}
 
+						if(have_exponent && num_chars_processed == 0)
+							break;
 						if(have_exponent)
 						{
 							BOOL exponent_is_negative = FALSE;
-							int new_exponent;
+
 							int exponent = 0;
 							int exponent_radix;
 
 							SHOWMSG("processing exponent");
 
 							/* The exponent may be a binary number. */
-							if(radix == 16)
-								exponent_radix = 2;
-							else
-								exponent_radix = 10;
+							exponent_radix = 10;
 
 							if(maximum_field_width != 0)
 							{
-								c = __getc(stream);
+								c = SCAN_GET();
 								if(c != EOF)
 								{
 									int digit;
@@ -1063,14 +1156,14 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 									else
 									{
 										/* It's not a sign; reread this later. */
-										if(ungetc(c,stream) == EOF)
+										if(SCAN_UNGET(c) == EOF)
 										{
 											SHOWMSG("couldn't push this character back");
 											goto out;
 										}
 									}
 
-									while(maximum_field_width != 0 && (c = __getc(stream)) != EOF)
+									while(maximum_field_width != 0 && (c = SCAN_GET()) != EOF)
 									{
 										if('0' <= c && c <= '9')
 											digit = c - '0';
@@ -1081,12 +1174,11 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 										{
 											D(("got another digit '%lc'",c));
 
-											new_exponent = (exponent_radix * exponent) + digit;
-											if(new_exponent < exponent) /* overflow? */
+											if(exponent > (INT_MAX - digit) / exponent_radix)
 											{
 												SHOWMSG("overflow!");
 
-												if(ungetc(c,stream) == EOF)
+												if(SCAN_UNGET(c) == EOF)
 												{
 													SHOWMSG("couldn't push this character back");
 													goto out;
@@ -1095,7 +1187,8 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 												break;
 											}
 
-											exponent = new_exponent;
+											exponent = exponent_radix * exponent + digit;
+											exponent_digits = TRUE;
 
 											total_num_chars_read++;
 											num_chars_processed++;
@@ -1107,7 +1200,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 										{
 											SHOWMSG("invalid digit");
 
-											if(ungetc(c,stream) == EOF)
+											if(SCAN_UNGET(c) == EOF)
 											{
 												SHOWMSG("couldn't push this character back");
 												goto out;
@@ -1127,14 +1220,14 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 											double divisor;
 
 											/* A negative exponent means division. */
-											divisor = pow((double)radix,(double)exponent);
+											divisor = pow(radix == 16 ? 2.0 : 10.0,(double)exponent);
 											if(divisor != 0.0)
 												sum = sum / divisor;
 										}
 										else
 										{
 											/* A positive exponent means multiplication. */
-											new_sum = sum * pow((double)radix,(double)exponent);
+											new_sum = sum * pow(radix == 16 ? 2.0 : 10.0,(double)exponent);
 											if(new_sum >= sum)
 												sum = new_sum;
 											else
@@ -1148,6 +1241,13 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 				}
 
 				SHOWMSG("conversion finished..");
+
+				if(have_exponent && !exponent_digits)
+					break;
+
+				if(num_chars_processed == 0 && c == EOF && num_conversions == 0 &&
+				   total_num_chars_read == item_start)
+					goto out;
 
 				if(num_chars_processed > 0)
 				{
@@ -1166,7 +1266,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 						}
 						else
 						{
-							*((__long_double_t *)next_parameter) = sum;
+							*((long double *)next_parameter) = (long double)sum;
 						}
 
 						num_assignments++;
@@ -1217,7 +1317,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 					{
 						SHOWMSG("extended format (long double)");
 
-						next_parameter = va_arg(arg,__long_double_t *);
+						next_parameter = va_arg(arg,long double *);
 					}
 
 					assert( next_parameter != NULL );
@@ -1239,187 +1339,70 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 		         conversion_type == 'i' ||
 		         conversion_type == 'o' ||
 		         conversion_type == 'u' ||
-		         conversion_type == 'x')
+		         conversion_type == 'x' || conversion_type == 'p')
 		{
-			#if defined(USE_64_BIT_INTS) && defined(__GNUC__)
-			unsigned long long limit = UINT_MAX;
-			unsigned long long sum = 0;
-			#else
-			unsigned int limit = UINT_MAX;
-			unsigned int sum = 0;
-			#endif /* __GNUC__ */
+			BOOL signed_result = conversion_type == 'd' || conversion_type == 'i';
+			uintmax_t limit = UINT_MAX;
+			uintmax_t sum = 0;
 			BOOL is_negative = FALSE;
 			int radix;
-			void * next_parameter = NULL;
+			int item_start = total_num_chars_read;
 
-			#if defined(USE_64_BIT_INTS) && defined(__GNUC__)
-			if(parameter_size == parameter_size_long_long || parameter_size == parameter_size_intmax_t)
-				limit = ULLONG_MAX;
-			#endif /* __GNUC__ */
+			if(parameter_size == parameter_size_long)
+				limit = ULONG_MAX;
+			else if(parameter_size == parameter_size_intmax_t || parameter_size == parameter_size_long_long)
+				limit = UINTMAX_MAX;
+			else if(conversion_type == 'p')
+				limit = UINTPTR_MAX;
 
-			if(NOT assignment_suppressed)
-			{
-				assert( arg != NULL );
-
-				#if defined(CHECK_FOR_NULL_POINTERS)
-				{
-					if(arg == NULL)
-					{
-						__set_errno(EFAULT);
-						goto out;
-					}
-				}
-				#endif /* CHECK_FOR_NULL_POINTERS */
-
-				if(parameter_size == parameter_size_short)
-				{
-					next_parameter = va_arg(arg,short *);
-				}
-				else if (parameter_size == parameter_size_byte)
-				{
-					next_parameter = va_arg(arg,char *);
-				}
-				else
-				{
-					#if defined(USE_64_BIT_INTS) && defined(__GNUC__)
-					{
-						if(parameter_size == parameter_size_long_long || parameter_size == parameter_size_intmax_t)
-							next_parameter = va_arg(arg,long long *);
-						else
-							next_parameter = va_arg(arg,int *);
-					}
-					#else
-					{
-						next_parameter = va_arg(arg,int *);
-					}
-					#endif /* __GNUC__ */
-				}
-
-				assert( next_parameter != NULL );
-
-				#if defined(CHECK_FOR_NULL_POINTERS)
-				{
-					if(next_parameter == NULL)
-					{
-						__set_errno(EFAULT);
-						goto out;
-					}
-				}
-				#endif /* CHECK_FOR_NULL_POINTERS */
-
-			}
-
-			/* Chose a base according to the conversion to be
-			   expected. For the 'x' and 'i' we examine the
-			   incoming data rather than commit ourselves to
-			   a peculiar data format now. */
-			if(conversion_type == 'd' || conversion_type == 'u')
-				radix = 10;
-			else if (conversion_type == 'o')
-				radix = 8;
-			else
-				radix = 0;
+			radix = conversion_type == 'i' ? 0 : conversion_type == 'o' ? 8 :
+				(conversion_type == 'x' || conversion_type == 'p') ? 16 : 10;
 
 			if(maximum_field_width != 0)
 			{
-				c = __getc(stream);
-				if(c != EOF)
+				c = SCAN_GET();
+				if(c == '-' || c == '+')
 				{
-					/* Skip the sign. */
-					if(c == '-')
-					{
-						is_negative = TRUE;
-
-						total_num_chars_read++;
-
-						if(maximum_field_width > 0)
-							maximum_field_width--;
-					}
-					else if (c == '+')
-					{
-						total_num_chars_read++;
-
-						if(maximum_field_width > 0)
-							maximum_field_width--;
-					}
-					else if (c == '0')
-					{
-						/* Keep the leading zero. */
-						total_num_chars_read++;
-						num_chars_processed++;
-
-						if(maximum_field_width > 0)
-							maximum_field_width--;
-
-						if(radix == 0 && maximum_field_width != 0)
-						{
-							/* This could be an octal number, the
-							 * '0x' prefix or just a zero.
-							 */
-							c = __getc(stream);
-
-							/* This takes care of the '0x' prefix for hexadecimal
-							   numbers ('%x') and also picks the right type of
-							   data for the '%i' type. */
-							if ((c == 'x' || c == 'X') && (conversion_type == 'x' || conversion_type == 'i'))
-							{
-								/* It's the hex prefix. */
-								radix = 16;
-
-								/* The preceding '0' was part of the
-								   hex prefix. So we don't really know
-								   the number yet. */
-								num_chars_processed--;
-
-								total_num_chars_read++;
-
-								if(maximum_field_width > 0)
-									maximum_field_width--;
-							}
-							else if (isdigit(c) && (conversion_type == 'i')) /* This could be the octal prefix for the '%i' format. */
-							{
-								/* The preceding '0' was part of the
-								   octal prefix. So we don't really know
-								   the number yet. */
-								num_chars_processed--;
-
-								/* It's an octal number. */
-								radix = 8;
-
-								/* Process the rest later. */
-								if(ungetc(c,stream) == EOF)
-									goto out;
-							}
-							else if (c != EOF)
-							{
-								/* It's something else; put it back. */
-								if(ungetc(c,stream) == EOF)
-									goto out;
-							}
-						}
-					}
-					else
-					{
-						if(ungetc(c,stream) == EOF)
-							goto out;
-					}
+					is_negative = c == '-';
+					total_num_chars_read++;
+					if(maximum_field_width > 0)
+						maximum_field_width--;
+					c = maximum_field_width != 0 ? SCAN_GET() : EOF;
 				}
+
+				if(c == '0' && (radix == 0 || radix == 16))
+				{
+					if(radix == 0)
+						radix = 8;
+					total_num_chars_read++;
+					num_chars_processed++;
+					if(maximum_field_width > 0)
+						maximum_field_width--;
+					c = maximum_field_width != 0 ? SCAN_GET() : EOF;
+
+					if(c == 'x' || c == 'X')
+					{
+						radix = 16;
+						num_chars_processed = 0;
+						total_num_chars_read++;
+						if(maximum_field_width > 0)
+							maximum_field_width--;
+					}
+					else if(c != EOF && SCAN_UNGET(c) == EOF)
+						goto out;
+				}
+				else if(c != EOF && SCAN_UNGET(c) == EOF)
+					goto out;
 			}
 
-			/* Pick a base if none has been chosen yet. */
 			if(radix == 0)
-			{
-				if(conversion_type == 'x')
-					radix = 16;
-				else
-					radix = 10;
-			}
+				radix = 10;
 
 			if(maximum_field_width != 0)
 			{
 				int digit;
 
-				while(maximum_field_width != 0 && (c = __getc(stream)) != EOF)
+				while(maximum_field_width != 0 && (c = SCAN_GET()) != EOF)
 				{
 					/* Is this a digit or hexadecimal value? */
 					if('0' <= c && c <= '9')
@@ -1436,7 +1419,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 					{
 						SHOWMSG("digit is larger than radix");
 
-						if(ungetc(c,stream) == EOF)
+						if(SCAN_UNGET(c) == EOF)
 							goto out;
 
 						break;
@@ -1444,7 +1427,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 					if(sum > (limit - digit) / radix)
 					{
-						if(ungetc(c,stream) == EOF)
+						if(SCAN_UNGET(c) == EOF)
 							goto out;
 
 						break;
@@ -1459,7 +1442,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 						maximum_field_width--;
 				}
 
-				if(c == EOF && num_chars_processed == 0 && num_conversions == 0)
+				if(c == EOF && num_chars_processed == 0 && num_conversions == 0 && total_num_chars_read == item_start)
 					goto out;
 			}
 
@@ -1470,28 +1453,38 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 					if(is_negative)
 						sum = 0 - sum;
 
-					if(parameter_size == parameter_size_short)
+					if(conversion_type == 'p')
+						SCAN_STORE(void *, (uintptr_t)sum);
+					else if(signed_result)
 					{
-						*((short *)next_parameter) = sum;
-					}
-					else if (parameter_size == parameter_size_byte)
-					{
-						*((char *)next_parameter) = sum;
+						switch(parameter_size)
+						{
+							case parameter_size_byte: SCAN_STORE(signed char,sum); break;
+							case parameter_size_short: SCAN_STORE(short,sum); break;
+							case parameter_size_long: SCAN_STORE(long,sum); break;
+#if defined(USE_64_BIT_INTS) && defined(__GNUC__)
+							case parameter_size_long_long: SCAN_STORE(long long,sum); break;
+#endif
+							case parameter_size_intmax_t: SCAN_STORE(intmax_t,sum); break;
+							case parameter_size_size_t: SCAN_STORE(ssize_t,sum); break;
+							case parameter_size_ptrdiff_t: SCAN_STORE(ptrdiff_t,sum); break;
+							default: SCAN_STORE(int,sum); break;
+						}
 					}
 					else
 					{
-						#if defined(USE_64_BIT_INTS) && defined(__GNUC__)
+						switch(parameter_size)
 						{
-							if(parameter_size == parameter_size_long_long || parameter_size == parameter_size_intmax_t)
-								*((long long *)next_parameter) = sum;
-							else
-								*((int *)next_parameter) = sum;
+							case parameter_size_byte: SCAN_STORE(unsigned char,sum); break;
+							case parameter_size_short: SCAN_STORE(unsigned short,sum); break;
+							case parameter_size_long: SCAN_STORE(unsigned long,sum); break;
+#if defined(USE_64_BIT_INTS) && defined(__GNUC__)
+							case parameter_size_long_long: SCAN_STORE(unsigned long long,sum); break;
+#endif
+							case parameter_size_intmax_t: SCAN_STORE(uintmax_t,sum); break;
+							case parameter_size_size_t: SCAN_STORE(size_t,sum); break;
+							default: SCAN_STORE(unsigned int,sum); break;
 						}
-						#else
-						{
-							*((int *)next_parameter) = sum;
-						}
-						#endif /* __GNUC__ */
 					}
 
 					num_assignments++;
@@ -1506,7 +1499,8 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 		}
 		else if (conversion_type == 's')
 		{
-			char * s_ptr;
+			void *s_ptr;
+			BOOL wide_result = parameter_size == parameter_size_long;
 
 			if(NOT assignment_suppressed)
 			{
@@ -1522,7 +1516,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 				}
 				#endif /* CHECK_FOR_NULL_POINTERS */
 
-				s_ptr = va_arg(arg,char *);
+				s_ptr = wide_result ? (void *)va_arg(arg,wchar_t *) : (void *)va_arg(arg,char *);
 
 				assert( s_ptr != NULL );
 
@@ -1543,12 +1537,12 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 			if(maximum_field_width != 0)
 			{
-				while(maximum_field_width != 0 && (c = __getc(stream)) != EOF)
+				while(maximum_field_width != 0 && (c = SCAN_GET()) != EOF)
 				{
 					/* Blank spaces stop the conversion process. */
-					if(isspace(c))
+					if(SCAN_SPACE(c))
 					{
-						if(ungetc(c,stream) == EOF)
+						if(SCAN_UNGET(c) == EOF)
 							goto out;
 
 						break;
@@ -1557,11 +1551,10 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 					total_num_chars_read++;
 					num_chars_processed++;
 
-					if(NOT assignment_suppressed)
-					{
-						(*s_ptr++)	= c;
-						(*s_ptr)	= '\0'; /* Try to NUL terminate this even in case of failure. */
-					}
+					if(store_scanned_char(s_ptr,num_chars_processed - 1,c,wide_result) < 0)
+						goto out;
+					if(!assignment_suppressed)
+						store_scanned_char(s_ptr,num_chars_processed,0,wide_result);
 
 					if(maximum_field_width > 0)
 						maximum_field_width--;
@@ -1582,128 +1575,22 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 			num_conversions++;
 		}
-		else if (conversion_type == 'n')
+		else if(conversion_type == 'n')
 		{
-			if(NOT assignment_suppressed)
+			if(!assignment_suppressed)
 			{
-				assert( arg != NULL );
-
-				#if defined(CHECK_FOR_NULL_POINTERS)
+				switch(parameter_size)
 				{
-					if(arg == NULL)
-					{
-						__set_errno(EFAULT);
-						goto out;
-					}
-				}
-				#endif /* CHECK_FOR_NULL_POINTERS */
-
-				if(parameter_size == parameter_size_short)
-				{
-					short * short_ptr;
-
-					short_ptr = va_arg(arg,short *);
-
-					assert( short_ptr != NULL );
-
-					#if defined(CHECK_FOR_NULL_POINTERS)
-					{
-						if(short_ptr == NULL)
-						{
-							__set_errno(EFAULT);
-							goto out;
-						}
-					}
-					#endif /* CHECK_FOR_NULL_POINTERS */
-
-					(*short_ptr) = total_num_chars_read;
-				}
-				else if (parameter_size == parameter_size_byte)
-				{
-					char * byte_ptr;
-
-					byte_ptr = va_arg(arg,char *);
-
-					assert( byte_ptr != NULL );
-
-					#if defined(CHECK_FOR_NULL_POINTERS)
-					{
-						if(byte_ptr == NULL)
-						{
-							__set_errno(EFAULT);
-							goto out;
-						}
-					}
-					#endif /* CHECK_FOR_NULL_POINTERS */
-
-					(*byte_ptr) = total_num_chars_read;
-				}
-				else
-				{
-					#if defined(USE_64_BIT_INTS) && defined(__GNUC__)
-					{
-						if(parameter_size == parameter_size_long_long || parameter_size == parameter_size_intmax_t)
-						{
-							long long * int_ptr;
-
-							int_ptr = va_arg(arg,long long *);
-
-							assert( int_ptr != NULL );
-
-							#if defined(CHECK_FOR_NULL_POINTERS)
-							{
-								if(int_ptr == NULL)
-								{
-									__set_errno(EFAULT);
-									goto out;
-								}
-							}
-							#endif /* CHECK_FOR_NULL_POINTERS */
-
-							(*int_ptr) = total_num_chars_read;
-						}
-						else
-						{
-							int * int_ptr;
-
-							int_ptr = va_arg(arg,int *);
-
-							assert( int_ptr != NULL );
-
-							#if defined(CHECK_FOR_NULL_POINTERS)
-							{
-								if(int_ptr == NULL)
-								{
-									__set_errno(EFAULT);
-									goto out;
-								}
-							}
-							#endif /* CHECK_FOR_NULL_POINTERS */
-
-							(*int_ptr) = total_num_chars_read;
-						}
-					}
-					#else
-					{
-						int * int_ptr;
-
-						int_ptr = va_arg(arg,int *);
-
-						assert( int_ptr != NULL );
-
-						#if defined(CHECK_FOR_NULL_POINTERS)
-						{
-							if(int_ptr == NULL)
-							{
-								__set_errno(EFAULT);
-								goto out;
-							}
-						}
-						#endif /* CHECK_FOR_NULL_POINTERS */
-
-						(*int_ptr) = total_num_chars_read;
-					}
-					#endif /* __GNUC__ */
+					case parameter_size_byte: SCAN_STORE(signed char,total_num_chars_read); break;
+					case parameter_size_short: SCAN_STORE(short,total_num_chars_read); break;
+					case parameter_size_long: SCAN_STORE(long,total_num_chars_read); break;
+#if defined(USE_64_BIT_INTS) && defined(__GNUC__)
+					case parameter_size_long_long: SCAN_STORE(long long,total_num_chars_read); break;
+#endif
+					case parameter_size_intmax_t: SCAN_STORE(intmax_t,total_num_chars_read); break;
+					case parameter_size_size_t: SCAN_STORE(ssize_t,total_num_chars_read); break;
+					case parameter_size_ptrdiff_t: SCAN_STORE(ptrdiff_t,total_num_chars_read); break;
+					default: SCAN_STORE(int,total_num_chars_read); break;
 				}
 			}
 		}
@@ -1711,7 +1598,7 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 		{
 			int d;
 
-			d = __getc(stream);
+			d = SCAN_GET();
 			if(d == EOF)
 			{
 				SHOWMSG("end of file");
@@ -1722,14 +1609,14 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
 				break;
 			}
-			else if (c == d)
+			else if(d == '%')
 			{
 				total_num_chars_read++;
 			}
 			else
 			{
 				/* This is not what we expected. We're finished. */
-				if(ungetc(d,stream) == EOF)
+				if(SCAN_UNGET(d) == EOF)
 					goto out;
 
 				break;
@@ -1737,165 +1624,96 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 		}
 		else if (conversion_type == '[')
 		{
-			char * s_ptr;
-			char set[256];
-			const unsigned char * scanset;
-			size_t scanset_length,i;
-			int pick;
+			void *dest = NULL;
+			BOOL wide_result = parameter_size == parameter_size_long;
+			BOOL pick = TRUE;
+			BOOL leading_close;
+			unsigned char set[256];
+			size_t start,length,i;
 
-			if(NOT assignment_suppressed)
+			if(SCAN_FORMAT_AT(format_pos) == '^')
 			{
-				assert( arg != NULL );
+				pick = FALSE;
+				format_pos++;
+			}
 
-				#if defined(CHECK_FOR_NULL_POINTERS)
+			leading_close = SCAN_FORMAT_AT(format_pos) == ']';
+			if(leading_close)
+				format_pos++;
+			start = format_pos;
+			while(SCAN_FORMAT_AT(format_pos) != 0 && SCAN_FORMAT_AT(format_pos) != ']')
+				format_pos++;
+			length = format_pos - start;
+			if(SCAN_FORMAT_AT(format_pos) != ']')
+				break;
+			format_pos++;
+
+			if(!assignment_suppressed)
+			{
+				dest = wide_result ? (void *)va_arg(arg,wchar_t *) : (void *)va_arg(arg,char *);
+				if(dest == NULL)
 				{
-					if(arg == NULL)
-					{
-						__set_errno(EFAULT);
-						goto out;
-					}
-				}
-				#endif /* CHECK_FOR_NULL_POINTERS */
-
-				s_ptr = va_arg(arg,char *);
-
-				assert( s_ptr != NULL );
-
-				#if defined(CHECK_FOR_NULL_POINTERS)
-				{
-					if(s_ptr == NULL)
-					{
-						__set_errno(EFAULT);
-						goto out;
-					}
-				}
-				#endif /* CHECK_FOR_NULL_POINTERS */
-			}
-			else
-			{
-				s_ptr = NULL;
-			}
-
-			c = (*format);
-			if(c == '^')
-			{
-				/* Accept only characters which are not found in the range. */
-				pick = 0;
-
-				format++;
-			}
-			else
-			{
-				/* Accept only characters which are found in the range. */
-				pick = 1;
-			}
-
-			memset(set,1 - pick,sizeof(set));
-
-			/* If the ']' character introduces the range, then
-			 * it is not considered the range termination character.
-			 */
-			c = (*format);
-			if(c == ']')
-			{
-				set[c] = pick;
-
-				format++;
-			}
-
-			/* Figure out how many characters are in the scanset. */
-			scanset = (const unsigned char *)format;
-
-			for(scanset_length = 0 ; scanset[scanset_length] != '\0' && scanset[scanset_length] != ']' ; scanset_length++)
-				format++;
-
-			/* We already skipped everything but the right bracket. */
-			if((*format) == ']')
-				format++;
-
-			/* Now have a look at the specification. We support a non-standard
-			   scanf() family feature which permits you to specify ranges of
-			   characters rather than spelling out each character included in
-			   the range. */
-			for(i = 0 ; i < scanset_length ; i++)
-			{
-				c = scanset[i];
-
-				/* Could this be a range? It's not a range if it
-				   is the first or the last character in the
-				   specification. */
-				if(c == '-' && 0 < i && i < scanset_length - 1)
-				{
-					int first,last,j;
-
-					/* Pick the first and the last character in
-					   the range, e.g. for "%[A-Z]" the first would
-					   be the 'A' and the 'Z' would be the last. */
-					first	= scanset[i-1];
-					last	= scanset[i+1];
-
-					/* Everything in the scanset now 
-					   goes into the set. */
-					for(j = first ; j <= last ; j++)
-						set[j] = pick;
-
-					/* Skip the character which marked the
-					   end of the range and resume scanning. */
-					i++;
-
-					continue;
-				}
-
-				assert( 0 <= c && c <= 255 );
-
-				set[c] = pick;
-			}
-
-			if(maximum_field_width != 0)
-			{
-				while(maximum_field_width != 0 && (c = __getc(stream)) != EOF)
-				{
-					assert( 0 <= c && c <= 255 );
-
-					/* If the character is not part of the
-					 * range we stop further processing.
-					 */
-					if(set[c] == 0)
-					{
-						if(ungetc(c,stream) == EOF)
-							goto out;
-
-						break;
-					}
-
-					if(NOT assignment_suppressed)
-					{
-						(*s_ptr++)	= c;
-						(*s_ptr)	= '\0'; /* Try to NUL terminate this even in case of failure. */
-					}
-
-					total_num_chars_read++;
-					num_chars_processed++;
-
-					if(maximum_field_width > 0)
-						maximum_field_width--;
-				}
-
-				if(c == EOF && num_chars_processed == 0 && num_conversions == 0)
+					__set_errno(EFAULT);
 					goto out;
+				}
 			}
 
-			if(num_chars_processed > 0)
+			if(wide_format == NULL)
 			{
-				if(NOT assignment_suppressed)
-					num_assignments++;
+				memset(set,!pick,sizeof(set));
+				if(leading_close)
+					set[']'] = pick;
+				for(i = 0;i < length;i++)
+				{
+					c = SCAN_FORMAT_AT(start + i);
+					if(c == '-' && i > 0 && i < length - 1)
+					{
+						int first = SCAN_FORMAT_AT(start + i - 1);
+						int last = SCAN_FORMAT_AT(start + i + 1);
 
-				num_conversions++;
+						while(first <= last)
+							set[first++] = pick;
+						i++;
+					}
+					else
+						set[c] = pick;
+				}
 			}
-			else
+
+			while(maximum_field_width != 0 && (c = SCAN_GET()) != EOF)
 			{
+				BOOL accepted = wide_format != NULL
+					? ((leading_close && c == ']') || in_wide_scanset(wide_format + start,length,c)) == pick
+					: set[c];
+
+				if(!accepted)
+				{
+					if(SCAN_UNGET(c) == EOF)
+						goto out;
+					break;
+				}
+
+				if(store_scanned_char(dest,num_chars_processed,c,wide_result) < 0)
+					goto out;
+				if(!assignment_suppressed)
+					store_scanned_char(dest,num_chars_processed + 1,0,wide_result);
+
+				total_num_chars_read++;
+				num_chars_processed++;
+				if(maximum_field_width > 0)
+					maximum_field_width--;
+			}
+
+			if(num_chars_processed == 0)
+			{
+				if(maximum_field_width != 0 && c == EOF && num_conversions == 0)
+					goto out;
 				break;
 			}
+
+			if(!assignment_suppressed)
+				num_assignments++;
+			num_conversions++;
 		}
 	}
 
@@ -1903,8 +1721,42 @@ vfscanf(FILE *stream, const char *format, va_list arg)
 
  out:
 
-	funlockfile(stream);
+	if(result == EOF && num_conversions != 0)
+		result = num_assignments;
+	if(stream != NULL)
+		funlockfile(stream);
 
 	RETURN(result);
-	return(result); 
+	return(result);
+}
+
+#undef SCAN_FORMAT_AT
+#undef SCAN_GET
+#undef SCAN_UNGET
+#undef SCAN_SPACE
+#undef SCAN_LOWER
+#undef SCAN_STORE
+
+int
+vfscanf(FILE *stream,const char *format,va_list arg)
+{
+	if(stream == NULL || format == NULL)
+	{
+		__set_errno(EFAULT);
+		return(EOF);
+	}
+
+	return(scan_format(stream,NULL,format,NULL,arg));
+}
+
+int
+__wide_vscanf(FILE *stream,const wchar_t *input,const wchar_t *format,va_list arg)
+{
+	if(format == NULL || (stream == NULL && input == NULL))
+	{
+		__set_errno(EFAULT);
+		return(EOF);
+	}
+
+	return(scan_format(stream,stream == NULL ? &input : NULL,NULL,format,arg));
 }

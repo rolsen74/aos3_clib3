@@ -38,8 +38,14 @@
 /****************************************************************************/
 
 int
-swprintf(wchar_t *s, size_t maxlen, const wchar_t *format, ...)
+swprintf(wchar_t *s,size_t maxlen,const wchar_t *format,...)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	va_list arg;
+	int result;
+
+	va_start(arg,format);
+	result = vswprintf(s,maxlen,format,arg);
+	va_end(arg);
+
+	return(result);
 }

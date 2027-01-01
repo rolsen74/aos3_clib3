@@ -40,6 +40,5 @@
 int
 vwprintf(const wchar_t *format,va_list arg)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	return(vfwprintf(stdout,format,arg));
 }

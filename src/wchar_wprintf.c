@@ -38,8 +38,14 @@
 /****************************************************************************/
 
 int
-wprintf(const wchar_t *format, ...)
+wprintf(const wchar_t *format,...)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	va_list arg;
+	int result;
+
+	va_start(arg,format);
+	result = vwprintf(format,arg);
+	va_end(arg);
+
+	return(result);
 }

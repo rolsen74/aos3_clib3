@@ -38,8 +38,14 @@
 /****************************************************************************/
 
 int
-swscanf(const wchar_t *s, const wchar_t *format, ...)
+swscanf(const wchar_t *s,const wchar_t *format,...)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	va_list arg;
+	int result;
+
+	va_start(arg,format);
+	result = vswscanf(s,format,arg);
+	va_end(arg);
+
+	return(result);
 }

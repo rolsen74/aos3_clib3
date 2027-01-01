@@ -38,8 +38,7 @@
 /****************************************************************************/
 
 int
-vswprintf(wchar_t *s, size_t maxlen, const wchar_t *format, va_list arg)
+vswprintf(wchar_t *s,size_t maxlen,const wchar_t *format,va_list arg)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	return(__wide_vprintf(NULL,s,maxlen,format,arg));
 }

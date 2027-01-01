@@ -38,8 +38,14 @@
 /****************************************************************************/
 
 int
-fwscanf(FILE *stream, const wchar_t *format, ...)
+fwscanf(FILE *stream,const wchar_t *format,...)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	va_list arg;
+	int result;
+
+	va_start(arg,format);
+	result = vfwscanf(stream,format,arg);
+	va_end(arg);
+
+	return(result);
 }

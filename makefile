@@ -324,12 +324,24 @@ C_LIB = \
 	stdio_vfprintf.o \
 	stdio_vfscanf.o \
 	stdio_vprintf.o \
+	wchar_fwprintf.o \
+	wchar_swprintf.o \
+	wchar_vfwprintf.o \
+	wchar_vswprintf.o \
+	wchar_vwprintf.o \
+	wchar_wprintf.o \
 	stdio_vsnprintf.o \
 	stdio_vsnprintf_hook_entry.o \
 	stdio_vsprintf.o \
 	stdio_vsprintf_hook_entry.o \
 	stdio_vsscanf.o \
 	stdio_vscanf.o \
+	wchar_fwscanf.o \
+	wchar_swscanf.o \
+	wchar_vfwscanf.o \
+	wchar_vswscanf.o \
+	wchar_vwscanf.o \
+	wchar_wscanf.o \
 	stdlib_abort.o \
 	stdlib_abs.o \
 	stdlib_alloca.o \
@@ -861,7 +873,19 @@ MATH_LIB = \
 	stdio_vfscanf.o \
 	stdio_vsscanf.o \
 	stdio_vscanf.o \
+	wchar_fwscanf.o \
+	wchar_swscanf.o \
+	wchar_vfwscanf.o \
+	wchar_vswscanf.o \
+	wchar_vwscanf.o \
+	wchar_wscanf.o \
 	stdio_vprintf.o \
+	wchar_fwprintf.o \
+	wchar_swprintf.o \
+	wchar_vfwprintf.o \
+	wchar_vswprintf.o \
+	wchar_vwprintf.o \
+	wchar_wprintf.o \
 	stdio_vsnprintf.o \
 	stdio_vsprintf.o \
 	stdlib_atof.o \

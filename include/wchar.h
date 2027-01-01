@@ -154,6 +154,9 @@ extern wchar_t *fgetws(wchar_t *s, int n, FILE *stream);
 extern int fwscanf(FILE *stream, const wchar_t *format, ...);
 extern int wscanf(const wchar_t *format, ...);
 extern int swscanf(const wchar_t *s, const wchar_t *format, ...);
+extern int vfwscanf(FILE *stream,const wchar_t *format,va_list arg);
+extern int vwscanf(const wchar_t *format,va_list arg);
+extern int vswscanf(const wchar_t *s,const wchar_t *format,va_list arg);
 
 /****************************************************************************/
 

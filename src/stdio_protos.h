@@ -162,6 +162,12 @@ extern int __fputc(int c,FILE *stream,int buffer_mode);
 
 /****************************************************************************/
 
+extern int __wide_vprintf(FILE *stream,wchar_t *buffer,size_t capacity,
+	const wchar_t *format,va_list arg);
+extern int __wide_vscanf(FILE *stream,const wchar_t *input,const wchar_t *format,va_list arg);
+
+/****************************************************************************/
+
 /* stdio_sscanf_hook_entry.c */
 extern int __sscanf_hook_entry(struct iob *string,struct file_action_message *fam);
 

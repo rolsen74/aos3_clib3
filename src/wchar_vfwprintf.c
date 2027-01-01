@@ -40,6 +40,11 @@
 int
 vfwprintf(FILE *stream,const wchar_t *format,va_list arg)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	if(stream == NULL)
+	{
+		__set_errno(EFAULT);
+		return(EOF);
+	}
+
+	return(__wide_vprintf(stream,NULL,0,format,arg));
 }

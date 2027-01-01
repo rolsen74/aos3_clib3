@@ -40,6 +40,12 @@
 int
 fwprintf(FILE *stream,const wchar_t *format,...)
 {
-	/* ZZZ unimplemented */
-	return(0);
+	va_list arg;
+	int result;
+
+	va_start(arg,format);
+	result = vfwprintf(stream,format,arg);
+	va_end(arg);
+
+	return(result);
 }
