@@ -24,13 +24,13 @@ all: $(OUTPUT)/clib3.library $(OUTPUT)/libclib3-import.a $(OUTPUT)/clib3crt0.o $
 $(OUTPUT):
 	mkdir -p "$@"
 
-$(OUTPUT)/resident.o: resident.c interface.h | $(OUTPUT)
+$(OUTPUT)/resident.o: resident.c interface.h version.h | $(OUTPUT)
 	$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) -fno-toplevel-reorder -c "$<" -o "$@"
 
 $(OUTPUT)/runtime.o: runtime.c interface.h | $(OUTPUT)
 	$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) -fbaserel -c "$<" -o "$@"
 
-$(OUTPUT)/client.o: client.c interface.h | $(OUTPUT)
+$(OUTPUT)/client.o: client.c interface.h version.h | $(OUTPUT)
 	$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) -ffixed-a4 -c "$<" -o "$@"
 
 $(OUTPUT)/constructors.o: ../src/stdlib_constructor_begin.c interface.h $(HEADERS) | $(OUTPUT)

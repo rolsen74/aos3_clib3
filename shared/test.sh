@@ -3,6 +3,7 @@ set -eu
 
 runner=$1
 output=$2
+version=$(awk '$2 == "CLIB3_LIBRARY_VERSION" {print $3}' "$(dirname "$0")/version.h")
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
 mkdir "$scratch/volumes" "$scratch/empty"
@@ -25,7 +26,7 @@ done
 status=0
 run "$scratch/empty" > "$scratch/missing.log" 2>&1 || status=$?
 if [ "$status" -ne 20 ] ||
-    ! grep -Fxq 'Cannot open clib3.library (version 1 or newer required).' "$scratch/missing.log"; then
+    ! grep -Fxq "Cannot open clib3.library (version $version or newer required)." "$scratch/missing.log"; then
     cat "$scratch/missing.log"
     exit 1
 fi

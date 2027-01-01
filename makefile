@@ -157,7 +157,6 @@ CFLAGS = \
 ##############################################################################
 
 C_LIB = \
-	c.lib_rev.o \
 	ctype_isalnum.o \
 	ctype_isalpha.o \
 	ctype_isascii.o \
@@ -596,7 +595,6 @@ C_LIB = \
 	wctype_wctype.o
 
 UNIX_LIB = \
-	unix.lib_rev.o \
 	dirent_closedir.o \
 	dirent_rewinddir.o \
 	dirent_opendir.o \
@@ -896,11 +894,9 @@ MATH_LIB = \
 	wchar_wcstod.o
 
 MATH_LIB_881 = \
-	m881.lib_rev.o \
 	$(MATH_LIB)
 
 MATH_LIB_IEEE = \
-	m.lib_rev.o \
 	$(MATH_LIB) \
 	math_d_adddf3.o \
 	math_f_addsf3.o \
@@ -934,7 +930,6 @@ MATH_LIB_IEEE = \
 	math_truncdfsf2.o
 
 NET_LIB = \
-	net.lib_rev.o \
 	socket_accept.o \
 	socket_bind.o \
 	socket_check_daemon.o \
@@ -1015,7 +1010,6 @@ NET_LIB = \
 	utsname_uname.o
 
 DEBUG_LIB = \
-	debug.lib_rev.o \
 	debug.o \
 	debug_cmpstrexec.o \
 	debug_kcmpstr.o \
@@ -1046,7 +1040,6 @@ DEBUG_LIB = \
 	debug_level.o
 
 AMIGA_LIB = \
-	amiga.lib_rev.o \
 	amiga_acrypt.o \
 	amiga_addtof.o \
 	amiga_argarraydone.o \
@@ -1112,28 +1105,6 @@ realclean: clean
 
 ##############################################################################
 
-version:
-	copy clone c.lib_rev.rev amiga.lib_rev.rev
-	copy clone c.lib_rev.rev debug.lib_rev.rev
-	copy clone c.lib_rev.rev m.lib_rev.rev
-	copy clone c.lib_rev.rev m881.lib_rev.rev
-	copy clone c.lib_rev.rev net.lib_rev.rev
-	copy clone c.lib_rev.rev unix.lib_rev.rev
-	bumprev 1 amiga.lib
-	bumprev 1 c.lib
-	bumprev 1 debug.lib
-	bumprev 1 m.lib
-	bumprev 1 m881.lib
-	bumprev 1 net.lib
-	bumprev 1 unix.lib
-
-##############################################################################
-
-cvs-tag:
-	cvs -q tag V1_`type c.lib_rev.rev`
-
-##############################################################################
-
 ifneq (,$(TYPE))
 $(TYPE):
 	$(MAKEDIR) $@
@@ -1152,22 +1123,6 @@ $(AMIGA_ASM_OBJECTS): $(LIBAMIGA_OBJS)/%.o: %.S
 $(LIBC_ASM_OBJECTS): $(LIBC_OBJS)/%.o: %.S
 	@echo "Assembling $< [$(TYPE):c]"
 	@$(CC) -o $@ -c $(CFLAGS) $<
-
-##############################################################################
-
-$(LIBC_OBJS)/c.lib_rev.o : c.lib_rev.c c.lib_rev.h
-
-$(LIBUNIX_OBJS)/unix.lib_rev.o : unix.lib_rev.c unix.lib_rev.h
-
-$(LIBM_OBJS)/m.lib_rev.o : m.lib_rev.c m.lib_rev.h
-
-$(LIBM881_OBJS)/m881.lib_rev.o : m881.lib_rev.c m881.lib_rev.h
-
-$(LIBNET_OBJS)/net.lib_rev.o : net.lib_rev.c net.lib_rev.h
-
-$(LIBDEBUG_OBJS)/debug.lib_rev.o : debug.lib_rev.c debug.lib_rev.h
-
-$(LIBAMIGA_OBJS)/amiga.lib_rev.o : amiga.lib_rev.c amiga.lib_rev.h
 
 ##############################################################################
 

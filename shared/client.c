@@ -6,10 +6,9 @@
 #include <proto/intuition.h>
 
 #include "interface.h"
+#include "version.h"
 
-#define STRINGIFY_VERSION_(version) #version
-#define STRINGIFY_VERSION(version) STRINGIFY_VERSION_(version)
-#define REQUIRED_VERSION "version " STRINGIFY_VERSION(CLIB3_LIBRARY_VERSION) " or newer"
+#define REQUIRED_VERSION "version " CLIB3_STRINGIFY(CLIB3_LIBRARY_VERSION) " or newer"
 
 struct Library *Clib3Base;
 struct ExecBase *SysBase __attribute__((weak));
@@ -65,9 +64,9 @@ static void show_startup_error(struct ExecBase *SysBase, const struct Process *p
 
 int _start(void)
 {
-    static const char missing[] = "Cannot open clib3.library (" REQUIRED_VERSION " required).\n"
-                                  "Copy clib3.library from the SDK to LIBS:";
-    static const char incompatible[] = "Cannot start with the installed clib3.library.\n"
+    static const char missing[] = "Cannot open " CLIB3_LIBRARY_NAME " (" REQUIRED_VERSION " required).\n"
+                                  "Copy " CLIB3_LIBRARY_NAME " from the SDK to LIBS:";
+    static const char incompatible[] = "Cannot start with the installed " CLIB3_LIBRARY_NAME ".\n"
                                        "Use the library from the same SDK build (" REQUIRED_VERSION ").";
     struct Process *process;
     struct Clib3Application application = { main, clib3_configure, __CTOR_LIST__, __DTOR_LIST__, NULL, set_bases };
@@ -82,7 +81,7 @@ int _start(void)
         application.workbench = (struct WBStartup *)GetMsg(port);
     }
 
-    Clib3Base = OpenLibrary((CONST_STRPTR)"clib3.library", CLIB3_LIBRARY_VERSION);
+    Clib3Base = OpenLibrary((CONST_STRPTR)CLIB3_LIBRARY_NAME, CLIB3_LIBRARY_VERSION);
     if (Clib3Base) {
         if (Clib3Base->lib_NegSize >= CLIB3_RUN_VECTOR)
             result = run_application(&application, &started);
