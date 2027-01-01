@@ -14,13 +14,30 @@ ifeq ($(HOST),)
   HOST = AmigaOS
 endif
 
+BUILD_MAKEFILE = /makefile
+ifneq ($(HOST), AmigaOS)
+   BUILD_MAKEFILE = ../makefile
+endif
+
+# Keep the sources and build outputs together under src/.
+ifneq ($(CLIB3_IN_SRC),1)
+.DEFAULT_GOAL := all
+.PHONY: all $(MAKECMDGOALS) build_src
+
+all $(filter-out all,$(MAKECMDGOALS)): build_src ;
+
+build_src:
+	$(MAKE) -C src -f $(BUILD_MAKEFILE) CLIB3_IN_SRC=1 $(filter-out build_src,$(MAKECMDGOALS))
+
+else
+
 CC = gcc
 AR = ar -q
 RANLIB = ranlib
 COPY = copy clone buf=0
 DELETE = delete all quiet
 MAKEDIR = makedir
-MAKE = $(MAKE_COMMAND) -f GNUmakefile.68k
+INCLUDE_DIR = /include
 
 # override certain things for non-native builds
 ifneq ($(HOST), AmigaOS)
@@ -30,6 +47,7 @@ ifneq ($(HOST), AmigaOS)
    COPY = cp -p
    DELETE = rm -rf
    MAKEDIR = mkdir -p
+   INCLUDE_DIR = ../include
 endif
 
 ##############################################################################
@@ -121,7 +139,7 @@ WARNINGS = \
 
 #	-Wconversion -Wshadow
 
-INCLUDES = -Iinclude -I. -Inetinclude
+INCLUDES = -I$(INCLUDE_DIR) -I. -Inetinclude
 DEPFLAGS = -MMD -MP
 #OPTIONS = -fno-builtin -fno-common -DDEBUG
  OPTIONS = -fno-builtin -fno-common -DNDEBUG
@@ -1084,7 +1102,7 @@ clean:
 		$(LIBAMIGA_OBJS) $(HUNK_CONFIG)
 
 realclean:
-	$(MAKE) clean
+	$(MAKE) -f $(BUILD_MAKEFILE) clean
 	-$(DELETE) lib small_data_020 small_data small_data32 large_data_020 \
 		large_data
 
@@ -1146,23 +1164,23 @@ lib/libm020 : lib
 	-$(MAKEDIR) $@
 
 lib/libb/libm020/libm.a: FORCE | lib lib/libb/libm020
-	$(MAKE) TYPE=small_data_020 libraries
+	$(MAKE) -f $(BUILD_MAKEFILE) TYPE=small_data_020 libraries
 	@$(COPY) $(foreach file,$(LIBS_020),small_data_020/$(file)) lib/libb/libm020
 
 lib/libb/libm.a: FORCE | lib lib/libb
-	$(MAKE) TYPE=small_data libraries
+	$(MAKE) -f $(BUILD_MAKEFILE) TYPE=small_data libraries
 	@$(COPY) $(foreach file,$(LIBS_68K),small_data/$(file)) lib/libb
 
 lib/libb32/libm020/libm.a: FORCE | lib lib/libb32 lib/libb32/libm020
-	$(MAKE) TYPE=small_data32 libraries
+	$(MAKE) -f $(BUILD_MAKEFILE) TYPE=small_data32 libraries
 	@$(COPY) $(foreach file,$(LIBS_020),small_data32/$(file)) lib/libb32/libm020
 
 lib/libm020/libm.a: FORCE | lib lib/libm020
-	$(MAKE) TYPE=large_data_020 libraries
+	$(MAKE) -f $(BUILD_MAKEFILE) TYPE=large_data_020 libraries
 	@$(COPY) $(foreach file,$(LIBS_020),large_data_020/$(file)) lib/libm020
 
 lib/libm.a: FORCE | lib
-	$(MAKE) TYPE=large_data libraries
+	$(MAKE) -f $(BUILD_MAKEFILE) TYPE=large_data libraries
 	@$(COPY) $(foreach file,$(LIBS_68K),large_data/$(file)) lib
 
 lib/nrcrt0.o : nrcrt0.o | lib
@@ -1214,31 +1232,31 @@ $(LIBC_OBJS)/stdlib_getdefstacksize.o : stdlib_getdefstacksize.c stdlib_gcc_help
 
 $(LIBC_OBJS)/stdlib_shell_escape.o : stdlib_shell_escape.c stdlib_gcc_help.h
 
-$(LIBC_OBJS)/stdlib_alloca.o : stdlib_alloca.c stdlib_memory.h include/stdlib.h
+$(LIBC_OBJS)/stdlib_alloca.o : stdlib_alloca.c stdlib_memory.h $(INCLUDE_DIR)/stdlib.h
 
-$(LIBC_OBJS)/stdlib_calloc.o : stdlib_calloc.c stdlib_memory.h include/stdlib.h
+$(LIBC_OBJS)/stdlib_calloc.o : stdlib_calloc.c stdlib_memory.h $(INCLUDE_DIR)/stdlib.h
 
-$(LIBC_OBJS)/stdlib_free.o : stdlib_free.c stdlib_memory.h include/stdlib.h
+$(LIBC_OBJS)/stdlib_free.o : stdlib_free.c stdlib_memory.h $(INCLUDE_DIR)/stdlib.h
 
-$(LIBC_OBJS)/stdlib_malloc.o : stdlib_malloc.c stdlib_memory.h include/stdlib.h
+$(LIBC_OBJS)/stdlib_malloc.o : stdlib_malloc.c stdlib_memory.h $(INCLUDE_DIR)/stdlib.h
 
-$(LIBC_OBJS)/stdlib_slab.o : stdlib_slab.c stdlib_memory.h include/stdlib.h
+$(LIBC_OBJS)/stdlib_slab.o : stdlib_slab.c stdlib_memory.h $(INCLUDE_DIR)/stdlib.h
 
-$(LIBC_OBJS)/stdlib_slab_purge_threshold.o : stdlib_slab_purge_threshold.c stdlib_memory.h include/stdlib.h
+$(LIBC_OBJS)/stdlib_slab_purge_threshold.o : stdlib_slab_purge_threshold.c stdlib_memory.h $(INCLUDE_DIR)/stdlib.h
 
-$(LIBC_OBJS)/stdlib_get_slab_stats.o : stdlib_get_slab_stats.c stdlib_memory.h include/stdlib.h
+$(LIBC_OBJS)/stdlib_get_slab_stats.o : stdlib_get_slab_stats.c stdlib_memory.h $(INCLUDE_DIR)/stdlib.h
 
-$(LIBC_OBJS)/stdlib_free_unused_slabs.o : stdlib_free_unused_slabs.c stdlib_memory.h include/stdlib.h
+$(LIBC_OBJS)/stdlib_free_unused_slabs.o : stdlib_free_unused_slabs.c stdlib_memory.h $(INCLUDE_DIR)/stdlib.h
 
-$(LIBC_OBJS)/stdlib_decay_unused_slabs.o : stdlib_decay_unused_slabs.c stdlib_memory.h include/stdlib.h
+$(LIBC_OBJS)/stdlib_decay_unused_slabs.o : stdlib_decay_unused_slabs.c stdlib_memory.h $(INCLUDE_DIR)/stdlib.h
 
-$(LIBC_OBJS)/stdlib_get_slab_usage.o : stdlib_get_slab_usage.c stdlib_memory.h include/stdlib.h
+$(LIBC_OBJS)/stdlib_get_slab_usage.o : stdlib_get_slab_usage.c stdlib_memory.h $(INCLUDE_DIR)/stdlib.h
 
-$(LIBC_OBJS)/stdlib_get_slab_allocations.o : stdlib_get_slab_allocations.c stdlib_memory.h include/stdlib.h
+$(LIBC_OBJS)/stdlib_get_slab_allocations.o : stdlib_get_slab_allocations.c stdlib_memory.h $(INCLUDE_DIR)/stdlib.h
 
-$(LIBC_OBJS)/stdlib_realloc.o : stdlib_realloc.c stdlib_memory.h include/stdlib.h
+$(LIBC_OBJS)/stdlib_realloc.o : stdlib_realloc.c stdlib_memory.h $(INCLUDE_DIR)/stdlib.h
 
-$(LIBC_OBJS)/stdlib_red_black.o : stdlib_red_black.c stdlib_memory.h include/stdlib.h
+$(LIBC_OBJS)/stdlib_red_black.o : stdlib_red_black.c stdlib_memory.h $(INCLUDE_DIR)/stdlib.h
 
 ##############################################################################
 
@@ -1410,7 +1428,6 @@ CONSTRUCTOR_FILES = \
 	dirent_closedir.c \
 	locale_init_exit.c \
 	math_init_exit.c \
-	sas_profile.c \
 	socket_init_exit.c \
 	stdio_file_init.c \
 	stdio_init_exit.c \
@@ -1451,10 +1468,12 @@ $(DEBUG_OBJECTS): | $(LIBDEBUG_OBJS)
 $(AMIGA_OBJECTS): | $(LIBAMIGA_OBJS)
 
 # Changing Hunk constructor support must rebuild objects in both directions.
-$(OBJECTS): GNUmakefile.68k $(HUNK_CONFIG)
+$(OBJECTS): $(BUILD_MAKEFILE) $(HUNK_CONFIG)
 
 $(HUNK_CONFIG): | $(TYPE)
 	-$(DELETE) $(if $(TYPE),$(TYPE)/).hunk-lists-$(if $(filter 1,$(HUNK_MODE)),0,1)
 	touch $@
 
 -include $(wildcard $(OBJECTS:.o=.d))
+
+endif

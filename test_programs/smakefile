@@ -28,7 +28,7 @@ INCLUDE_DIR = sc:include
 
 # This is where the header files, the startup code and the c.lib files are
 # stored; see below how this prefix is used.
-LIB = /library
+LIB = /src
 
 STARTUP = $(LIB)/startup.o
 LIBS = $(LIB)/amiga.lib $(LIB)/c.lib $(LIB)/debug.lib
@@ -88,7 +88,7 @@ clean:
 
 setup:
 	@echo "Setting up include: assignment"
-	@assign include: $(LIB)/include $(INCLUDE_DIR)
+	@assign include: /include $(INCLUDE_DIR)
 
 cleanup:
 	@echo "Cleaning up include: assignment"
@@ -209,7 +209,7 @@ slab-test: slab-test.o
 ##############################################################################
 
 mkid:
-	mkid \#?.(c|h|asm|i) include/\#?.(c|h|asm|i) include/sys/\#?.(c|h|asm|i)
+	mkid \#?.(c|h|asm|i) /include/\#?.(c|h|asm|i) /include/sys/\#?.(c|h|asm|i)
 
 update:
 	mkid -v -u
