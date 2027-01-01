@@ -40,34 +40,63 @@
 
 /****************************************************************************/
 
-int
-wcscoll(const wchar_t *ws1, const wchar_t *ws2)
+STATIC int
+compare_in_locale(const wchar_t *ws1,const wchar_t *ws2,struct Locale *locale)
 {
-	char buffer1[128], buffer2[128];
-	char *narrow1, *narrow2;
+	DECLARE_LOCALEBASE();
+	char buffer1[128],buffer2[128];
+	char *narrow1,*narrow2;
 	int result = 0;
 
-	__locale_lock();
+	if(locale == NULL)
+		return(wcscmp(ws1,ws2));
 
-	if(__locale_table[LC_COLLATE] == NULL)
-		result = wcscmp(ws1,ws2);
-	else
+	if(LocaleBase == NULL)
 	{
-		narrow1 = __wchar_narrow(ws1,buffer1,sizeof(buffer1),1);
-		if(narrow1 != NULL)
-		{
-			narrow2 = __wchar_narrow(ws2,buffer2,sizeof(buffer2),1);
-			if(narrow2 != NULL)
-			{
-				result = strcoll(narrow1,narrow2);
-				if(narrow2 != buffer2)
-					free(narrow2);
-			}
-			if(narrow1 != buffer1)
-				free(narrow1);
-		}
+		__set_errno(ENOSYS);
+		return(0);
 	}
 
+	narrow1 = __wchar_narrow(ws1,buffer1,sizeof(buffer1),1);
+	if(narrow1 != NULL)
+	{
+		narrow2 = __wchar_narrow(ws2,buffer2,sizeof(buffer2),1);
+		if(narrow2 != NULL)
+		{
+			result = StrnCmp(locale,(STRPTR)narrow1,(STRPTR)narrow2,-1,SC_COLLATE1);
+			if(narrow2 != buffer2)
+				free(narrow2);
+		}
+		if(narrow1 != buffer1)
+			free(narrow1);
+	}
+
+	return(result);
+}
+
+int
+wcscoll(const wchar_t *ws1,const wchar_t *ws2)
+{
+	int result;
+
+	__locale_lock();
+	result = compare_in_locale(ws1,ws2,__locale_table[LC_COLLATE]);
 	__locale_unlock();
+
+	return(result);
+}
+
+int
+wcscoll_l(const wchar_t *ws1,const wchar_t *ws2,locale_t locale)
+{
+	int result;
+
+	if(locale == NULL)
+		return(wcscoll(ws1,ws2));
+
+	__locale_lock();
+	result = compare_in_locale(ws1,ws2,(struct Locale *)locale);
+	__locale_unlock();
+
 	return(result);
 }

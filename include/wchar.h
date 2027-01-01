@@ -195,6 +195,8 @@ extern size_t mbsnrtowcs(wchar_t *restrict dst, const char **restrict src, size_
 extern size_t mbsrtowcs(wchar_t *restrict dst, const char **restrict src, size_t len, mbstate_t *restrict ps);
 
 extern size_t wcrtomb(char *restrict s, wchar_t wc, mbstate_t *restrict ps);
+/* Keep the AmigaOS locale handle open during the call. NULL selects
+   the current LC_COLLATE locale. An explicit handle needs locale.library. */
 extern int wcscoll_l(const wchar_t *ws1, const wchar_t *ws2, locale_t loc);
 extern size_t wcsnrtombs(char *restrict dst, const wchar_t **restrict src, size_t nwc, size_t len, mbstate_t *restrict ps);
 extern size_t wcsrtombs(char *restrict dst, const wchar_t **restrict src, size_t len, mbstate_t *restrict ps);
