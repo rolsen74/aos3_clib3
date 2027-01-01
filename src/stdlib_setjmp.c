@@ -31,73 +31,7 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#if defined(__GNUC__)
-
-/****************************************************************************/
-
-#if defined(__m68k__)
-
-/****************************************************************************/
-
-/* A 68k jmp_buf starts with the return address. The integer registers
-   occupy bytes 4 through 63, followed by the optional FP register image. */
-asm(
-	"\t.text\n"
-	"\t.p2align 1\n"
-	"\t.globl _setjmp\n"
-	"_setjmp:\n"
-	"\tmove.l %a0,-(%sp)\n"
-	"\tmove.l (8,%sp),%a0\n"
-	"\tmove.l (4,%sp),(%a0)\n"
-	"\tmovem.l %d1-%d7/%a0-%a6,(4,%a0)\n"
-	"\tmove.l (%sp)+,(32,%a0)\n"
-	"\tmove.l %sp,(60,%a0)\n"
-	/* The generic library may run on a later CPU. ExecBase at
-	   address 4 reports the available FPU in AttnFlags at byte 297. */
-	"\tmove.l 4,%a1\n"
-	"\tbtst #4,(297,%a1)\n"
-	"\tbne .Lsetjmp_save_fp\n"
-	"\tbtst #6,(297,%a1)\n"
-	"\tbeq .Lsetjmp_saved\n"
-	".Lsetjmp_save_fp:\n"
-	/* fmovem.x %fp0-%fp7,(64,%a0), which LLVM MC cannot assemble. */
-	"\t.short 0xf228,0xf0ff,64\n"
-	".Lsetjmp_saved:\n"
-	"\tmoveq #0,%d0\n"
-	"\trts\n"
-);
-
-/****************************************************************************/
-
-asm(
-	"\t.text\n"
-	"\t.p2align 1\n"
-	"\t.globl _longjmp\n"
-	"_longjmp:\n"
-	"\tmove.l (4,%sp),%a0\n"
-	"\tmove.l (8,%sp),%d0\n"
-	"\tbne .Llongjmp_status\n"
-	"\tmoveq #1,%d0\n"
-	".Llongjmp_status:\n"
-	"\tmove.l 4,%a1\n"
-	"\tbtst #4,(297,%a1)\n"
-	"\tbne .Llongjmp_restore_fp\n"
-	"\tbtst #6,(297,%a1)\n"
-	"\tbeq .Llongjmp_restored\n"
-	".Llongjmp_restore_fp:\n"
-	/* fmovem.x (64,%a0),%fp0-%fp7. */
-	"\t.short 0xf228,0xd0ff,64\n"
-	".Llongjmp_restored:\n"
-	"\tmovem.l (4,%a0),%d1-%d7\n"
-	"\tmovem.l (36,%a0),%a1-%a7\n"
-	"\tmove.l (%a0),(%sp)\n"
-	"\tmove.l (32,%a0),%a0\n"
-	"\trts\n"
-);
-
-/****************************************************************************/
-
-#elif defined(__PPC__)
+#if defined(__GNUC__) && defined(__PPC__)
 
 /****************************************************************************/
 
@@ -221,10 +155,4 @@ longjmp:					\n\
 
 #endif /* defined PPC_FLOATING_POINT_SUPPORT */
 
-/****************************************************************************/
-
-#endif /* PPC */
-
-/****************************************************************************/
-
-#endif /* __GNUC__ */
+#endif

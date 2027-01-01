@@ -31,46 +31,9 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#ifndef _STDLIB_HEADERS_H
+#if defined(__GNUC__) && defined(__PPC__)
+
 #include "stdlib_headers.h"
-#endif /* _STDLIB_HEADERS_H */
-
-/****************************************************************************/
-
-#if defined(__GNUC__)
-
-/****************************************************************************/
-
-#ifndef __PPC__
-
-/****************************************************************************/
-
-/* Keep the original frame untouched between the two Exec StackSwap calls.
-   A2 carries the stack descriptor, A3 the callback, and D2 its result.
-   StackSwap is Exec vector -732. */
-asm(
-	"\t.text\n"
-	"\t.p2align 1\n"
-	"\t.globl ___swap_stack_and_call\n"
-	"___swap_stack_and_call:\n"
-	"\tmovem.l %d2/%a2-%a3/%a6,-(%sp)\n"
-	"\tmove.l (20,%sp),%a2\n"
-	"\tmove.l (24,%sp),%a3\n"
-	"\tmove.l 4,%a6\n"
-	"\tmove.l %a2,%a0\n"
-	"\tjsr (-732,%a6)\n"
-	"\tjsr (%a3)\n"
-	"\tmove.l %d0,%d2\n"
-	"\tmove.l %a2,%a0\n"
-	"\tjsr (-732,%a6)\n"
-	"\tmove.l %d2,%d0\n"
-	"\tmovem.l (%sp)+,%d2/%a2-%a3/%a6\n"
-	"\trts\n"
-);
-
-/****************************************************************************/
-
-#else
 
 /****************************************************************************/
 
@@ -88,10 +51,4 @@ __swap_stack_and_call(struct StackSwapStruct * stk,APTR function)
 	return(result);
 }
 
-/****************************************************************************/
-
-#endif /* __PPC__ */
-
-/****************************************************************************/
-
-#endif /* __GNUC__ */
+#endif

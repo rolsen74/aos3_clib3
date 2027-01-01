@@ -1,5 +1,5 @@
 /*
- * $Id: amiga_hookentry.c,v 1.3 2006-01-08 12:04:22 obarthel Exp $
+ * $Id: stdlib_swapstack.c,v 1.4 2006-01-08 12:04:26 obarthel Exp $
  *
  * :ts=4
  *
@@ -31,25 +31,24 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#if (defined(__GNUC__) && !defined(__PPC__))
+/* Keep the original frame untouched between the two Exec StackSwap calls.
+   A2 carries the stack descriptor, A3 the callback, and D2 its result.
+   StackSwap is Exec vector -732. */
 
-/****************************************************************************/
-
-/* Pass hook, object, and message on the C stack. h_SubEntry is at offset 12. */
-asm(
-	"\t.text\n"
-	"\t.p2align 1\n"
-	"\t.globl _HookEntry\n"
-	"_HookEntry:\n"
-	"\tmove.l %a1,-(%sp)\n"
-	"\tmove.l %a2,-(%sp)\n"
-	"\tmove.l %a0,-(%sp)\n"
-	"\tmove.l (12,%a0),%a0\n"
-	"\tjsr (%a0)\n"
-	"\tlea (12,%sp),%sp\n"
-	"\trts\n"
-);
-
-/****************************************************************************/
-
-#endif /* __GNUC__ && !__PPC__ */
+	.text
+	.p2align 1
+	.globl ___swap_stack_and_call
+___swap_stack_and_call:
+	movem.l %d2/%a2-%a3/%a6,-(%sp)
+	move.l (20,%sp),%a2
+	move.l (24,%sp),%a3
+	move.l 4,%a6
+	move.l %a2,%a0
+	jsr (-732,%a6)
+	jsr (%a3)
+	move.l %d0,%d2
+	move.l %a2,%a0
+	jsr (-732,%a6)
+	move.l %d2,%d0
+	movem.l (%sp)+,%d2/%a2-%a3/%a6
+	rts

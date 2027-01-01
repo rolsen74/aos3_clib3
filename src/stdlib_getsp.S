@@ -1,5 +1,5 @@
 /*
- * $Id: amiga_callhooka.c,v 1.3 2006-01-08 12:04:22 obarthel Exp $
+ * $Id: stdlib_getsp.c,v 1.3 2006-01-08 12:04:25 obarthel Exp $
  *
  * :ts=4
  *
@@ -31,33 +31,11 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#if (defined(__GNUC__) && !defined(__PPC__))
-
-/****************************************************************************/
-
-/*
- * Call the hook entry with the hook in A0, the message in A1, and
- * the object in A2. Save A2 and A6 across the call.
- * The entry pointer is at offset 8. BSR puts the register restore
- * sequence on the stack as the hook's return address.
- */
-asm(
-	"\t.text\n"
-	"\t.p2align 1\n"
-	"\t.globl _CallHookA\n"
-	"_CallHookA:\n"
-	"\tmovem.l %a2/%a6,-(%sp)\n"
-	"\tmove.l (12,%sp),%a0\n"
-	"\tmove.l (16,%sp),%a2\n"
-	"\tmove.l (20,%sp),%a1\n"
-	"\tbsr.w .Lcallhooka_dispatch\n"
-	"\tmovem.l (%sp)+,%a2/%a6\n"
-	"\trts\n"
-	".Lcallhooka_dispatch:\n"
-	"\tmove.l (8,%a0),-(%sp)\n"
-	"\trts\n"
-);
-
-/****************************************************************************/
-
-#endif /* __GNUC__ && !__PPC__ */
+	.text
+	.p2align 1
+	.globl ___get_sp
+___get_sp:
+	move.l %sp,%d0
+	/* addq.l #4,%d0 */
+	.short 0x5880
+	rts

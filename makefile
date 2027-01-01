@@ -1257,13 +1257,17 @@ lib/nr32crt0.o : nr32crt0.o | lib
 
 ##############################################################################
 
-$(LIBAMIGA_OBJS)/amiga_hookentry.o : amiga_hookentry.c
+AMIGA_ASM_OBJECTS := $(addprefix $(LIBAMIGA_OBJS)/,amiga_callhooka.o amiga_hookentry.o)
+LIBC_ASM_OBJECTS := $(addprefix $(LIBC_OBJS)/,stdlib_getsp.o stdlib_setjmp.o stdlib_swapstack.o)
+ASM_OBJECTS := $(AMIGA_ASM_OBJECTS) $(LIBC_ASM_OBJECTS)
 
-$(LIBC_OBJS)/stdlib_getsp.o : stdlib_getsp.c
+$(AMIGA_ASM_OBJECTS): $(LIBAMIGA_OBJS)/%.o: %.S
+	@echo "Assembling $< [$(TYPE):amiga]"
+	@$(CC) -o $@ -c $(CFLAGS) $<
 
-$(LIBC_OBJS)/stdlib_swapstack.o : stdlib_swapstack.c
-
-$(LIBC_OBJS)/stdlib_setjmp.o : stdlib_setjmp.c
+$(LIBC_ASM_OBJECTS): $(LIBC_OBJS)/%.o: %.S
+	@echo "Assembling $< [$(TYPE):c]"
+	@$(CC) -o $@ -c $(CFLAGS) $<
 
 ##############################################################################
 
@@ -1531,6 +1535,7 @@ $(HUNK_CONFIG): | $(TYPE)
 	-$(DELETE) $(if $(TYPE),$(TYPE)/).hunk-lists-$(if $(filter 1,$(HUNK_MODE)),0,1)
 	touch $@
 
--include $(wildcard $(OBJECTS:.o=.d))
+# Ignore old C dependency files for objects assembled directly from .S.
+-include $(wildcard $(patsubst %.o,%.d,$(filter-out $(ASM_OBJECTS),$(OBJECTS))))
 
 endif
