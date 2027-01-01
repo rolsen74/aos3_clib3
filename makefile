@@ -28,6 +28,9 @@ all $(filter-out all shared shared-test,$(MAKECMDGOALS)): build_src ;
 
 build_src:
 	$(MAKE) -C src -f $(BUILD_MAKEFILE) CLIB3_IN_SRC=1 $(filter-out build_src shared shared-test,$(MAKECMDGOALS))
+ifneq ($(and $(filter realclean,$(MAKECMDGOALS)),$(filter-out AmigaOS,$(HOST))),)
+	$(MAKE) -C shared clean
+endif
 
 .PHONY: shared shared-test
 ifneq ($(filter-out shared shared-test,$(MAKECMDGOALS)),)

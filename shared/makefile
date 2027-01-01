@@ -6,7 +6,7 @@ AR = m68k-amigaos-ar
 PYTHON ?= python3
 CLANG ?= clang
 VAMOS ?= vamos
-OUTPUT ?= ../src/lib/shared
+OUTPUT ?= ../bin
 CFLAGS ?= -Os
 LIBGCC ?= $(shell $(CC) -m68000 -print-libgcc-file-name)
 LD_SCRIPT ?= $(shell $(CC) -print-file-name=ldscripts/amiga_bss.x)
@@ -95,4 +95,6 @@ test: all $(OUTPUT)/smoke
 	./test.sh "$(VAMOS)" "$(abspath $(OUTPUT))"
 
 clean:
-	rm -rf "$(OUTPUT)"
+	rm -rf "$(OUTPUT)/include"
+	rm -f "$(OUTPUT)"/.profile-* $(addprefix "$(OUTPUT)"/,		clib3.library libclib3-import.a clib3crt0.o exports.txt vectors.S imports.S \
+		resident.o runtime.o client.o constructors.o main.o run.o vectors.o imports.o smoke)
