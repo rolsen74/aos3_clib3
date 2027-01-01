@@ -38,33 +38,36 @@
 /****************************************************************************/
 
 size_t
-wcsrtombs(char *s, const wchar_t **src, size_t n, mbstate_t *ps)
+wcsnrtombs(char *dst,const wchar_t **src,size_t input_limit,size_t len,mbstate_t *ps)
 {
 	const wchar_t *wide = *src;
 	size_t count = 0;
 
-	while(s == NULL || count < n)
+	if(wide == NULL)
+		return(0);
+
+	while(count < input_limit && (dst == NULL || count < len))
 	{
 		wchar_t c = wide[count];
 
 		if((unsigned long)c > UCHAR_MAX)
 		{
-			if(s != NULL)
+			if(dst != NULL)
 				*src = wide + count;
 			__set_errno(EILSEQ);
 			return((size_t)-1);
 		}
 
-		if(s != NULL)
+		if(dst != NULL)
 		{
-			((unsigned char *)s)[count] = (unsigned char)c;
+			((unsigned char *)dst)[count] = (unsigned char)c;
 			if(ps != NULL)
 				*ps = 0;
 		}
 
 		if(c == L'\0')
 		{
-			if(s != NULL)
+			if(dst != NULL)
 				*src = NULL;
 			return(count);
 		}
@@ -72,6 +75,13 @@ wcsrtombs(char *s, const wchar_t **src, size_t n, mbstate_t *ps)
 		count++;
 	}
 
-	*src = wide + count;
+	if(dst != NULL)
+		*src = wide + count;
 	return(count);
+}
+
+size_t
+wcsrtombs(char *dst,const wchar_t **src,size_t len,mbstate_t *ps)
+{
+	return(wcsnrtombs(dst,src,(size_t)-1,len,ps));
 }
