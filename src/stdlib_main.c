@@ -73,6 +73,11 @@
 
 extern int main(int arg_c,char ** arg_v);
 
+#ifdef CLIB3_SHARED_RUNTIME
+#include "../shared/interface.h"
+extern const struct Clib3Application *__clib3_application;
+#endif
+
 /****************************************************************************/
 
 /* This will be set to TRUE in case a stack overflow was detected. */
@@ -389,6 +394,9 @@ _main(void)
 	/* Pick up the Workbench startup message, if available. */
 	this_process = (struct Process *)FindTask(NULL);
 
+#ifdef CLIB3_SHARED_RUNTIME
+	startup_message = __clib3_application->workbench;
+#else
 	if(this_process->pr_CLI == ZERO)
 	{
 		struct MsgPort * mp = &this_process->pr_MsgPort;
@@ -401,6 +409,7 @@ _main(void)
 	{
 		startup_message = NULL;
 	}
+#endif
 
 	__WBenchMsg = (struct WBStartup *)startup_message;
 
@@ -449,6 +458,11 @@ _main(void)
 		return_code = __exit_value;
 		goto out;
 	}
+
+#ifdef CLIB3_SHARED_RUNTIME
+	if(__clib3_application->configure != NULL)
+		__clib3_application->configure();
+#endif
 
 	/* If a callback was provided which can fill us in on which
 	   minimum stack size should be used, invoke it now and
@@ -634,12 +648,14 @@ _main(void)
 	if(child_process == NULL)
 		close_libraries();
 
+#ifndef CLIB3_SHARED_RUNTIME
 	if(startup_message != NULL)
 	{
 		Forbid();
 
 		ReplyMsg((struct Message *)startup_message);
 	}
+#endif
 
 	return(return_code);
 }

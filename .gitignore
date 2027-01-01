@@ -5,3 +5,4 @@
 *.map
 
 egm/
+/src/lib/shared/

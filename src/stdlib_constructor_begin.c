@@ -186,6 +186,16 @@ extern func_ptr __EXIT_LIST__[];
 extern const func_ptr __CTOR_LIST__[];
 extern const func_ptr __DTOR_LIST__[];
 
+#ifdef CLIB3_SHARED_RUNTIME
+#include "../shared/interface.h"
+extern const struct Clib3Application *__clib3_application;
+#define APP_CONSTRUCTORS (__clib3_application->constructors)
+#define APP_DESTRUCTORS (__clib3_application->destructors)
+#else
+#define APP_CONSTRUCTORS __CTOR_LIST__
+#define APP_DESTRUCTORS __DTOR_LIST__
+#endif
+
 /****************************************************************************/
 
 /* Sort the private function table in ascending order by priority. This is
@@ -306,9 +316,9 @@ static void
 call_constructors(void)
 {
 #ifdef CLIB2_HUNK_LISTS
-	ULONG num_ctors = count_functions(&__CTOR_LIST__[1]);
+	ULONG num_ctors = count_functions(&APP_CONSTRUCTORS[1]);
 #else
-	ULONG num_ctors = (ULONG)__CTOR_LIST__[0];
+	ULONG num_ctors = (ULONG)APP_CONSTRUCTORS[0];
 #endif
 	ULONG i;
 
@@ -319,9 +329,9 @@ call_constructors(void)
 	/* Call all constructors in reverse order */
 	for(i = 0 ; i < num_ctors ; i++)
 	{
-		D(("calling constructor #%ld, 0x%08lx",i,__CTOR_LIST__[num_ctors-i]));
+		D(("calling constructor #%ld, 0x%08lx",i,APP_CONSTRUCTORS[num_ctors-i]));
 
-		__CTOR_LIST__[num_ctors - i]();
+		APP_CONSTRUCTORS[num_ctors - i]();
 	}
 
 	LEAVE();
@@ -333,9 +343,9 @@ static void
 call_destructors(void)
 {
 #ifdef CLIB2_HUNK_LISTS
-	ULONG num_dtors = count_functions(&__DTOR_LIST__[1]);
+	ULONG num_dtors = count_functions(&APP_DESTRUCTORS[1]);
 #else
-	ULONG num_dtors = (ULONG)__DTOR_LIST__[0];
+	ULONG num_dtors = (ULONG)APP_DESTRUCTORS[0];
 #endif
 
 	ENTER();
@@ -346,9 +356,9 @@ call_destructors(void)
 	while(next_destructor < num_dtors)
 	{
 		ULONG i = ++next_destructor;
-		D(("calling destructor #%ld, 0x%08lx",i,__DTOR_LIST__[i]));
+		D(("calling destructor #%ld, 0x%08lx",i,APP_DESTRUCTORS[i]));
 
-		__DTOR_LIST__[i]();
+		APP_DESTRUCTORS[i]();
 	}
 
 	SHOWMSG("all done.");

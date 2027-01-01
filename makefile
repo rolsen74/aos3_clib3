@@ -24,10 +24,22 @@ ifneq ($(CLIB3_IN_SRC),1)
 .DEFAULT_GOAL := all
 .PHONY: all $(MAKECMDGOALS) build_src
 
-all $(filter-out all,$(MAKECMDGOALS)): build_src ;
+all $(filter-out all shared shared-test,$(MAKECMDGOALS)): build_src ;
 
 build_src:
-	$(MAKE) -C src -f $(BUILD_MAKEFILE) CLIB3_IN_SRC=1 $(filter-out build_src,$(MAKECMDGOALS))
+	$(MAKE) -C src -f $(BUILD_MAKEFILE) CLIB3_IN_SRC=1 $(filter-out build_src shared shared-test,$(MAKECMDGOALS))
+
+.PHONY: shared shared-test
+ifneq ($(filter-out shared shared-test,$(MAKECMDGOALS)),)
+shared: build_src
+endif
+
+shared:
+	$(MAKE) -C src -f $(BUILD_MAKEFILE) CLIB3_IN_SRC=1 HUNK_LISTS=1 lib/libb/libm.a
+	$(MAKE) -C shared
+
+shared-test: shared
+	$(MAKE) -C shared test
 
 else
 
