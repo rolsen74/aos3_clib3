@@ -143,22 +143,6 @@ obtain_file_lock_semaphore(BOOL shared)
 
 		/* We allocate the new semaphore first, so that we don't spend
 		   any time in Forbid() allocating memory. */
-		#if defined(__amigaos4__)
-		{
-			semaphore_name_copy = AllocVec(strlen(__file_lock_semaphore_name)+1,MEMF_ANY|MEMF_PUBLIC);
-			if(semaphore_name_copy != NULL)
-			{
-				strcpy(semaphore_name_copy,__file_lock_semaphore_name);
-
-				fls = AllocSysObjectTags(ASOT_SEMAPHORE,
-					ASOSEM_Size,	sizeof(*fls),
-					ASOSEM_Name,	semaphore_name_copy,
-					ASOSEM_Public,	FALSE, /* we want to add it ourselves */
-					ASOSEM_Pri,		1,
-				TAG_END);
-			}
-		}
-		#else
 		{
 			fls = AllocVec(sizeof(*fls) + strlen(__file_lock_semaphore_name) + 1,MEMF_ANY|MEMF_PUBLIC);
 			if(fls != NULL)
@@ -171,7 +155,6 @@ obtain_file_lock_semaphore(BOOL shared)
 				fls->fls_Semaphore.ss_Link.ln_Pri = 1;
 			}
 		}
-		#endif /* __amigaos4__ */
 
 		SHOWMSG("try to find the locking semaphore");
 
@@ -218,17 +201,9 @@ obtain_file_lock_semaphore(BOOL shared)
 		   we didn't need it after all. */
 		if(fls != NULL)
 		{
-			#if defined(__amigaos4__)
-			{
-				FreeVec(semaphore_name_copy);
-
-				FreeSysObject(ASOT_SEMAPHORE,fls);
-			}
-			#else
 			{
 				FreeVec(fls);
 			}
-			#endif /* __amigaos4__ */
 		}
 	}
 
@@ -240,11 +215,6 @@ obtain_file_lock_semaphore(BOOL shared)
 
 		if(shared)
 		{
-			#if defined(__amigaos4__)
-			{
-				ObtainSemaphoreShared((struct SignalSemaphore *)FileLockSemaphore);
-			}
-			#else
 			{
 				if(((struct Library *)SysBase)->lib_Version >= 39)
 				{
@@ -260,7 +230,6 @@ obtain_file_lock_semaphore(BOOL shared)
 					}
 				}
 			}
-			#endif /* __amigaos4__ */
 		}
 		else
 		{

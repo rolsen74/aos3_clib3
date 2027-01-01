@@ -87,15 +87,9 @@ __slab_allocate(size_t allocation_size)
 		{
 			PROFILE_OFF();
 
-			#if defined(__amigaos4__)
-			{
-				ssa = AllocMem(total_single_allocation_size,MEMF_PRIVATE);
-			}
-			#else
 			{
 				ssa = AllocMem(total_single_allocation_size,MEMF_ANY);
 			}
-			#endif /* __amigaos4__ */
 
 			PROFILE_ON();
 		}
@@ -295,15 +289,9 @@ __slab_allocate(size_t allocation_size)
 
 					PROFILE_OFF();
 
-					#if defined(__amigaos4__)
-					{
-						new_sn = (struct SlabNode *)AllocVec(sizeof(*new_sn) + __slab_data.sd_StandardSlabSize,MEMF_PRIVATE);
-					}
-					#else
 					{
 						new_sn = (struct SlabNode *)AllocVec(sizeof(*new_sn) + __slab_data.sd_StandardSlabSize,MEMF_ANY);
 					}
-					#endif /* __amigaos4__ */
 
 					PROFILE_ON();
 

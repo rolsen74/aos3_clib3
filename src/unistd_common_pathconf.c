@@ -180,23 +180,9 @@ __pathconf(struct MsgPort *port,int name)
 
 		case _PC_MAX_INPUT:
 
-			#if defined(__amigaos4__)
-			{
-				uint32 Bufsize;
-				struct TagItem TagList[2]=
-				{
-					{DC_FHBufferR,	(ULONG)&Bufsize},
-					{TAG_DONE,		0}
-				};
-
-				DosControl(TagList);
-				ret = Bufsize;	/* Default is 2048 bytes. */
-			}
-			#else
 			{
 				ret = 204;
 			}
-			#endif	/* __amigaos4__ */
 
 			break;
 

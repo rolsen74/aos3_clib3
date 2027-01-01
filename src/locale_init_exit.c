@@ -47,10 +47,6 @@ struct Library * NOCOMMON __LocaleBase;
 
 /****************************************************************************/
 
-#if defined(__amigaos4__)
-struct LocaleIFace * NOCOMMON __ILocale;
-#endif /* __amigaos4__ */
-
 /****************************************************************************/
 
 struct Locale * NOCOMMON __default_locale;
@@ -115,16 +111,6 @@ __locale_exit(void)
 			__default_locale = NULL;
 		}
 
-		#if defined(__amigaos4__)
-		{
-			if(__ILocale != NULL)
-			{
-				DropInterface((struct Interface *)__ILocale);
-				__ILocale = NULL;
-			}
-		}
-		#endif /* __amigaos4__ */
-
 		CloseLibrary(__LocaleBase);
 		__LocaleBase = NULL;
 	}
@@ -151,19 +137,6 @@ __locale_init(void)
 	{
 		__LocaleBase = OpenLibrary("locale.library",38);
 
-		#if defined(__amigaos4__)
-		{
-			if (__LocaleBase != NULL)
-			{
-				__ILocale = (struct LocaleIFace *)GetInterface(__LocaleBase, "main", 1, 0);
-				if(__ILocale == NULL)
-				{
-					CloseLibrary(__LocaleBase);
-					__LocaleBase = NULL;
-				}
-			}
-		}
-		#endif /* __amigaos4__ */
 	}
 
 	if(__LocaleBase != NULL && __default_locale == NULL)

@@ -50,7 +50,6 @@
 
 /****************************************************************************/
 
-#if !defined(__amigaos4__)
 #include <exec/execbase.h>
 
 /* The order here is important. */
@@ -73,7 +72,6 @@ static const struct { UWORD flags; char *name; } isanames[] =
 	{AFF_68020,				"68020 "},
 	{AFF_68010,				"68010 "},
 };
-#endif /* !__amigaos4__ */
 
 /****************************************************************************/
 
@@ -138,24 +136,6 @@ sysinfo(int cmd,char *buf,long buflen)
 
 		case SI_ISALIST:
 
-			#if defined(__amigaos4__)
-			{
-				/* Solaris uses "ppc" as the isa name, but gcc uses powerpc. "ppc+altivec" follows the
-				   convention of specifying isa+ext from Solaris on SPARC machines. This way of implementing
-				   SI_ISALIST seemed like a good idea at the time. */
-				const char * s;
-				uint32 vecu;
-
-				GetCPUInfoTags(GCIT_VectorUnit,&vecu,TAG_DONE);
-
-				if(vecu == VECTORTYPE_ALTIVEC || vecu == 2 /* VECTORTYPE_VMX == 2 */) /* AltiVec and VMX are the same. */
-					s = "ppc+altivec ppc common";
-				else
-					s = "ppc common";
-
-				ret = strlcpy(buf,s,buflen);
-			}
-			#else
 			{
 				UWORD attention_flags = ((struct ExecBase *)SysBase)->AttnFlags; 
 				char * last_added = "";
@@ -182,7 +162,6 @@ sysinfo(int cmd,char *buf,long buflen)
 				strlcat(buf,"68000",buflen);
 				ret += sizeof("68000") - 1;
 			}
-			#endif
 
 			break;
 

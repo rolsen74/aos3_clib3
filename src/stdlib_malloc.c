@@ -674,11 +674,6 @@ STDLIB_CONSTRUCTOR(stdlib_memory_init)
 		}
 		else
 		{
-			#if defined(__amigaos4__)
-			{
-				__memory_pool = CreatePool(MEMF_PRIVATE,(ULONG)__default_pool_size,(ULONG)__default_puddle_size);
-			}
-			#else
 			{
 				/* There is no support for memory pools in the operating system
 				 * prior to Kickstart 3.0 (V39).
@@ -686,16 +681,10 @@ STDLIB_CONSTRUCTOR(stdlib_memory_init)
 				if(((struct Library *)SysBase)->lib_Version >= 39)
 					__memory_pool = CreatePool(MEMF_ANY,(ULONG)__default_pool_size,(ULONG)__default_puddle_size);
 			}
-			#endif /* __amigaos4__ */
 		}
 	}
 	#else
 	{
-		#if defined(__amigaos4__)
-		{
-			__memory_pool = CreatePool(MEMF_PRIVATE,(ULONG)__default_pool_size,(ULONG)__default_puddle_size);
-		}
-		#else
 		{
 			/* There is no support for memory pools in the operating system
 			 * prior to Kickstart 3.0 (V39).
@@ -703,7 +692,6 @@ STDLIB_CONSTRUCTOR(stdlib_memory_init)
 			if(((struct Library *)SysBase)->lib_Version >= 39)
 				__memory_pool = CreatePool(MEMF_ANY,(ULONG)__default_pool_size,(ULONG)__default_puddle_size);
 		}
-		#endif /* __amigaos4__ */
 	}
 	#endif /* __USE_SLAB_ALLOCATOR) */
 

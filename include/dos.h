@@ -418,7 +418,7 @@ extern int __translate_io_error_to_errno(LONG io_error);
  * library cleanup function.
  *
  * __lib_init() will initialize the global SysBase/DOSBase variables
- * (and the IExec/IDOS variables for OS4) and invoke the constructor
+ * and invoke the constructor
  * functions required by your library code. It returns FALSE upon
  * failure and TRUE otherwise. Make this the very first function you
  * call in your shared library initialization function. The __lib_init()
@@ -429,7 +429,7 @@ extern int __translate_io_error_to_errno(LONG io_error);
  *
  * __lib_exit() will undo all the initializations performed by the
  * __lib_init() function, but leave the global SysBase variable
- * (and the IExec variable for OS4) intact. Make this the very last
+ * intact. Make this the very last
  * function you call in your shared library cleanup function.
  *
  * Note that neither __lib_init() nor __lib_exit() are reentrant. You must

@@ -71,17 +71,11 @@ __obtain_daemon_message(VOID)
 
 		/* The socket the superserver may have launched this program
 		   with is attached to the exit data entry of the process. */
-		#if defined(__amigaos4__)
-		{
-			dm = (struct _DaemonMessage *)GetExitData();
-		}
-		#else
 		{
 			struct Process * this_process = (struct Process *)FindTask(NULL);
 
 			dm = (struct _DaemonMessage *)this_process->pr_ExitData;
 		}
-		#endif /* __amigaos4__ */
 
 		/* For extra safety, ask if what could be a "struct DaemonMessage"
 		   pointer was really placed there by the Internet super-server. */

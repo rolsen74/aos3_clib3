@@ -40,16 +40,9 @@ KMayGetChar(VOID)
 {
 	LONG result;
 
-	#if defined(__amigaos4__)
-	{
-		/* Call RawMayGetChar() through the 68k LVO. */
-		result = EmulateTags(SysBase, ET_Offset, -510, TAG_DONE);
-	}
-	#else
 	{
 		result = RawMayGetChar();
 	}
-	#endif /* __amigaos4__ */
 
 	return(result);
 }

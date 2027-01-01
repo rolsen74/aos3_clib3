@@ -80,8 +80,6 @@
 
 /****************************************************************************/
 
-#if NOT defined(__amigaos4__)
-
 /****************************************************************************/
 
 /* We use these short local versions of strlen() and bzero() so that this
@@ -123,17 +121,11 @@ local_bzero(void *ptr, size_t len)
 
 /****************************************************************************/
 
-#endif /* __amigaos4__ */
-
 /****************************************************************************/
 
 void
 __show_error(const char * message)
 {
-	#if defined(__amigaos4__)
-	struct IntuitionIFace *	IIntuition	= NULL;
-	struct DOSIFace *		IDOS		= NULL;
-	#endif /* __amigaos4__ */
 
 	struct Library * IntuitionBase = NULL;
 	struct Library * DOSBase = NULL;
@@ -155,18 +147,6 @@ __show_error(const char * message)
 	if(DOSBase == NULL || IntuitionBase == NULL)
 		goto out;
 
-	#if defined(__amigaos4__)
-	{
-		IDOS = (struct DOSIFace *)GetInterface(DOSBase, "main", 1, 0);
-		if (IDOS == NULL)
-			goto out;
-
-		IIntuition = (struct IntuitionIFace *)GetInterface(IntuitionBase, "main", 1, 0);
-		if (IIntuition == NULL)
-			goto out;
-	}
-	#endif /* __amigaos4__ */
-
 	/* If we can't hope to print the error message, show a requester instead. */
 	if(__no_standard_io || __WBenchMsg != NULL)
 	{
@@ -175,8 +155,6 @@ __show_error(const char * message)
 		const char * text_args[] = { message };
 		STRPTR title_string;
 
-		/* The following does not make great sense on OS4. */
-		#if NOT defined(__amigaos4__)
 		{
 			if(IntuitionBase->lib_Version < 37)
 			{
@@ -194,7 +172,6 @@ __show_error(const char * message)
 				goto out;
 			}
 		}
-		#endif /* __amigaos4__ */
 
 		if(__WBenchMsg != NULL)
 		{
@@ -221,18 +198,11 @@ __show_error(const char * message)
 	{
 		BPTR output;
 
-		#if defined(__amigaos4__)
-		{
-			/* Try to print the error message on the default error output stream. */
-			output = ErrorOutput();
-		}
-		#else
 		{
 			struct Process * this_process = (struct Process *)FindTask(NULL);
 
 			output = this_process->pr_CES;
 		}
-		#endif /* __amigaos4__ */
 
 		if(output == ZERO)
 			output = Output();
@@ -245,16 +215,6 @@ __show_error(const char * message)
 	}
 
  out:
-
-	#if defined(__amigaos4__)
-	{
-		if(IIntuition != NULL)
-			DropInterface((struct Interface *)IIntuition);
-
-		if(IDOS != NULL)
-			DropInterface((struct Interface *)IDOS);
-	}
-	#endif /* __amigaos4__ */
 
 	if (IntuitionBase != NULL)
 		CloseLibrary(IntuitionBase);

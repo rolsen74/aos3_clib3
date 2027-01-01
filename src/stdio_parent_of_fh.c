@@ -46,7 +46,6 @@ __safe_parent_of_file_handle(BPTR file_handle)
 {
 	BPTR result = ZERO;
 
-	#ifndef __amigaos4__
 	{
 		struct FileHandle * fh = (struct FileHandle *)BADDR(file_handle);
 
@@ -56,7 +55,6 @@ __safe_parent_of_file_handle(BPTR file_handle)
 			goto out;
 		}
 	}
-	#endif /* __amigaos4__ */
 
 	PROFILE_OFF();
 	result = ParentOfFH(file_handle);

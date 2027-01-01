@@ -71,27 +71,10 @@ __assertion_failure(
 	{
 		if(__no_standard_io || __WBenchMsg != NULL)
 		{
-			#if defined(__amigaos4__)
-			struct IntuitionIFace *	IIntuition = NULL;
-			#endif /* __amigaos4__ */
 
 			struct Library * IntuitionBase;
 
 			IntuitionBase = OpenLibrary("intuition.library",37);
-
-			#if defined(__amigaos4__)
-			{
-				if(IntuitionBase != NULL)
-				{
-					IIntuition = (struct IntuitionIFace *)GetInterface(IntuitionBase, "main", 1, 0);
-					if(IIntuition == NULL)
-					{
-						CloseLibrary(IntuitionBase);
-						IntuitionBase = NULL;
-					}
-				}
-			}
-			#endif /* __amigaos4__ */
 
 			if(IntuitionBase != NULL)
 			{
@@ -106,12 +89,6 @@ __assertion_failure(
 
 				EasyRequest(NULL,&es,NULL,
 					expression,file_name,line_number);
-
-				#if defined(__amigaos4__)
-				{
-					DropInterface((struct Interface *)IIntuition);
-				}
-				#endif /* __amigaos4__ */
 
 				CloseLibrary(IntuitionBase);
 			}
@@ -135,27 +112,10 @@ __assertion_failure(
 			}
 			else
 			{
-				#if defined(__amigaos4__)
-				struct DOSIFace * IDOS = NULL;
-				#endif /* __amigaos4__ */
 				
 				struct Library * DOSBase;
 
 				DOSBase = OpenLibrary("dos.library",37);
-
-				#if defined(__amigaos4__)
-				{
-					if(DOSBase != NULL)
-					{
-						IDOS = (struct DOSIFace *)GetInterface(DOSBase, "main", 1, 0);
-						if(IDOS == NULL)
-						{
-							CloseLibrary(DOSBase);
-							DOSBase = NULL;
-						}
-					}
-				}
-				#endif /* __amigaos4__ */
 
 				if(DOSBase != NULL)
 				{
@@ -164,18 +124,11 @@ __assertion_failure(
 					/* Dump all currently unwritten data, especially to the console. */
 					__flush_all_files(-1);
 
-					#if defined(__amigaos4__)
-					{
-						/* Try to print the error message on the default error output stream. */
-						output = ErrorOutput();
-					}
-					#else
 					{
 						struct Process * this_process = (struct Process *)FindTask(NULL);
 
 						output = this_process->pr_CES;
 					}
-					#endif /* __amigaos4__ */
 
 					if(output == ZERO)
 						output = Output();
@@ -191,12 +144,6 @@ __assertion_failure(
 								line_number,
 								expression);
 					}
-
-					#if defined(__amigaos4__)
-					{
-						DropInterface((struct Interface *)IDOS);
-					}
-					#endif /* __amigaos4__ */
 
 					CloseLibrary(DOSBase);
 				}

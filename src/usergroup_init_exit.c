@@ -56,25 +56,11 @@ struct Library * NOCOMMON __UserGroupBase;
 
 /****************************************************************************/
 
-#if defined(__amigaos4__)
-struct UserGroupIFace * NOCOMMON __IUserGroup;
-#endif /* __amigaos4__ */
-
 /****************************************************************************/
 
 CLIB_DESTRUCTOR(usergroup_exit)
 {
 	ENTER();
-
-	#if defined(__amigaos4__)
-	{
-		if(__IUserGroup != NULL)
-		{
-			DropInterface((struct Interface *)__IUserGroup);
-			__IUserGroup = NULL;
-		}
-	}
-	#endif /* __amigaos4__ */
 
 	if(__UserGroupBase != NULL)
 	{
@@ -97,20 +83,6 @@ CLIB_CONSTRUCTOR(usergroup_init)
 	PROFILE_OFF();
 
 	__UserGroupBase = OpenLibrary("usergroup.library",0);
-
-	#if defined(__amigaos4__)
-	{
-		if(__UserGroupBase != NULL)
-		{
-			__IUserGroup = (struct UserGroupIFace *)GetInterface(__UserGroupBase, "main", 1, 0);
-			if (__IUserGroup == NULL)
-			{
-				CloseLibrary(__UserGroupBase);
-				__UserGroupBase = NULL;
-			}
-		}
-	}
-	#endif /* __amigaos4__ */
 
 	if(__UserGroupBase == NULL)
 	{

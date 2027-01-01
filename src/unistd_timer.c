@@ -51,8 +51,7 @@
 
 /****************************************************************************/
 
-/* A quick workaround for the timeval/timerequest->TimeVal/TimeRequest
-   change in the recent OS4 header files. */
+/* Support NDK headers that use TimeVal and TimeRequest. */
 
 #if defined(__NEW_TIMEVAL_DEFINITION_USED__)
 
@@ -70,10 +69,6 @@ BOOL					NOCOMMON __timer_busy;
 struct Library *		NOCOMMON __TimerBase;
 
 /****************************************************************************/
-
-#if defined(__amigaos4__)
-struct TimerIFace * NOCOMMON __ITimer;
-#endif /* __amigaos4__ */
 
 /****************************************************************************/
 
@@ -105,17 +100,6 @@ CLIB_CONSTRUCTOR(timer_init)
 
 	__TimerBase = (struct Library *)__timer_request->tr_node.io_Device;
 
-	#if defined(__amigaos4__)
-	{
-		__ITimer = (struct TimerIFace *)GetInterface(__TimerBase, "main", 1, 0);
-		if(__ITimer == NULL)
-		{
-			__show_error("The timer interface could not be obtained.");
-			goto out;
-		}
-	}
-	#endif /* __amigaos4__ */
-
 	success = TRUE;
 
  out:
@@ -134,15 +118,6 @@ CLIB_CONSTRUCTOR(timer_init)
 CLIB_DESTRUCTOR(timer_exit)
 {
 	ENTER();
-
-	#if defined(__amigaos4__)
-	{
-		if(__ITimer != NULL)
-			DropInterface((struct Interface *)__ITimer);
-
-		__ITimer = NULL;
-	}
-	#endif /* __amigaos4__ */
 
 	__TimerBase = NULL;
 

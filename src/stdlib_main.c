@@ -61,13 +61,7 @@
 
 /****************************************************************************/
 
-/* On OS4 memory of type MEMF_ANY may not be paged out. Where this is desirable
-   MEMF_PRIVATE should be used instead. */
-#ifdef __amigaos4__
-#define MEMORY_TYPE MEMF_PRIVATE
-#else
 #define MEMORY_TYPE MEMF_ANY
-#endif /* __amigaos4__ */
 
 /****************************************************************************/
 
@@ -129,15 +123,9 @@ call_main(void)
 				arg_str = "";
 			arg_str_len = strlen(arg_str);
 
-			#if defined(__amigaos4__)
-			{
-				arg_str_copy = AllocVec(arg_str_len+1,MEMF_PRIVATE);
-			}
-			#else
 			{
 				arg_str_copy = AllocVec(arg_str_len+1,MEMF_ANY);
 			}
-			#endif /* __amigaos4__ */
 
 
 			if(arg_str_copy != NULL && NameFromLock(this_process->pr_CurrentDir,current_dir_name,sizeof(current_dir_name)))
@@ -235,19 +223,6 @@ open_libraries(VOID)
 	if(__UtilityBase == NULL)
 		goto out;
 
-	#if defined(__amigaos4__)
-	{
-		/* Obtain the interfaces for these libraries. */
-		IDOS = (struct DOSIFace *)GetInterface(DOSBase, "main", 1, 0);
-		if(IDOS == NULL)
-			goto out;
-
-		__IUtility = (struct UtilityIFace *)GetInterface(__UtilityBase, "main", 1, 0);
-		if(__IUtility == NULL)
-			goto out;
-	}
-	#endif /* __amigaos4__ */
-
 	success = TRUE;
 
  out:
@@ -260,21 +235,6 @@ open_libraries(VOID)
 STATIC VOID
 close_libraries(VOID)
 {
-	#if defined(__amigaos4__)
-	{
-		if(__IUtility != NULL)
-		{
-			DropInterface((struct Interface *)__IUtility);
-			__IUtility = NULL;
-		}
-
-		if(IDOS != NULL)
-		{
-			DropInterface((struct Interface *)IDOS);
-			IDOS = NULL;
-		}
-	}
-	#endif /* __amigaos4__ */
 
 	if(__UtilityBase != NULL)
 	{
@@ -297,7 +257,6 @@ __attribute__((used))
 #endif
 detach_cleanup(REG(d0, LONG UNUSED unused_return_code),REG(d1, BPTR segment_list))
 {
-	#if NOT defined(__amigaos4__)
 	{
 		/* The following trick is necessary only under dos.library V40 and below. */
 		if(((struct Library *)DOSBase)->lib_Version < 50)
@@ -314,7 +273,6 @@ detach_cleanup(REG(d0, LONG UNUSED unused_return_code),REG(d1, BPTR segment_list
 			UnLoadSeg(segment_list);
 		}
 	}
-	#endif /* __amigaos4__ */
 
 	close_libraries();
 }
@@ -378,18 +336,7 @@ _main(void)
 	int return_code = RETURN_FAIL;
 	ULONG current_stack_size;
 
-	#ifdef __amigaos4__
-	SysBase = *(struct Library **)4;
-#else
 	SysBase = *(struct ExecBase **)4;
-#endif
-
-	#if defined(__amigaos4__)
-	{
-		/* Get exec interface */
-		IExec = (struct ExecIFace *)((struct ExecBase *)SysBase)->MainInterface;
-	}
-	#endif /* __amigaos4__ */
 
 	/* Pick up the Workbench startup message, if available. */
 	this_process = (struct Process *)FindTask(NULL);
@@ -421,17 +368,10 @@ _main(void)
 		/* If available, use the error message provided by the client. */
 		error_message = __minimum_os_lib_error;
 
-		#if defined(__amigaos4__)
-		{
-			if(error_message == NULL)
-				error_message = "This program requires AmigaOS 4.0 or higher.";
-		}
-		#else
 		{
 			if(error_message == NULL)
 				error_message = "This program requires AmigaOS 2.04 or higher.";
 		}
-		#endif /* __amigaos4__ */
 
 		__show_error(error_message);
 		goto out;

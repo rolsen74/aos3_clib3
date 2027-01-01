@@ -154,13 +154,6 @@ chown(const char * path_name, uid_t owner, gid_t group)
 	{
 		D(("changing owner of '%s'",path_name));
 
-		#if defined(__amigaos4__)
-		{
-			PROFILE_OFF();
-			status = SetOwner((STRPTR)path_name,(LONG)((((ULONG)owner) << 16) | group));
-			PROFILE_ON();
-		}
-		#else
 		{
 			if(((struct Library *)DOSBase)->lib_Version >= 39)
 			{
@@ -198,7 +191,6 @@ chown(const char * path_name, uid_t owner, gid_t group)
 				PROFILE_ON();
 			}
 		}
-		#endif /* __amigaos4__ */
 
 		if(status == DOSFALSE)
 		{

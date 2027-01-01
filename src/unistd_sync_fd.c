@@ -37,10 +37,6 @@
 
 /****************************************************************************/
 
-#if defined(__amigaos4__) && !defined(Flush)
-#define Flush(fh) FFlush(fh)
-#endif /* __amigaos4__ && !Flush */
-
 /****************************************************************************/
 
 /* The following is not part of the ISO 'C' (1994) standard. */

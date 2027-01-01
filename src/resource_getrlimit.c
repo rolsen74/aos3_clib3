@@ -80,15 +80,9 @@ getrlimit(int resource,struct rlimit *rlp)
 
 		case RLIM_DATA:
 
-			#if defined(__amigaos4__)
-			{
-		 		l = AvailMem(MEMF_TOTAL|MEMF_VIRTUAL);
-		 	}
-		 	#else
 			{
 		 		l = AvailMem(MEMF_TOTAL);
 		 	}
-		 	#endif /* __amigaos4__ */
 
 			rlp->rlim_cur = l;
 			rlp->rlim_max = l;

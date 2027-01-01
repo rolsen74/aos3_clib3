@@ -66,19 +66,7 @@
 
 #ifdef __GNUC__
 
-#if defined(__amigaos4__)
-
-#define CONSTRUCTOR(name,pri) \
-	STATIC VOID __attribute__((used)) name##_ctor(VOID); \
-	STATIC VOID (*__##name##_ctor)(VOID) __attribute__((used,section(".ctors._" #pri))) = name##_ctor; \
-	STATIC VOID name##_ctor(VOID)
-
-#define DESTRUCTOR(name,pri) \
-	STATIC VOID __attribute__((used)) name##_dtor(VOID); \
-	STATIC VOID (*__##name##_dtor)(VOID) __attribute__((used,section(".dtors._" #pri))) = name##_dtor; \
-	STATIC VOID name##_dtor(VOID)
-
-#elif defined(CLIB2_HUNK_LISTS)
+#if defined(CLIB2_HUNK_LISTS)
 
 struct private_function
 {
@@ -114,7 +102,7 @@ struct private_function
 	VOID __dtor_##name(VOID); \
 	VOID __dtor_##name(VOID)
 
-#endif /* __amigaos4__ */
+#endif
 
 #define CONSTRUCTOR_SUCCEED() \
 	return

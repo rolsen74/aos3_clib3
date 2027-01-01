@@ -46,21 +46,13 @@
 #include <proto/commodities.h>
 #include <clib/alib_protos.h>
 
-#ifdef __amigaos4__
-#include <dos/obsolete.h>
-#endif /* __amigaos4__ */
-
 /****************************************************************************/
 
 #include "debug.h"
 
 /****************************************************************************/
 
-#ifdef __amigaos4__
-#define MEMORY_TYPE MEMF_PRIVATE
-#else
 #define MEMORY_TYPE MEMF_ANY
-#endif /* __amigaos4__ */
 
 /****************************************************************************/
 

@@ -55,10 +55,6 @@ struct Library * NOCOMMON __SocketBase;
 
 /****************************************************************************/
 
-#if defined(__amigaos4__)
-struct SocketIFace * NOCOMMON __ISocket;
-#endif /* __amigaos4__ */
-
 /****************************************************************************/
 
 int NOCOMMON h_errno;
@@ -157,16 +153,6 @@ SOCKET_DESTRUCTOR(socket_exit)
 	 */
 	__close_all_files();
 
-	#if defined(__amigaos4__)
-	{
-		if(__ISocket != NULL)
-		{
-			DropInterface((struct Interface *)__ISocket);
-			__ISocket = NULL;
-		}
-	}
-	#endif /* __amigaos4__ */
-
 	if(__SocketBase != NULL)
 	{
 		CloseLibrary(__SocketBase);
@@ -191,20 +177,6 @@ SOCKET_CONSTRUCTOR(socket_init)
 	/* bsdsocket.library V3 is sufficient for all the tasks we
 	   may have to perform. */
 	__SocketBase = OpenLibrary("bsdsocket.library",3);
-
-	#if defined(__amigaos4__)
-	{
-		if(__SocketBase != NULL)
-		{
-			__ISocket = (struct SocketIFace *)GetInterface(__SocketBase, "main", 1, 0);
-			if (__ISocket == NULL)
-			{
-				CloseLibrary(__SocketBase);
-				__SocketBase = NULL;
-			}
-		}
-	}
-	#endif /* __amigaos4__ */
 
 	PROFILE_ON();
 

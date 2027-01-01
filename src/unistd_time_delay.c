@@ -47,8 +47,7 @@
 
 /****************************************************************************/
 
-/* A quick workaround for the timeval/timerequest->TimeVal/TimeRequest
-   change in the recent OS4 header files. */
+/* Support NDK headers that use TimeVal and TimeRequest. */
 
 #if defined(__NEW_TIMEVAL_DEFINITION_USED__)
 
@@ -78,11 +77,7 @@ __time_delay(unsigned long seconds,unsigned long microseconds)
 
 	if((seconds > 0 || microseconds > 0) && NOT __timer_busy)
 	{
-		#if defined(__amigaos4__)
-		struct TimerIFace * ITimer = __ITimer;
-		#else
 		struct Library * TimerBase = __TimerBase;
-		#endif /* __amigaos4__ */
 
 		ULONG signals_to_wait_for;
 		ULONG seconds_then;

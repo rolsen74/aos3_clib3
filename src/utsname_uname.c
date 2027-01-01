@@ -55,11 +55,7 @@
 
 /****************************************************************************/
 
-#ifdef	__amigaos4__
-#define	ARCH "ppc"
-#else
 #define	ARCH "m68k" /* XXX: How should Coldfire accelerators be handled? */
-#endif /* __amigaos4__ */
 
 /****************************************************************************/
 
@@ -139,17 +135,10 @@ uname(struct utsname *info)
 	 * 45.3		3.9-BB2
 	 */
 
-	#if defined(__amigaos4__)
-	if (Version == 53)
-		version_string = "4.1";
-	else if (46 <= Version && Version <= 52)
-		version_string = "4.0";
-	#else
 	if (Version == 47)
 		version_string = "3.2";
 	else if (Version == 46)
 		version_string = "3.1.4";
-	#endif /* __amigaos4__ */
 	else if (Version == 45)
 		version_string = "3.9";
 	else if (Version == 44)

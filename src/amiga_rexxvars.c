@@ -68,10 +68,6 @@ static struct Library * RexxSysBase;
 
 /****************************************************************************/
 
-#if defined(__amigaos4__)
-static struct RexxSysIFace * IRexxSys;
-#endif /* __amigaos4__ */
-
 /****************************************************************************/
 
 BOOL CheckRexxMsg(struct RexxMsg *message);
@@ -86,20 +82,6 @@ CLIB_CONSTRUCTOR(rexxvars_init)
 
 	RexxSysBase = OpenLibrary(RXSNAME,0);
 
-	#if defined(__amigaos4__)
-	{
-		if(RexxSysBase != NULL)
-		{
-			IRexxSys = (struct RexxSysIFace *)GetInterface(RexxSysBase, "main", 1, 0);
-			if(IRexxSys == NULL)
-			{
-				CloseLibrary(RexxSysBase);
-				RexxSysBase = NULL;
-			}
-		}
-	}
-	#endif /* __amigaos4__ */
-
 	LEAVE();
 
 	CONSTRUCTOR_SUCCEED();
@@ -110,15 +92,6 @@ CLIB_CONSTRUCTOR(rexxvars_init)
 CLIB_DESTRUCTOR(rexxvars_exit)
 {
 	ENTER();
-
-	#if defined(__amigaos4__)
-	{
-		if(IRexxSys != NULL)
-			DropInterface((struct Interface *)IRexxSys);
-
-		IRexxSys = NULL;
-	}
-	#endif /* __amigaos4__ */
 
 	if(RexxSysBase != NULL)
 	{
@@ -160,125 +133,7 @@ CheckRexxMsg(struct RexxMsg *message)
 
 /****************************************************************************/
 
-#if defined(__amigaos4__)
-
-/****************************************************************************/
-
-#include <exec/emulation.h>
-
-/****************************************************************************/
-
-STATIC VOID
-_FreeSpace(struct Environment * env,APTR mem,LONG size)
-{
-	STATIC CONST UWORD code[] = { 0x4EAE,0xFF88,0x4E75 }; /* jsr -120(a6) ; rts */
-
-	EmulateTags(code,
-		ET_RegisterA0,env,
-		ET_RegisterA1,mem,
-		ET_RegisterD0,size,
-		ET_RegisterA6,RexxSysBase,
-	TAG_END);
-}
-
-STATIC APTR
-_GetSpace(struct Environment * env,LONG size)
-{
-	/* A0 holds the allocation when the returned Z flag is clear. */
-	STATIC CONST UWORD code[] = { 0x4EAE,0xFF8E,0x6602,0x91C8,0x2008,0x4E75 };
-
-	return((APTR)EmulateTags(code,
-		ET_RegisterA0,env,
-		ET_RegisterD0,size,
-		ET_RegisterA6,RexxSysBase,
-		TAG_END));
-}
-
-STATIC LONG
-_IsSymbol(STRPTR name)
-{
-	/* The symbol length is the low word of D1. */
-	STATIC CONST UWORD code[] = { 0x4EAE,0xFF9A,0x7000,0x3001,0x4E75 };
-
-	return((LONG)EmulateTags(code,
-		ET_RegisterA0,name,
-		ET_RegisterA6,RexxSysBase,
-		TAG_END));
-}
-
-STATIC struct Environment *
-_CurrentEnv(struct RexxTask * task)
-{
-	STATIC CONST UWORD code[] = { 0x4EAE,0xFF94,0x4E75 }; /* jsr -108(a6) ; rts */
-
-	return((struct Environment *)EmulateTags(code,
-		ET_RegisterA0,task,
-		ET_RegisterA6,RexxSysBase,
-		TAG_END));
-}
-
-STATIC struct NexxStr *
-_FetchValue(struct Environment * env,struct NexxStr * stem,struct NexxStr * compound)
-{
-	STATIC CONST UWORD code[] = { 0x4EAE,0xFFB8,0x2009,0x4E75 }; /* jsr -72(a6) ; move.l a1,d0 ; rts */
-
-	return((struct NexxStr *)EmulateTags(code,
-		ET_RegisterA0,env,
-		ET_RegisterA1,stem,
-		ET_RegisterD0,compound,
-		ET_RegisterD1,0,
-		ET_RegisterA6,RexxSysBase,
-		TAG_END));
-}
-
-STATIC struct Node *
-_EnterSymbol(struct Environment * env,struct NexxStr * stem,struct NexxStr * compound)
-{
-	STATIC CONST UWORD code[] = { 0x4EAE,0xFFBE,0x4E75 }; /* jsr -66(a6) ; rts */
-	struct Node * result;
-
-	result = (struct Node *)EmulateTags(code,
-		ET_RegisterA0,env,
-		ET_RegisterA1,stem,
-		ET_RegisterD0,compound,
-		ET_RegisterA6,RexxSysBase,
-	TAG_END);
-
-	return(result);
-}
-
-STATIC VOID
-_SetValue(struct Environment * env,struct NexxStr * value,struct Node * symbol_table_node)
-{
-	STATIC CONST UWORD code[] = { 0x4EAE,0xFFAC,0x4E75 }; /* jsr -84(a6) ; rts */
-
-	EmulateTags(code,
-		ET_RegisterA0,env,
-		ET_RegisterA1,value,
-		ET_RegisterD0,symbol_table_node,
-		ET_RegisterA6,RexxSysBase,
-	TAG_END);
-}
-
-STATIC ULONG
-_StrcpyN(STRPTR destination,STRPTR source,LONG length)
-{
-	STATIC CONST UWORD code[] = { 0x4EAE,0xFEF2,0x4E75 }; /* jsr -270(a6) ; rts */
-	ULONG result;
-
-	result = (ULONG)EmulateTags(code,
-		ET_RegisterA0,destination,
-		ET_RegisterA1,source,
-		ET_RegisterD0,length,
-		ET_RegisterA6,RexxSysBase,
-	TAG_END);
-
-	return(result);
-}
-
-/****************************************************************************/
-
-#elif defined(__GNUC__) && !defined(__amigaos4__)
+#if defined(__GNUC__)
 
 /****************************************************************************/
 
@@ -515,7 +370,7 @@ extern ULONG _StrcpyN(STRPTR destination,STRPTR source,LONG length);
 
 /****************************************************************************/
 
-#endif /* __GNUC__ && !__amigaos4__ */
+#endif /* __GNUC__ */
 
 /****************************************************************************/
 

@@ -38,14 +38,7 @@
 VOID
 kputc(UBYTE c)
 {
-	#if defined(__amigaos4__)
-	{
-		/* Call RawPutChar() through the 68k LVO. */
-		EmulateTags(SysBase, ET_Offset, -516, ET_RegisterD0, c, TAG_DONE);
-	}
-	#else
 	{
 		RawPutChar(c);
 	}
-	#endif /* __amigaos4__ */
 }

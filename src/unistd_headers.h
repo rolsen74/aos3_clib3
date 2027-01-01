@@ -71,8 +71,7 @@ extern struct Library *	NOCOMMON __TimerBase;
 
 /****************************************************************************/
 
-/* A quick workaround for the timeval/timerequest->TimeVal/TimeRequest
-   change in the recent OS4 header files. */
+/* Support NDK headers that use TimeVal and TimeRequest. */
 
 #if defined(__NEW_TIMEVAL_DEFINITION_USED__)
 
@@ -85,10 +84,6 @@ extern struct timerequest *	NOCOMMON __timer_request;
 #endif /* __NEW_TIMEVAL_DEFINITION_USED__ */
 
 /****************************************************************************/
-
-#if defined(__amigaos4__)
-extern struct TimerIFace * NOCOMMON __ITimer;
-#endif /* __amigaos4__ */
 
 /****************************************************************************/
 

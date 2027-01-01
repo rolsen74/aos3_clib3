@@ -60,15 +60,9 @@ ulimit(int cmd,long newlim)
 
 		case UL_GMEMLIM:	/* Which flags are appropriate for AvailMem()? */
 
-			#if defined(__amigaos4__)
-			{
-				ret = AvailMem(MEMF_TOTAL|MEMF_VIRTUAL);
-			}
-			#else
 			{
 				ret = AvailMem(MEMF_ANY|MEMF_LARGEST);	/* Too conservative? */
 			}
-			#endif
 
 			break;
 

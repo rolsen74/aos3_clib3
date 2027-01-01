@@ -61,7 +61,6 @@ safe_change_mode(LONG type,BPTR file_handle,LONG mode)
 {
 	LONG result = DOSFALSE;
 
-	#ifndef __amigaos4__
 	{
 		struct FileHandle * fh = (struct FileHandle *)BADDR(file_handle);
 
@@ -73,7 +72,6 @@ safe_change_mode(LONG type,BPTR file_handle,LONG mode)
 			goto out;
 		}
 	}
-	#endif /* __amigaos4__ */
 
 	PROFILE_OFF();
 	result = ChangeMode(type,file_handle,mode);

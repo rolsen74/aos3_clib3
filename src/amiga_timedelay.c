@@ -39,8 +39,7 @@
 
 /****************************************************************************/
 
-/* A quick workaround for the timeval/timerequest->TimeVal/TimeRequest
-   change in the recent OS4 header files. */
+/* Support NDK headers that use TimeVal and TimeRequest. */
 
 #if defined(__NEW_TIMEVAL_DEFINITION_USED__)
 

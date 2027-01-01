@@ -71,13 +71,6 @@ open_libraries(struct Library * sys_base)
 
 	SysBase = (void *)sys_base;
 
-	#if defined(__amigaos4__)
-	{
-		/* Get exec interface */
-		IExec = (struct ExecIFace *)((struct ExecBase *)SysBase)->MainInterface;
-	}
-	#endif /* __amigaos4__ */
-
 	/* Check which minimum operating system version we actually require. */
 	os_version = 37;
 	if(__minimum_os_lib_version > 37)
@@ -92,19 +85,6 @@ open_libraries(struct Library * sys_base)
 	if(__UtilityBase == NULL)
 		goto out;
 
-	#if defined(__amigaos4__)
-	{
-		/* Obtain the interfaces for these libraries. */
-		IDOS = (struct DOSIFace *)GetInterface(DOSBase, "main", 1, 0);
-		if(IDOS == NULL)
-			goto out;
-
-		__IUtility = (struct UtilityIFace *)GetInterface(__UtilityBase, "main", 1, 0);
-		if(__IUtility == NULL)
-			goto out;
-	}
-	#endif /* __amigaos4__ */
-
 	success = TRUE;
 
  out:
@@ -117,21 +97,6 @@ open_libraries(struct Library * sys_base)
 STATIC VOID
 close_libraries(VOID)
 {
-	#if defined(__amigaos4__)
-	{
-		if(__IUtility != NULL)
-		{
-			DropInterface((struct Interface *)__IUtility);
-			__IUtility = NULL;
-		}
-
-		if(IDOS != NULL)
-		{
-			DropInterface((struct Interface *)IDOS);
-			IDOS = NULL;
-		}
-	}
-	#endif /* __amigaos4__ */
 
 	if(__UtilityBase != NULL)
 	{

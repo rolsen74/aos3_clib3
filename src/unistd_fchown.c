@@ -127,11 +127,6 @@ fchown(int file_descriptor, uid_t owner, gid_t group)
 	{
 		PROFILE_OFF();
 
-		#if defined(__amigaos4__)
-		{
-			success = SetOwner(fib->fib_FileName,(LONG)((((ULONG)owner) << 16) | (ULONG)group));
-		}
-		#else
 		{
 			if(((struct Library *)DOSBase)->lib_Version >= 39)
 			{
@@ -168,7 +163,6 @@ fchown(int file_descriptor, uid_t owner, gid_t group)
 				}
 			}
 		}
-		#endif /* __amigaos4__ */
 
 		PROFILE_ON();
 

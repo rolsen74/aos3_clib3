@@ -57,14 +57,6 @@ VOID RawPutChar(UBYTE c);
 
 /****************************************************************************/
 
-#if defined(__amigaos4__)
-
-#ifndef EXEC_EMULATION_H
-#include <exec/emulation.h>
-#endif /* EXEC_EMULATION_H */
-
-#endif /* __amigaos4__ */
-
 /****************************************************************************/
 
 #if defined(__GNUC__)
@@ -107,7 +99,6 @@ VOID RawPutChar(UBYTE c);
 /****************************************************************************/
 
 #define SysBase (*(struct Library **)4)
-#define IExec ((struct ExecIFace *)((struct ExecBase *)SysBase)->MainInterface)
 
 /****************************************************************************/
 

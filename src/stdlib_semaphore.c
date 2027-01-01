@@ -40,17 +40,11 @@ __create_semaphore(void)
 {
 	struct SignalSemaphore * semaphore;
 
-	#if defined(__amigaos4__)
-	{
-		semaphore = AllocSysObject(ASOT_SEMAPHORE,NULL);
-	}
-	#else
 	{
 		semaphore = AllocVec(sizeof(*semaphore),MEMF_ANY|MEMF_PUBLIC);
 		if(semaphore != NULL)
 			InitSemaphore(semaphore);
 	}
-	#endif /* __amigaos4 */
 
 	return(semaphore);
 }
@@ -62,11 +56,6 @@ __delete_semaphore(struct SignalSemaphore * semaphore)
 {
 	if(semaphore != NULL)
 	{
-		#if defined(__amigaos4__)
-		{
-			FreeSysObject(ASOT_SEMAPHORE,semaphore);
-		}
-		#else
 		{
 			assert( semaphore->ss_Owner == NULL );
 
@@ -81,6 +70,5 @@ __delete_semaphore(struct SignalSemaphore * semaphore)
 
 			FreeVec(semaphore);
 		}
-		#endif /* __amigaos4 */
 	}
 }

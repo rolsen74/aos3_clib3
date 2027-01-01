@@ -87,9 +87,7 @@
 
 /****************************************************************************/
 
-/* Special data and function attributes; for OS4 most, if not all of them
-   are in a file called <amiga_compiler.h> which is pulled in by the
-   <exec/types.h> header file. */
+/* Special data and function attributes. */
 
 /****************************************************************************/
 

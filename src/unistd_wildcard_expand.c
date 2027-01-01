@@ -55,10 +55,6 @@
 
 /****************************************************************************/
 
-#if defined(__amigaos4__)
-#define ap_Buf ap_Buffer
-#endif /* __amigaos4__ */
-
 /****************************************************************************/
 
 static size_t	quote_vector_size;
@@ -120,12 +116,6 @@ CLIB_DESTRUCTOR(__wildcard_expand_exit)
 		if(anchor_matching)
 			MatchEnd(anchor);
 
-		#if defined(__amigaos4__)
-		{
-			FreeDosObject(DOS_ANCHORPATH,anchor);
-		}
-		#endif /* __amigaos4__ */
-
 		anchor = NULL;
 	}
 
@@ -184,20 +174,6 @@ __wildcard_expand_init(void)
 	argc = __argc;
 	argv = __argv;
 
-	#if defined(__amigaos4__)
-	{
-		ap = AllocDosObjectTags(DOS_ANCHORPATH,
-			ADO_Strlen,	2 * MAXPATHLEN,
-			ADO_Mask,	(__check_abort_enabled) ? __break_signal_mask : 0,
-		TAG_END);
-
-		if(ap == NULL)
-		{
-			error = ENOMEM;
-			goto out;
-		}
-	}
-	#else
 	{
 		/* We need some extra room in this data structure as the buffer
 		   will be used to check if a string contains a pattern. */
@@ -218,7 +194,6 @@ __wildcard_expand_init(void)
 		if(__check_abort_enabled)
 			ap->ap_BreakBits = __break_signal_mask;
 	}
-	#endif /* __amigaos4__ */
 
 	/* This may have to be cleaned up later. */
 	anchor = ap;
@@ -489,15 +464,9 @@ __wildcard_expand_init(void)
 			anchor_matching = FALSE;
 		}
 
-		#if defined(__amigaos4__)
-		{
-			FreeDosObject(DOS_ANCHORPATH,anchor);
-		}
-		#else
 		{
 			free(ap);
 		}
-		#endif /* __amigaos4__ */
 	}
 
 	anchor = NULL;

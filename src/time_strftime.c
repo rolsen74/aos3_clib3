@@ -595,16 +595,10 @@ strftime(char *s, size_t maxsize, const char *format, const struct tm *tm)
 
 		memset(&hook,0,sizeof(hook));
 
-		#if defined(__amigaos4__)
-		{
-			hook.h_Entry	= (HOOKFUNC)format_hook_function;
-		}
-		#else
 		{
 			hook.h_Entry	= (ULONG (*)())HookEntry;
 			hook.h_SubEntry	= (ULONG (*)())format_hook_function;
 		}
-		#endif /* __amigaos4__ */
 
 		hook.h_Data = &data;
 

@@ -55,8 +55,7 @@
 
 /****************************************************************************/
 
-/* A quick workaround for the timeval/timerequest->TimeVal/TimeRequest
-   change in the recent OS4 header files. */
+/* Support NDK headers that use TimeVal and TimeRequest. */
 
 #if defined(__NEW_TIMEVAL_DEFINITION_USED__)
 
@@ -88,22 +87,6 @@ DoTimer(struct timeval *tv,LONG unit,LONG command)
 
 	assert( tv != NULL );
 
-	#if defined(__amigaos4__)
-	{
-		mp = AllocSysObjectTags(ASOT_PORT,
-			ASOPORT_Action,		PA_SIGNAL,
-			ASOPORT_AllocSig,	FALSE,
-			ASOPORT_Signal,		SIGB_SINGLE,
-			ASOPORT_Target,		FindTask(NULL),
-		TAG_DONE);
-
-		if(mp == NULL)
-		{
-			error = IOERR_OPENFAIL;
-			goto out;
-		}
-	}
-	#else
 	{
 		/* Keep the timer completion separate from the task's reserved signals. */
 		mp = CreateMsgPort();
@@ -113,7 +96,6 @@ DoTimer(struct timeval *tv,LONG unit,LONG command)
 			goto out;
 		}
 	}
-	#endif /* __amigaos4__ */
 
 	tr = (struct timerequest *)CreateIORequest(mp,sizeof(*tr));
 	if(tr == NULL)
@@ -150,17 +132,10 @@ DoTimer(struct timeval *tv,LONG unit,LONG command)
 		DeleteIORequest((struct IORequest *)tr);
 	}
 
-	#if defined(__amigaos4__)
-	{
-		if(mp != NULL)
-			FreeSysObject(ASOT_PORT,mp);
-	}
-	#else
 	{
 		if(mp != NULL)
 			DeleteMsgPort(mp);
 	}
-	#endif /* __amigaos4__ */
 
 	PROFILE_ON();
 

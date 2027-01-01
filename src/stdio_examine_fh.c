@@ -48,7 +48,6 @@ __safe_examine_file_handle(BPTR file_handle,struct FileInfoBlock *fib)
 
 	assert( fib != NULL );
 
-	#ifndef __amigaos4__
 	{
 		struct FileHandle * fh = (struct FileHandle *)BADDR(file_handle);
 
@@ -58,7 +57,6 @@ __safe_examine_file_handle(BPTR file_handle,struct FileInfoBlock *fib)
 			goto out;
 		}
 	}
-	#endif /* __amigaos4__ */
 
 	PROFILE_OFF();
 	result = ExamineFH(file_handle,fib);
