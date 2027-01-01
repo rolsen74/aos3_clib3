@@ -127,6 +127,13 @@ struct timespec
 
 /****************************************************************************/
 
+typedef int clockid_t;
+
+#define CLOCK_REALTIME 0
+#define CLOCK_MONOTONIC 1
+
+extern int clock_gettime(clockid_t clock_id,struct timespec *value);
+
 extern char * asctime_r(const struct tm *tm,char * buffer);
 extern char * ctime_r(const time_t *tptr,char * buffer);
 extern struct tm * gmtime_r(const time_t *t,struct tm * tm_ptr);

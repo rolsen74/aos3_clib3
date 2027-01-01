@@ -470,6 +470,7 @@ C_LIB = \
 	time_asctime.o \
 	time_asctime_r.o \
 	time_clock.o \
+	time_clock_gettime.o \
 	time_converttime.o \
 	time_convert_datestamp.o \
 	time_convert_time.o \
