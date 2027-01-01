@@ -12,6 +12,8 @@
 #define REQUIRED_VERSION "version " STRINGIFY_VERSION(CLIB3_LIBRARY_VERSION) " or newer"
 
 struct Library *Clib3Base;
+struct ExecBase *SysBase __attribute__((weak));
+struct DosLibrary *DOSBase __attribute__((weak));
 extern const ULONG clib3_client_abi;
 extern int main(int, char **);
 extern const Clib3Callback __CTOR_LIST__[];
@@ -27,6 +29,12 @@ static int run_application(const struct Clib3Application *application, BOOL *sta
 
 void __attribute__((weak)) clib3_configure(void)
 {
+}
+
+static void set_bases(struct ExecBase *exec, struct DosLibrary *dos)
+{
+    SysBase = exec;
+    DOSBase = dos;
 }
 
 static void show_startup_error(struct ExecBase *SysBase, const struct Process *process, const char *message, LONG length)
@@ -61,12 +69,13 @@ int _start(void)
                                   "Copy clib3.library from the SDK to LIBS:";
     static const char incompatible[] = "Cannot start with the installed clib3.library.\n"
                                        "Use the library from the same SDK build (" REQUIRED_VERSION ").";
-    struct ExecBase *SysBase = *(struct ExecBase **)4;
-    struct Process *process = (struct Process *)FindTask(NULL);
-    struct Clib3Application application = { main, clib3_configure, __CTOR_LIST__, __DTOR_LIST__, NULL };
+    struct Process *process;
+    struct Clib3Application application = { main, clib3_configure, __CTOR_LIST__, __DTOR_LIST__, NULL, set_bases };
     BOOL started = FALSE;
     int result = 20;
 
+    SysBase = *(struct ExecBase **)4;
+    process = (struct Process *)FindTask(NULL);
     if (!process->pr_CLI) {
         struct MsgPort *port = &process->pr_MsgPort;
         WaitPort(port);

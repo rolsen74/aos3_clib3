@@ -11,7 +11,6 @@ CFLAGS ?= -Os
 LIBGCC ?= $(shell $(CC) -m68000 -print-libgcc-file-name)
 LD_SCRIPT ?= $(shell $(CC) -print-file-name=ldscripts/amiga_bss.x)
 PROFILE := ../src/small_data
-STATIC_LIBS := ../src/lib/libb
 
 HEADERS := $(shell find ../include -type f -name '*.h')
 
@@ -48,31 +47,29 @@ $(OUTPUT)/run.o: run.S | $(OUTPUT)
 $(OUTPUT)/clib3crt0.o: entry.S | $(OUTPUT)
 	$(CC) -m68000 -c "$<" -o "$@"
 
-# Use only the objects in the current static archives. Prefer math's FP-capable
-# stdio and wchar implementations and optionally select the Unix and net profiles.
-archive_members = $(notdir $(shell $(AR) t $(STATIC_LIBS)/$(1).a 2>/dev/null))
-MATH_NAMES := $(call archive_members,libm)
-C_NAMES := $(call archive_members,libc)
-UNIX_NAMES := $(if $(filter 1,$(SHARED_UNIX)),$(call archive_members,libunix))
-NET_NAMES := $(if $(filter 1,$(SHARED_NET)),$(call archive_members,libnet))
+# Prefer math's FP-capable stdio and wchar implementations and optionally
+# select the Unix and net profiles from the resident's object manifest.
+-include $(PROFILE)/shared-objects.mk
+UNIX_NAMES := $(if $(filter 1,$(SHARED_UNIX)),$(UNIX_NAMES))
+NET_NAMES := $(if $(filter 1,$(SHARED_NET)),$(NET_NAMES))
 MATH_OBJECTS := $(addprefix $(PROFILE)/libm_objs/,$(MATH_NAMES))
 C_OBJECTS := $(addprefix $(PROFILE)/libc_objs/,    $(filter-out $(MATH_NAMES) $(UNIX_NAMES) $(NET_NAMES) stdlib_constructor_begin.o stdlib_main.o,$(C_NAMES)))
 UNIX_OBJECTS := $(addprefix $(PROFILE)/libunix_objs/,$(filter-out $(MATH_NAMES) $(NET_NAMES) stdlib_main.o,$(UNIX_NAMES)))
 NET_OBJECTS := $(addprefix $(PROFILE)/libnet_objs/,$(filter-out $(MATH_NAMES),$(NET_NAMES)))
 OBJECTS := $(C_OBJECTS) $(MATH_OBJECTS) $(UNIX_OBJECTS) $(NET_OBJECTS)
-SUPPORT := $(STATIC_LIBS)/libamiga.a $(STATIC_LIBS)/libdebug.a
+SUPPORT := $(PROFILE)/libamiga_objs/libamiga.a $(PROFILE)/libdebug_objs/libdebug.a
 PROFILE_STAMP := $(OUTPUT)/.profile-$(if $(UNIX_NAMES),unix,native)-$(if $(NET_NAMES),net,local)
 
 $(PROFILE_STAMP): | $(OUTPUT)
 	rm -f "$(OUTPUT)"/.profile-*
 	touch "$@"
 
-$(GENERATED) &: makefile generate.py interface.h $(OBJECTS) $(SUPPORT) $(HEADERS) $(PROFILE_STAMP) | $(OUTPUT)
+$(GENERATED) &: makefile generate.py interface.h $(LIBGCC) $(OBJECTS) $(SUPPORT) $(HEADERS) $(PROFILE_STAMP) | $(OUTPUT)
 	test -n "$(strip $(C_OBJECTS))" && test -n "$(strip $(MATH_OBJECTS))"
 	rm -rf "$(OUTPUT)/include"
 	mkdir -p "$(OUTPUT)/include"
 	cp -R ../include/. "$(OUTPUT)/include/"
-	$(PYTHON) generate.py --profile "$(notdir $(PROFILE_STAMP))" --nm "$(NM)" --include ../include --output "$(OUTPUT)" $(OBJECTS)
+	$(PYTHON) generate.py --profile "$(notdir $(PROFILE_STAMP))" --nm "$(NM)" --libgcc "$(LIBGCC)" --include ../include --output "$(OUTPUT)" $(OBJECTS)
 
 $(OUTPUT)/vectors.o: $(OUTPUT)/vectors.S
 	$(CC) -m68000 -c "$(OUTPUT)/vectors.S" -o "$@"
@@ -89,7 +86,7 @@ $(OUTPUT)/clib3.library: $(OUTPUT)/resident.o $(OUTPUT)/run.o $(OUTPUT)/runtime.
 $(OUTPUT)/smoke: smoke.c interface.h $(OUTPUT)/clib3crt0.o $(OUTPUT)/libclib3-import.a $(GENERATED)
 	$(CLANG) --target=m68k-unknown-amigaos3 -m68000 -Os -ffixed-a4 -fno-builtin \
 		-nostdlib -fuse-ld=lld -I"$(OUTPUT)/include" "$(OUTPUT)/clib3crt0.o" smoke.c \
-		"$(OUTPUT)/libclib3-import.a" -lgcc -Wl,-e,_entry -o "$@"
+		"$(OUTPUT)/libclib3-import.a" "$(LIBGCC)" -Wl,-e,_entry -o "$@"
 
 test: all $(OUTPUT)/smoke
 	./test.sh "$(VAMOS)" "$(abspath $(OUTPUT))"

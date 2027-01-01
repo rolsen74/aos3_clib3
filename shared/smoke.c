@@ -7,6 +7,8 @@
 #include <string.h>
 
 #include <exec/libraries.h>
+#include <proto/dos.h>
+#include <proto/exec.h>
 
 #include "interface.h"
 
@@ -68,7 +70,7 @@ static int inner(int argc, char **argv)
 static int run_nested(void)
 {
     static const Clib3Callback no_callbacks[] = { NULL, NULL };
-    const struct Clib3Application application = { inner, NULL, no_callbacks, no_callbacks, NULL };
+    const struct Clib3Application application = { inner, NULL, no_callbacks, no_callbacks, NULL, NULL };
     BOOL started;
     int result;
 
@@ -90,7 +92,7 @@ int main(int argc, char **argv)
     outer_allocation = malloc(53);
     outer_errno = &errno;
     outer_stdout = stdout;
-    if (!outer_allocation || !outer_stdout || argc != 2 || !constructor_ran || !isalpha(argv[1][0]))
+    if (!SysBase || !DOSBase || !outer_allocation || !outer_stdout || argc != 2 || !constructor_ran || !isalpha(argv[1][0]))
         return 10;
     errno = 77;
     if (run_nested() || &errno != outer_errno || errno != 77 ||

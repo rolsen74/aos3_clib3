@@ -7,3 +7,6 @@
 egm/
 /src/lib/shared/
 /bin/
+
+/src/small_data/
+/src/sdk_support/

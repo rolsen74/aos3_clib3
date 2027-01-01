@@ -39,8 +39,9 @@ def data_declarations(include):
     return declarations
 
 
-def generate(nm, source, output, objects, profile):
+def generate(nm, source, output, objects, profile, libgcc):
     symbols = scan(nm, objects)
+    compiler_helpers = scan(nm, [libgcc])
     data = [
         item for item in data_declarations(source)
         if "_" + item[3] in symbols
@@ -48,7 +49,8 @@ def generate(nm, source, output, objects, profile):
     ]
     functions = sorted(
         symbol for symbol, kind in symbols.items()
-        if kind in "TW" and symbol.startswith("_") and symbol not in EXCLUDED
+        if kind in "TW" and symbol.startswith("_")
+        and symbol not in EXCLUDED and symbol not in compiler_helpers
     )
     exports = functions + ["___clib3_addr_" + item[3] for item in data]
     fingerprint = hashlib.sha256()
@@ -95,8 +97,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", required=True)
     parser.add_argument("--nm", required=True)
+    parser.add_argument("--libgcc", required=True)
     parser.add_argument("--include", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("objects", nargs="+")
     args = parser.parse_args()
-    generate(args.nm, args.include, args.output, args.objects, args.profile)
+    generate(args.nm, args.include, args.output, args.objects, args.profile, args.libgcc)

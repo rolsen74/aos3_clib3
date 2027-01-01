@@ -377,6 +377,11 @@ _main(void)
 		goto out;
 	}
 
+#ifdef CLIB3_SHARED_RUNTIME
+	if(__clib3_application->set_bases != NULL)
+		__clib3_application->set_bases(SysBase,DOSBase);
+#endif
+
 	if(__disable_dos_requesters)
 	{
 		/* Don't display any requesters. */

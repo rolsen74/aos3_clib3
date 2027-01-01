@@ -22,34 +22,30 @@ endif
 # Keep the sources and build outputs together under src/.
 ifneq ($(CLIB3_IN_SRC),1)
 .DEFAULT_GOAL := all
-.PHONY: all $(MAKECMDGOALS) build_src
+.PHONY: all shared shared-test sdk-support clean realclean
 
-all $(filter-out all shared shared-test,$(MAKECMDGOALS)): build_src ;
-
-build_src:
-	$(MAKE) -C src -f $(BUILD_MAKEFILE) CLIB3_IN_SRC=1 $(filter-out build_src shared shared-test,$(MAKECMDGOALS))
-ifneq ($(and $(filter realclean,$(MAKECMDGOALS)),$(filter-out AmigaOS,$(HOST))),)
-	$(MAKE) -C shared clean
-endif
-
-.PHONY: shared shared-test
-ifneq ($(filter-out shared shared-test,$(MAKECMDGOALS)),)
-shared: build_src
-endif
+all: shared
 
 shared:
-	$(MAKE) -C src -f $(BUILD_MAKEFILE) CLIB3_IN_SRC=1 HUNK_LISTS=1 lib/libb/libm.a
+	$(MAKE) -C src -f $(BUILD_MAKEFILE) CLIB3_IN_SRC=1 TYPE=small_data HUNK_LISTS=1 shared-objects
 	$(MAKE) -C shared
 
 shared-test: shared
 	$(MAKE) -C shared test
 
+# The SDK needs standalone Amiga NDK and debug helpers for applications.
+sdk-support:
+	$(MAKE) -C src -f $(BUILD_MAKEFILE) CLIB3_IN_SRC=1 TYPE=sdk_support sdk-support
+
+clean realclean:
+	$(MAKE) -C src -f $(BUILD_MAKEFILE) CLIB3_IN_SRC=1 $@
+	$(MAKE) -C shared clean
+
 else
 
 CC = gcc
-AR = ar -q
+AR = ar
 RANLIB = ranlib
-COPY = copy clone buf=0
 DELETE = delete all quiet
 MAKEDIR = makedir
 INCLUDE_DIR = /include
@@ -57,9 +53,8 @@ INCLUDE_DIR = /include
 # override certain things for non-native builds
 ifneq ($(HOST), AmigaOS)
    CC = m68k-amigaos-gcc
-   AR = m68k-amigaos-ar -q
+   AR = m68k-amigaos-ar
    RANLIB = m68k-amigaos-ranlib
-   COPY = cp -p
    DELETE = rm -rf
    MAKEDIR = mkdir -p
    INCLUDE_DIR = ../include
@@ -121,29 +116,11 @@ $(LIBAMIGA_OBJS)/%.o : %.c
 
 ##############################################################################
 
-ifeq (small_data_020,$(TYPE))
-CODE_TYPE	:= -m68020-60
-CODE_FLAGS	:= -fbaserel -DSMALL_DATA -DM68020 -DUSE_64_BIT_INTS
-endif
-
-ifeq (small_data,$(TYPE))
-CODE_TYPE	:= -m68000
-CODE_FLAGS	:= -fbaserel -DSMALL_DATA -DUSE_64_BIT_INTS
-endif
-
-ifeq (small_data32,$(TYPE))
-CODE_TYPE	:= -m68020-60
-CODE_FLAGS	:= -fbaserel32 -DSMALL_DATA32 -DM68020 -DUSE_64_BIT_INTS
-endif
-
-ifeq (large_data_020,$(TYPE))
-CODE_TYPE	:= -m68020-60
-CODE_FLAGS	:= -DM68020 -DUSE_64_BIT_INTS
-endif
-
-ifeq (large_data,$(TYPE))
-CODE_TYPE	:= -m68000
-CODE_FLAGS	:= -DUSE_64_BIT_INTS
+CODE_TYPE := -m68000
+ifeq (sdk_support,$(TYPE))
+CODE_FLAGS := -ffixed-a4 -DUSE_64_BIT_INTS
+else
+CODE_FLAGS := -fbaserel -DSMALL_DATA -DUSE_64_BIT_INTS
 endif
 
 ##############################################################################
@@ -1117,54 +1094,21 @@ MEMDEBUG_LIB = \
 
 ##############################################################################
 
-LIBS_68K := $(LIBC_OBJS)/libc.a $(LIBUNIX_OBJS)/libunix.a \
-            $(LIBNET_OBJS)/libnet.a $(LIBDEBUG_OBJS)/libdebug.a $(LIBAMIGA_OBJS)/libamiga.a \
-            $(LIBM_OBJS)/libm.a
-LIBS_020 := $(LIBM881_OBJS)/libm881.a $(LIBS_68K)
-
-##############################################################################
-
-# The 881 math library won't build in plain 68k mode
-ifneq (,$(findstring 68020,$(CODE_FLAGS)))
-LIBS := $(LIBS_020)
-else
-LIBS := $(LIBS_68K)
-endif
-
-##############################################################################
-
-STARTUPS := nrcrt0.o nbcrt0.o nr32crt0.o nb32crt0.o ncrt0.o
 HUNK_MODE := $(if $(filter 1,$(HUNK_LISTS)),1,0)
 HUNK_CONFIG := $(if $(TYPE),$(TYPE)/).hunk-lists-$(HUNK_MODE)
 
 ##############################################################################
 
-.PHONY: all clean realclean kitchen_sink libraries FORCE
+.PHONY: shared-objects sdk-support clean realclean
 
-all: \
-	lib/nrcrt0.o \
-	lib/nbcrt0.o \
-	lib/ncrt0.o \
-	lib/nb32crt0.o \
-	lib/nr32crt0.o \
-	lib/libm020/libm.a \
-	lib/libm.a \
-	lib/libb/libm.a \
-	lib/libb/libm020/libm.a \
-	lib/libb32/libm020/libm.a
-
-##############################################################################
+sdk-support: $(LIBDEBUG_OBJS)/libdebug.a $(LIBAMIGA_OBJS)/libamiga.a
 
 clean:
-	-$(DELETE) $(TYPE) $(LIBS_020) $(STARTUPS) \
-		$(LIBC_OBJS) $(LIBUNIX_OBJS) $(LIBM_OBJS) \
-		$(LIBM881_OBJS) $(LIBNET_OBJS) $(LIBDEBUG_OBJS) \
-		$(LIBAMIGA_OBJS) $(HUNK_CONFIG)
+	-$(DELETE) small_data sdk_support
 
-realclean:
-	$(MAKE) -f $(BUILD_MAKEFILE) clean
-	-$(DELETE) lib small_data_020 small_data small_data32 large_data_020 \
-		large_data
+realclean: clean
+	-$(DELETE) lib small_data_020 small_data32 large_data_020 large_data \
+		nrcrt0.o nbcrt0.o nr32crt0.o nb32crt0.o ncrt0.o
 
 ##############################################################################
 
@@ -1190,73 +1134,10 @@ cvs-tag:
 
 ##############################################################################
 
-kitchen_sink: libraries $(STARTUPS)
-
-libraries: $(LIBS)
-
-FORCE:
-
-##############################################################################
-
 ifneq (,$(TYPE))
 $(TYPE):
 	$(MAKEDIR) $@
 endif
-
-##############################################################################
-
-lib:
-	-$(MAKEDIR) $@
-
-lib/libb : lib
-	-$(MAKEDIR) $@
-
-lib/libb/libm020 : lib lib/libb
-	-$(MAKEDIR) $@
-
-lib/libb32/libm020 : lib lib/libb32
-	-$(MAKEDIR) $@
-
-lib/libb32 : lib
-	-$(MAKEDIR) $@
-
-lib/libm020 : lib
-	-$(MAKEDIR) $@
-
-lib/libb/libm020/libm.a: FORCE | lib lib/libb/libm020
-	$(MAKE) -f $(BUILD_MAKEFILE) TYPE=small_data_020 libraries
-	@$(COPY) $(foreach file,$(LIBS_020),small_data_020/$(file)) lib/libb/libm020
-
-lib/libb/libm.a: FORCE | lib lib/libb
-	$(MAKE) -f $(BUILD_MAKEFILE) TYPE=small_data libraries
-	@$(COPY) $(foreach file,$(LIBS_68K),small_data/$(file)) lib/libb
-
-lib/libb32/libm020/libm.a: FORCE | lib lib/libb32 lib/libb32/libm020
-	$(MAKE) -f $(BUILD_MAKEFILE) TYPE=small_data32 libraries
-	@$(COPY) $(foreach file,$(LIBS_020),small_data32/$(file)) lib/libb32/libm020
-
-lib/libm020/libm.a: FORCE | lib lib/libm020
-	$(MAKE) -f $(BUILD_MAKEFILE) TYPE=large_data_020 libraries
-	@$(COPY) $(foreach file,$(LIBS_020),large_data_020/$(file)) lib/libm020
-
-lib/libm.a: FORCE | lib
-	$(MAKE) -f $(BUILD_MAKEFILE) TYPE=large_data libraries
-	@$(COPY) $(foreach file,$(LIBS_68K),large_data/$(file)) lib
-
-lib/nrcrt0.o : nrcrt0.o | lib
-	@$(COPY) nrcrt0.o lib
-
-lib/nbcrt0.o : nbcrt0.o | lib
-	@$(COPY) nbcrt0.o lib
-
-lib/ncrt0.o : ncrt0.o | lib
-	@$(COPY) ncrt0.o lib
-
-lib/nb32crt0.o : nb32crt0.o | lib
-	@$(COPY) nb32crt0.o lib
-
-lib/nr32crt0.o : nr32crt0.o | lib
-	@$(COPY) nr32crt0.o lib
 
 ##############################################################################
 
@@ -1398,50 +1279,30 @@ $(LIBUNIX_OBJS)/unistd_getcwd_debug.o : unistd_getcwd.c
 $(LIBC_OBJS) :
 	$(MAKEDIR) $@
 
-$(LIBC_OBJS)/libc.a : $(foreach file,$(C_LIB),$(LIBC_OBJS)/$(file))
-	-$(DELETE) $@
-	@$(AR) $@ $(foreach file,$(C_LIB),$(LIBC_OBJS)/$(file))
-	$(RANLIB) $@
 
 ##############################################################################
 
 $(LIBUNIX_OBJS) :
 	$(MAKEDIR) $@
 
-$(LIBUNIX_OBJS)/libunix.a : $(foreach file,$(UNIX_LIB),$(LIBUNIX_OBJS)/$(file))
-	-$(DELETE) $@
-	@$(AR) $@ $(foreach file,$(UNIX_LIB),$(LIBUNIX_OBJS)/$(file))
-	$(RANLIB) $@
 
 ##############################################################################
 
 $(LIBM_OBJS) :
 	$(MAKEDIR) $@
 
-$(LIBM_OBJS)/libm.a : $(foreach file,$(MATH_LIB_IEEE),$(LIBM_OBJS)/$(file))
-	-$(DELETE) $@
-	@$(AR) $@ $(foreach file,$(MATH_LIB_IEEE),$(LIBM_OBJS)/$(file))
-	$(RANLIB) $@
 
 ##############################################################################
 
 $(LIBM881_OBJS) :
 	$(MAKEDIR) $@
 
-$(LIBM881_OBJS)/libm881.a : $(foreach file,$(MATH_LIB_881),$(LIBM881_OBJS)/$(file))
-	-$(DELETE) $@
-	@$(AR) $@ $(foreach file,$(MATH_LIB_881),$(LIBM881_OBJS)/$(file))
-	$(RANLIB) $@
 
 ##############################################################################
 
 $(LIBNET_OBJS) :
 	$(MAKEDIR) $@
 
-$(LIBNET_OBJS)/libnet.a : $(foreach file,$(NET_LIB),$(LIBNET_OBJS)/$(file))
-	-$(DELETE) $@
-	@$(AR) $@ $(foreach file,$(NET_LIB),$(LIBNET_OBJS)/$(file))
-	$(RANLIB) $@
 
 ##############################################################################
 
@@ -1450,7 +1311,7 @@ $(LIBDEBUG_OBJS) :
 
 $(LIBDEBUG_OBJS)/libdebug.a : $(foreach file,$(DEBUG_LIB),$(LIBDEBUG_OBJS)/$(file))
 	-$(DELETE) $@
-	@$(AR) $@ $(foreach file,$(DEBUG_LIB),$(LIBDEBUG_OBJS)/$(file))
+	@$(AR) -q $@ $(foreach file,$(DEBUG_LIB),$(LIBDEBUG_OBJS)/$(file))
 	$(RANLIB) $@
 
 ##############################################################################
@@ -1460,30 +1321,8 @@ $(LIBAMIGA_OBJS) :
 
 $(LIBAMIGA_OBJS)/libamiga.a : $(foreach file,$(AMIGA_LIB),$(LIBAMIGA_OBJS)/$(file))
 	-$(DELETE) $@
-	@$(AR) $@ $(foreach file,$(AMIGA_LIB),$(LIBAMIGA_OBJS)/$(file))
+	@$(AR) -q $@ $(foreach file,$(AMIGA_LIB),$(LIBAMIGA_OBJS)/$(file))
 	$(RANLIB) $@
-
-##############################################################################
-
-nrcrt0.o : nrcrt0.S
-	@echo "Assembling $< [resident]"
-	@$(CC) -traditional -o $@ -c nrcrt0.S
-
-nr32crt0.o : nrcrt0.S
-	@echo "Assembling $< [resident32]"
-	@$(CC) -traditional -m68020 -DSMALL_DATA32 -o $@ -c nrcrt0.S
-
-nbcrt0.o : ncrt0.S
-	@echo "Assembling $< [small_data]"
-	@$(CC) -traditional -DSMALL_DATA -o $@ -c ncrt0.S
-
-nb32crt0.o : ncrt0.S
-	@echo "Assembling $< [small_data32]"
-	@$(CC) -traditional -m68020 -DSMALL_DATA32 -o $@ -c ncrt0.S
-
-ncrt0.o : ncrt0.S
-	@echo "Assembling $< [large_data]"
-	@$(CC) -traditional -o $@ -c ncrt0.S
 
 ##############################################################################
 
@@ -1530,6 +1369,13 @@ $(FPU_OBJECTS): | $(LIBM881_OBJS)
 $(NET_OBJECTS): | $(LIBNET_OBJS)
 $(DEBUG_OBJECTS): | $(LIBDEBUG_OBJS)
 $(AMIGA_OBJECTS): | $(LIBAMIGA_OBJS)
+
+shared-objects: $(C_OBJECTS) $(UNIX_OBJECTS) $(IEEE_OBJECTS) $(NET_OBJECTS) \
+	$(LIBDEBUG_OBJS)/libdebug.a $(LIBAMIGA_OBJS)/libamiga.a $(TYPE)/shared-objects.mk
+
+$(TYPE)/shared-objects.mk: $(BUILD_MAKEFILE) | $(TYPE)
+	@printf '%s\n' 'C_NAMES := $(C_LIB)' 'MATH_NAMES := $(MATH_LIB_IEEE)' \
+		'UNIX_NAMES := $(UNIX_LIB)' 'NET_NAMES := $(NET_LIB)' > "$@"
 
 # Changing Hunk constructor support must rebuild objects in both directions.
 $(OBJECTS): $(BUILD_MAKEFILE) $(HUNK_CONFIG)
