@@ -57,11 +57,17 @@ int NOCOMMON __signals_blocked;
 
 /****************************************************************************/
 
+static int local_signals_blocked;
+
+BOOL
+__signal_is_blocked(int sig)
+{
+	return(FLAG_IS_SET(__signals_blocked | local_signals_blocked,1 << sig));
+}
+
 int
 raise(int sig)
 {
-	static int local_signals_blocked;
-
 	int result = ERROR;
 
 	ENTER();
@@ -78,8 +84,7 @@ raise(int sig)
 	}
 
 	/* Can we deliver the signal? */
-	if(FLAG_IS_CLEAR(__signals_blocked,		(1 << sig)) &&
-	   FLAG_IS_CLEAR(local_signals_blocked,	(1 << sig)))
+	if(!__signal_is_blocked(sig))
 	{
 		signal_handler_t handler;
 

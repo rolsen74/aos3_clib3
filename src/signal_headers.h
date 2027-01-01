@@ -87,6 +87,7 @@ extern signal_handler_t	NOCOMMON __signal_handler_table[NUM_SIGNALS];
 /****************************************************************************/
 
 extern int NOCOMMON __signals_blocked;
+extern BOOL __signal_is_blocked(int sig);
 
 /****************************************************************************/
 

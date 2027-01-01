@@ -483,6 +483,7 @@ C_LIB = \
 	time_gmtime_r.o \
 	time_localtime.o \
 	time_localtime_r.o \
+	time_nanosleep.o \
 	time_mktime.o \
 	time_numbertostring.o \
 	time_strftime.o \
