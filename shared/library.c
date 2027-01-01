@@ -79,7 +79,12 @@ clib3_expunge ( struct Clib3Base * base __asm ( "a6" ) )
 BPTR
 clib3_close ( struct Clib3Base * base __asm ( "a6" ) )
 {
-	if ( --base->library.lib_OpenCnt == 0 && ( base->library.lib_Flags & LIBF_DELEXP ) )
+	volatile UWORD * open_count = &base->library.lib_OpenCnt;
+
+	/* Reload the count so LLVM's 68000 backend does not save the condition
+	 * codes with a MOVE from SR, which is privileged on the 68010 and later. */
+	--*open_count;
+	if ( *open_count == 0 && ( base->library.lib_Flags & LIBF_DELEXP ) )
 		return clib3_expunge ( base );
 	return 0;
 }
