@@ -4,8 +4,9 @@ clib3 is a C runtime for 68k AmigaOS 3, based on Olaf Barthel’s clib2.
 
 ## Shared runtime
 
-`make` builds a native AmigaOS 3 `clib3.library`, startup object,
-import archive, and matching headers in `bin/`. The build uses
+`make` builds a native AmigaOS 3 `clib3.library`, import archive, and
+matching headers in `bin/`. Object files go under `obj/`, including the
+startup object at `obj/shared/clib3crt0.o`. The build uses
 Amiga GCC and GNU binutils with the `amiga_bss` linker emulation,
 GNU Make 4.3 or later, and Python 3. Use `CC`, `LD`, `NM`, `AR`,
 `LD_SCRIPT`, and `LIBGCC` to select tools, the GNU linker script, and
@@ -20,14 +21,15 @@ For example, with AmigaOS 3 Clang and LLD installed:
 ```sh
 shared=bin
 clang --target=m68k-unknown-amigaos3 -m68000 -ffixed-a4 -fno-builtin -fuse-ld=lld \
-    -nostdlib -I"$shared/include" "$shared/clib3crt0.o" program.c \
+    -nostdlib -I"$shared/include" obj/shared/clib3crt0.o program.c \
     "$shared/libclib3-import.a" -lgcc -Wl,-e,_entry -o Program
 ```
 
 Set `SHARED_UNIX=1` to select the Unix-path runtime or `SHARED_NET=1` to
 include networking. The network profile requires `bsdsocket.library` V3 or
 later at application startup. Use separate `OUTPUT` paths to keep builds
-for different profiles. Applications link through the import archive.
+for different profiles. Each custom output path has its own `obj/`
+subdirectory for the shared objects. Applications link through the import archive.
 
 The shared runtime supports synchronous C applications and callbacks in
 the initiating task. The shared profile disables automatic shell
@@ -38,7 +40,7 @@ Provide `void clib3_configure(void)` to assign startup settings such as
 `__get_default_stack_size` in the private runtime data. This hook runs
 before C runtime initialization. Use it for setting options and callbacks.
 
-Run `make clean` to remove the shared build files from `bin/`.
+Run `make clean` to remove build files from `bin/` and `obj/`.
 
 Run `make shared-test CLANG=/path/to/clang VAMOS=/path/to/vamos` to build
 and run the 68000 smoke tests.

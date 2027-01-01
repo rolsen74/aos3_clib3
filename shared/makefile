@@ -7,10 +7,11 @@ PYTHON ?= python3
 CLANG ?= clang
 VAMOS ?= vamos
 OUTPUT ?= ../bin
+OBJDIR := $(if $(filter $(abspath ../bin),$(abspath $(OUTPUT))),../obj/shared,$(OUTPUT)/obj)
 CFLAGS ?= -Os
 LIBGCC ?= $(shell $(CC) -m68000 -print-libgcc-file-name)
 LD_SCRIPT ?= $(shell $(CC) -print-file-name=ldscripts/amiga_bss.x)
-PROFILE := ../src/small_data
+PROFILE := ../obj/small_data
 
 HEADERS := $(shell find ../include -type f -name '*.h')
 
@@ -19,32 +20,32 @@ HEADERS := $(shell find ../include -type f -name '*.h')
 GENERATED := $(OUTPUT)/vectors.S $(OUTPUT)/imports.S $(OUTPUT)/exports.txt \
     $(patsubst ../include/%,$(OUTPUT)/include/%,$(HEADERS))
 
-all: $(OUTPUT)/clib3.library $(OUTPUT)/libclib3-import.a $(OUTPUT)/clib3crt0.o $(GENERATED)
+all: $(OUTPUT)/clib3.library $(OUTPUT)/libclib3-import.a $(OBJDIR)/clib3crt0.o $(GENERATED)
 
-$(OUTPUT):
+$(OUTPUT) $(OBJDIR):
 	mkdir -p "$@"
 
-$(OUTPUT)/resident.o: resident.c interface.h version.h | $(OUTPUT)
+$(OBJDIR)/resident.o: resident.c interface.h version.h | $(OBJDIR)
 	$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) -fno-toplevel-reorder -c "$<" -o "$@"
 
-$(OUTPUT)/runtime.o: runtime.c interface.h | $(OUTPUT)
+$(OBJDIR)/runtime.o: runtime.c interface.h | $(OBJDIR)
 	$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) -fbaserel -c "$<" -o "$@"
 
-$(OUTPUT)/client.o: client.c interface.h version.h | $(OUTPUT)
+$(OBJDIR)/client.o: client.c interface.h version.h | $(OBJDIR)
 	$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) -ffixed-a4 -c "$<" -o "$@"
 
-$(OUTPUT)/constructors.o: ../src/stdlib_constructor_begin.c interface.h $(HEADERS) | $(OUTPUT)
+$(OBJDIR)/constructors.o: ../src/stdlib_constructor_begin.c interface.h $(HEADERS) | $(OBJDIR)
 	$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) -fbaserel -DSMALL_DATA -DCLIB2_HUNK_LISTS \
 		-DCLIB3_SHARED_RUNTIME -DNDEBUG -I../include -I../src -c "$<" -o "$@"
 
-$(OUTPUT)/main.o: ../src/stdlib_main.c interface.h $(HEADERS) | $(OUTPUT)
+$(OBJDIR)/main.o: ../src/stdlib_main.c interface.h $(HEADERS) | $(OBJDIR)
 	$(CC) -m68000 $(CPPFLAGS) $(CFLAGS) -fbaserel -DSMALL_DATA -DCLIB2_HUNK_LISTS \
 		-DCLIB3_SHARED_RUNTIME -DUSE_64_BIT_INTS -DNDEBUG -I../include -I../src -c "$<" -o "$@"
 
-$(OUTPUT)/run.o: run.S | $(OUTPUT)
+$(OBJDIR)/run.o: run.S | $(OBJDIR)
 	$(CC) -m68000 -c "$<" -o "$@"
 
-$(OUTPUT)/clib3crt0.o: entry.S | $(OUTPUT)
+$(OBJDIR)/clib3crt0.o: entry.S | $(OBJDIR)
 	$(CC) -m68000 -c "$<" -o "$@"
 
 # Prefer math's FP-capable stdio and wchar implementations and optionally
@@ -71,27 +72,27 @@ $(GENERATED) &: makefile generate.py interface.h $(LIBGCC) $(OBJECTS) $(SUPPORT)
 	cp -R ../include/. "$(OUTPUT)/include/"
 	$(PYTHON) generate.py --profile "$(notdir $(PROFILE_STAMP))" --nm "$(NM)" --libgcc "$(LIBGCC)" --include ../include --output "$(OUTPUT)" $(OBJECTS)
 
-$(OUTPUT)/vectors.o: $(OUTPUT)/vectors.S
+$(OBJDIR)/vectors.o: $(OUTPUT)/vectors.S | $(OBJDIR)
 	$(CC) -m68000 -c "$(OUTPUT)/vectors.S" -o "$@"
 
-$(OUTPUT)/imports.o: $(OUTPUT)/imports.S
+$(OBJDIR)/imports.o: $(OUTPUT)/imports.S | $(OBJDIR)
 	$(CC) -m68000 -c "$(OUTPUT)/imports.S" -o "$@"
 
-$(OUTPUT)/libclib3-import.a: $(OUTPUT)/client.o $(OUTPUT)/imports.o
+$(OUTPUT)/libclib3-import.a: $(OBJDIR)/client.o $(OBJDIR)/imports.o | $(OUTPUT)
 	$(AR) rcs "$@" $^
 
-$(OUTPUT)/clib3.library: $(OUTPUT)/resident.o $(OUTPUT)/run.o $(OUTPUT)/runtime.o 		$(OUTPUT)/vectors.o $(OUTPUT)/constructors.o $(OUTPUT)/main.o $(OBJECTS) $(SUPPORT)
+$(OUTPUT)/clib3.library: $(OBJDIR)/resident.o $(OBJDIR)/run.o $(OBJDIR)/runtime.o 		$(OBJDIR)/vectors.o $(OBJDIR)/constructors.o $(OBJDIR)/main.o $(OBJECTS) $(SUPPORT) | $(OUTPUT)
 	$(LD) -m amiga_bss -T "$(LD_SCRIPT)" -amiga-datadata-reloc -o "$@" 		$^ "$(LIBGCC)"
 
-$(OUTPUT)/smoke: smoke.c interface.h $(OUTPUT)/clib3crt0.o $(OUTPUT)/libclib3-import.a $(GENERATED)
+$(OUTPUT)/smoke: smoke.c interface.h $(OBJDIR)/clib3crt0.o $(OUTPUT)/libclib3-import.a $(GENERATED)
 	$(CLANG) --target=m68k-unknown-amigaos3 -m68000 -Os -ffixed-a4 -fno-builtin \
-		-nostdlib -fuse-ld=lld -I"$(OUTPUT)/include" "$(OUTPUT)/clib3crt0.o" smoke.c \
+		-nostdlib -fuse-ld=lld -I"$(OUTPUT)/include" "$(OBJDIR)/clib3crt0.o" smoke.c \
 		"$(OUTPUT)/libclib3-import.a" "$(LIBGCC)" -Wl,-e,_entry -o "$@"
 
 test: all $(OUTPUT)/smoke
 	./test.sh "$(VAMOS)" "$(abspath $(OUTPUT))"
 
 clean:
-	rm -rf "$(OUTPUT)/include"
+	rm -rf "$(OUTPUT)/include" "$(OBJDIR)"
 	rm -f "$(OUTPUT)"/.profile-* $(addprefix "$(OUTPUT)"/,		clib3.library libclib3-import.a clib3crt0.o exports.txt vectors.S imports.S \
 		resident.o runtime.o client.o constructors.o main.o run.o vectors.o imports.o smoke)

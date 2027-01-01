@@ -19,7 +19,7 @@ ifneq ($(HOST), AmigaOS)
    BUILD_MAKEFILE = ../makefile
 endif
 
-# Keep the sources and build outputs together under src/.
+# Compile the runtime sources from src/.
 ifneq ($(CLIB3_IN_SRC),1)
 .DEFAULT_GOAL := all
 .PHONY: all shared shared-test sdk-support clean realclean
@@ -62,23 +62,14 @@ endif
 
 ##############################################################################
 
-ifeq (,$(TYPE))
-LIBC_OBJS	= libc_objs
-LIBUNIX_OBJS	= libunix_objs
-LIBM_OBJS	= libm_objs
-LIBM881_OBJS	= libm881_objs
-LIBNET_OBJS	= libnet_objs
-LIBDEBUG_OBJS	= libdebug_objs
-LIBAMIGA_OBJS	= libamiga_objs
-else
-LIBC_OBJS	= $(TYPE)/libc_objs
-LIBUNIX_OBJS	= $(TYPE)/libunix_objs
-LIBM_OBJS	= $(TYPE)/libm_objs
-LIBM881_OBJS	= $(TYPE)/libm881_objs
-LIBNET_OBJS	= $(TYPE)/libnet_objs
-LIBDEBUG_OBJS	= $(TYPE)/libdebug_objs
-LIBAMIGA_OBJS	= $(TYPE)/libamiga_objs
-endif
+BUILD_DIR := ../obj/$(TYPE)
+LIBC_OBJS    := $(BUILD_DIR)/libc_objs
+LIBUNIX_OBJS := $(BUILD_DIR)/libunix_objs
+LIBM_OBJS    := $(BUILD_DIR)/libm_objs
+LIBM881_OBJS := $(BUILD_DIR)/libm881_objs
+LIBNET_OBJS  := $(BUILD_DIR)/libnet_objs
+LIBDEBUG_OBJS := $(BUILD_DIR)/libdebug_objs
+LIBAMIGA_OBJS := $(BUILD_DIR)/libamiga_objs
 
 ##############################################################################
 
@@ -1088,7 +1079,7 @@ MEMDEBUG_LIB = \
 ##############################################################################
 
 HUNK_MODE := $(if $(filter 1,$(HUNK_LISTS)),1,0)
-HUNK_CONFIG := $(if $(TYPE),$(TYPE)/).hunk-lists-$(HUNK_MODE)
+HUNK_CONFIG := $(BUILD_DIR)/.hunk-lists-$(HUNK_MODE)
 
 ##############################################################################
 
@@ -1097,7 +1088,7 @@ HUNK_CONFIG := $(if $(TYPE),$(TYPE)/).hunk-lists-$(HUNK_MODE)
 sdk-support: $(LIBDEBUG_OBJS)/libdebug.a $(LIBAMIGA_OBJS)/libamiga.a
 
 clean:
-	-$(DELETE) small_data sdk_support
+	-$(DELETE) ../obj/small_data ../obj/sdk_support small_data sdk_support
 
 realclean: clean
 	-$(DELETE) lib small_data_020 small_data32 large_data_020 large_data \
@@ -1105,10 +1096,8 @@ realclean: clean
 
 ##############################################################################
 
-ifneq (,$(TYPE))
-$(TYPE):
+$(BUILD_DIR):
 	$(MAKEDIR) $@
-endif
 
 ##############################################################################
 
@@ -1326,17 +1315,17 @@ $(DEBUG_OBJECTS): | $(LIBDEBUG_OBJS)
 $(AMIGA_OBJECTS): | $(LIBAMIGA_OBJS)
 
 shared-objects: $(C_OBJECTS) $(UNIX_OBJECTS) $(IEEE_OBJECTS) $(NET_OBJECTS) \
-	$(LIBDEBUG_OBJS)/libdebug.a $(LIBAMIGA_OBJS)/libamiga.a $(TYPE)/shared-objects.mk
+	$(LIBDEBUG_OBJS)/libdebug.a $(LIBAMIGA_OBJS)/libamiga.a $(BUILD_DIR)/shared-objects.mk
 
-$(TYPE)/shared-objects.mk: $(BUILD_MAKEFILE) | $(TYPE)
+$(BUILD_DIR)/shared-objects.mk: $(BUILD_MAKEFILE) | $(BUILD_DIR)
 	@printf '%s\n' 'C_NAMES := $(C_LIB)' 'MATH_NAMES := $(MATH_LIB_IEEE)' \
 		'UNIX_NAMES := $(UNIX_LIB)' 'NET_NAMES := $(NET_LIB)' > "$@"
 
 # Changing Hunk constructor support must rebuild objects in both directions.
 $(OBJECTS): $(BUILD_MAKEFILE) $(HUNK_CONFIG)
 
-$(HUNK_CONFIG): | $(TYPE)
-	-$(DELETE) $(if $(TYPE),$(TYPE)/).hunk-lists-$(if $(filter 1,$(HUNK_MODE)),0,1)
+$(HUNK_CONFIG): | $(BUILD_DIR)
+	-$(DELETE) $(BUILD_DIR)/.hunk-lists-$(if $(filter 1,$(HUNK_MODE)),0,1)
 	touch $@
 
 # Ignore old C dependency files for objects assembled directly from .S.
