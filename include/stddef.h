@@ -67,7 +67,7 @@ typedef unsigned int size_t;
 #ifdef __WCHAR_TYPE__
 typedef __WCHAR_TYPE__ wchar_t;
 #else
-typedef unsigned short wchar_t;
+typedef int wchar_t;
 #endif /* __WCHAR_TYPE__ */
 #endif
 

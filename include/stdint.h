@@ -197,8 +197,8 @@ typedef	unsigned long		 	uintmax_t;
 #define WCHAR_MIN	__WCHAR_MIN__
 #define WCHAR_MAX	__WCHAR_MAX__
 #else
-#define WCHAR_MIN	0
-#define WCHAR_MAX	USHRT_MAX
+#define WCHAR_MIN	INT_MIN
+#define WCHAR_MAX	INT_MAX
 #endif
 
 #define WINT_MIN	INT_MIN
